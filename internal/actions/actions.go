@@ -77,6 +77,11 @@ type Env struct {
 	// LookPath finds a program on PATH; nil means exec.LookPath. Full
 	// Cleanup asks it for hyprpm.
 	LookPath func(file string) (string, error)
+	// TopgradeVersion returns `topgrade --version`'s output (NewTopgradeVersion
+	// asks the installed topgrade once); nil or an unreadable answer means a
+	// current topgrade. It picks the flag that ends a failed step instead of
+	// asking Retry? (topgradeflag.go).
+	TopgradeVersion func() string
 	// AURHelper picks the AUR helper (paru or yay; internal/aurhelper); nil
 	// means aurhelper.Detect with LookPath and the real config files. Full
 	// Cleanup's AUR cache step runs it, or says there is none.

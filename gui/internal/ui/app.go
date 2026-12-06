@@ -219,13 +219,14 @@ func mainReal(args []string, confirm string) int {
 
 // realConfig is the binary's realdriver.Config: errors to stderr, each
 // step's pty as wide as the Run view (termcols.go), and the real run report
-// (report.DefaultConfig: pacman's log, paccache, pacman), which no test
-// config sets.
+// (report.DefaultConfig: pacman's log, paccache, pacman) and topgrade's
+// version question, which no test config sets.
 func realConfig() realdriver.Config {
 	return realdriver.Config{
-		Report:    func(err error) { fmt.Fprintln(os.Stderr, "archmaid-gui:", err) },
-		TermCols:  TermCols,
-		RunReport: runreport.DefaultConfig(),
+		Report:          func(err error) { fmt.Fprintln(os.Stderr, "archmaid-gui:", err) },
+		TermCols:        TermCols,
+		RunReport:       runreport.DefaultConfig(),
+		TopgradeVersion: actions.NewTopgradeVersion(),
 	}
 }
 

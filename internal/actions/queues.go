@@ -36,11 +36,12 @@ func fullCleanupSteps(env Env) []steps.Step {
 		// AlwaysLog: it changes more than any other step (a full system
 		// upgrade), so its output is kept even when it succeeds.
 		//
-		// --no-retry: topgrade would otherwise stop at a failed step and ask
-		// "Retry? (y)es/(N)o/(s)hell/(q)uit" on its stdin, which archmaid
-		// doesn't feed; a failed step must end the run, not hang or open a
-		// shell (topgrade 17.12.3 has the flag). Display, the dry-run text and
-		// the logs all come from this argv, so they show it too.
+		// env.noRetry() (--no-ask-retry, or --no-retry on topgrade 16 and
+		// older; topgradeflag.go): topgrade would otherwise stop at a failed
+		// step and ask "Retry? (y)es/(N)o/(s)hell/(q)uit" on its stdin, which
+		// archmaid doesn't feed; a failed step must end the run, not hang or
+		// open a shell. Display, the dry-run text and the logs all come from
+		// this argv, so they show it too.
 		//
 		// hyprpm is excluded and run as the LAST step instead: hyprpm drops the
 		// sudo ticket on exit (NSys::root::dropSudo → sudo -k), which would kill
@@ -49,7 +50,7 @@ func fullCleanupSteps(env Env) []steps.Step {
 		{
 			ID:    steps.IDTopgrade,
 			Title: "Updating system with topgrade…", LogLabel: "Topgrade completed",
-			Argv: []string{"topgrade", "-y", "--no-retry", "--disable", "hyprpm"}, NeedsPriv: true,
+			Argv: []string{"topgrade", "-y", env.noRetry(), "--disable", "hyprpm"}, NeedsPriv: true,
 			Env:      topgradeColourEnv(), // colour into the pipe (colour.go)
 			Category: logstore.Topgrade, AlwaysLog: true,
 		},
@@ -199,7 +200,7 @@ func topgradeSteps(env Env) []steps.Step {
 		{
 			ID:    steps.IDTopgrade,
 			Title: "Updating system with topgrade…", LogLabel: "Topgrade completed",
-			Argv: []string{"topgrade", "-y", "--no-retry"}, NeedsPriv: true,
+			Argv: []string{"topgrade", "-y", env.noRetry()}, NeedsPriv: true,
 			Env:      topgradeColourEnv(), // colour into the pipe (colour.go)
 			Category: logstore.Topgrade, AlwaysLog: true,
 		},

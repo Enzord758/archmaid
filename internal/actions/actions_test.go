@@ -3,13 +3,17 @@ package actions
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Enzord758/archmaid/internal/downloads"
 	"github.com/Enzord758/archmaid/internal/steps"
+	"github.com/Enzord758/archmaid/internal/sysbin"
+	"github.com/Enzord758/archmaid/internal/testenv"
 )
 
 // testEnv is an Env whose LookPath finds everything when have is true and
@@ -244,28 +248,68 @@ func TestEnvDefaults(t *testing.T) {
 	}
 }
 
-// TestTopgradeNeverRetries: topgrade 17.12.3 asks to retry after a failed
-// step and reads the answer from stdin, which no front end feeds. Both
-// topgrade steps (Full Cleanup's and Run topgrade's) must pass --no-retry, and
-// Full Cleanup keeps --disable hyprpm.
+// TestTopgradeNeverRetries: topgrade asks to retry after a failed step and
+// reads the answer from stdin, which no front end feeds. Both topgrade steps
+// (Full Cleanup's and Run topgrade's) must pass the no-retry flag of the
+// installed version (--no-ask-retry from topgrade 17, --no-retry on 16 and
+// older; 18 rejects --no-retry and ends the run at once), and Full Cleanup
+// keeps --disable hyprpm. An unreadable version gets the current flag.
 func TestTopgradeNeverRetries(t *testing.T) {
-	for _, id := range []string{IDFullCleanup, IDTopgrade} {
-		a, _ := ByID(id)
-		n := 0
-		for _, s := range a.Steps(testEnv(true)) {
-			if s.ID != steps.IDTopgrade {
-				continue
+	for _, c := range []struct{ name, version, flag string }{
+		{"topgrade 18", "topgrade 18.0.0\n", "--no-ask-retry"},
+		{"topgrade 17", "topgrade 17.12.3\n", "--no-ask-retry"},
+		{"topgrade 16", "topgrade 16.9.0\n", "--no-retry"},
+		{"no version asked", "", "--no-ask-retry"},
+		{"garbled", "command not found\n", "--no-ask-retry"},
+		{"empty", "\n", "--no-ask-retry"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			env := testEnv(true)
+			if c.name != "no version asked" {
+				env.TopgradeVersion = func() string { return c.version }
 			}
-			n++
-			if s.Argv[0] != "topgrade" || !slices.Contains(s.Argv, "-y") || !slices.Contains(s.Argv, "--no-retry") {
-				t.Errorf("%s: topgrade argv = %v, want topgrade -y --no-retry", id, s.Argv)
+			for _, id := range []string{IDFullCleanup, IDTopgrade} {
+				a, _ := ByID(id)
+				n := 0
+				for _, s := range a.Steps(env) {
+					if s.ID != steps.IDTopgrade {
+						continue
+					}
+					n++
+					want := []string{"topgrade", "-y", c.flag}
+					if id == IDFullCleanup {
+						want = append(want, "--disable", "hyprpm")
+					}
+					if !slices.Equal(s.Argv, want) {
+						t.Errorf("%s: topgrade argv = %v, want %v", id, s.Argv, want)
+					}
+				}
+				if n != 1 {
+					t.Errorf("%s: %d topgrade steps, want 1", id, n)
+				}
 			}
-			if hp := slices.Contains(s.Argv, "hyprpm"); hp != (id == IDFullCleanup) {
-				t.Errorf("%s: --disable hyprpm present = %v, argv %v", id, hp, s.Argv)
-			}
+		})
+	}
+}
+
+// TestNewTopgradeVersionAsksOnce: the probe runs the sysbin topgrade with
+// --version, as the user, once, and keeps the answer; a failing topgrade is
+// an empty answer (the current flag).
+func TestNewTopgradeVersionAsksOnce(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "calls")
+	testenv.UseSysbin(t, &sysbin.Topgrade, "echo \"$*\" >> '"+log+"'\necho 'topgrade 16.0.4'")
+	v := NewTopgradeVersion()
+	for range 3 {
+		if got := noRetryFlag(v()); got != "--no-retry" {
+			t.Fatalf("flag for the 16.0.4 shim = %q, want --no-retry", got)
 		}
-		if n != 1 {
-			t.Errorf("%s: %d topgrade steps, want 1", id, n)
-		}
+	}
+	if b, _ := os.ReadFile(log); string(b) != "--version\n" {
+		t.Errorf("topgrade was run as %q, want one --version", b)
+	}
+
+	testenv.UseSysbin(t, &sysbin.Topgrade, "exit 3")
+	if got := NewTopgradeVersion()(); got != "" || noRetryFlag(got) != "--no-ask-retry" {
+		t.Errorf("a failing topgrade gave %q / %q, want empty and --no-ask-retry", got, noRetryFlag(got))
 	}
 }

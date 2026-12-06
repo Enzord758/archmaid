@@ -960,7 +960,7 @@ comments and `git log`; this is the "read before you touch it" list.
   rest: a same-uid attacker who can read the process's memory can read the
   entry or the sudo child just as well.
 - **`hyprpm` runs last.** It drops the sudo ticket on exit, silently breaking the
-  keep-alive; Full Cleanup runs topgrade with `-y --no-retry --disable hyprpm` (--no-retry: a failed step ends the run instead of asking Retry? on a stdin nobody feeds) and appends its
+  keep-alive; Full Cleanup runs topgrade with `-y --no-ask-retry --disable hyprpm` (the no-retry flag: a failed step ends the run instead of asking Retry? on a stdin nobody feeds; `--no-ask-retry` from topgrade 17, `--no-retry` on 16 and older, which 18 rejects: `internal/actions/topgradeflag.go` reads `topgrade --version` once per process, once the front end sets `Env.TopgradeVersion`) and appends its
   own final step. `TestNoPrivilegedStepAfterHyprpm` (`internal/actions`) fails
   any action whose queue has a root step, or any in-process step (it may insert
   one, as the orphan probe does), after hyprpm.

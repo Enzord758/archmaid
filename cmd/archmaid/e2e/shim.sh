@@ -47,6 +47,23 @@ paccache)
 		fi
 	fi
 	;;
+topgrade)
+	# Behaves as the topgrade version in SHIM_TOPGRADE_VERSION (default 18.0.0,
+	# what the owner has) and, like its clap parser, refuses a flag that version
+	# lacks: --no-retry from 18 on, --no-ask-retry before 17. archmaid asks
+	# `--version` once when it builds a queue; run.sh allows that and nothing else.
+	v="${SHIM_TOPGRADE_VERSION:-18.0.0}"
+	major="${v%%.*}"
+	for a in "$@"; do
+		case "$a" in
+		--version) echo "topgrade $v"; exit 0 ;;
+		--no-retry)
+			if ((major >= 18)); then echo "error: unexpected argument '--no-retry' found" >&2; exit 2; fi ;;
+		--no-ask-retry)
+			if ((major < 17)); then echo "error: unexpected argument '--no-ask-retry' found" >&2; exit 2; fi ;;
+		esac
+	done
+	;;
 pacman)
 	case "$*" in
 	"-Qq --color never") printf 'fine-pkg\n%s\n' "${SHIM_BROKEN:-other-pkg}" ;;

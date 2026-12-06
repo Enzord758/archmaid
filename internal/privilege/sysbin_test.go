@@ -109,7 +109,7 @@ func TestCommandRunsSysbin(t *testing.T) {
 	}{
 		{[]string{"sudo", "paccache", "-r"}, true, sysbin.Sudo, "sudo paccache -r", []string{"-A", "paccache", "-r"}},
 		{[]string{"sudo", "pacman", "-Qkq"}, false, sysbin.Sudo, "sudo pacman -Qkq", []string{"-n", "pacman", "-Qkq"}},
-		{[]string{"topgrade", "-y", "--no-retry", "--disable", "hyprpm"}, true, sysbin.Topgrade, "topgrade -y --no-retry --disable hyprpm", []string{"-y", "--no-retry", "--disable", "hyprpm"}},
+		{[]string{"topgrade", "-y", "--no-ask-retry", "--disable", "hyprpm"}, true, sysbin.Topgrade, "topgrade -y --no-ask-retry --disable hyprpm", []string{"-y", "--no-ask-retry", "--disable", "hyprpm"}},
 		{[]string{"yay", "-Sc", "--aur"}, false, sysbin.Yay, "yay -Sc --aur", []string{"-Sc", "--aur"}},
 		{[]string{"paru", "-Sc", "--noconfirm"}, true, sysbin.Paru, "paru -Sc --noconfirm", []string{"-Sc", "--noconfirm"}},
 		{[]string{"pikaur", "-Sc"}, false, "pikaur", "pikaur -Sc", []string{"-Sc"}},

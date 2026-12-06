@@ -131,6 +131,20 @@ run_tape() {
 	# read-only questions are split off into HEALTH_LOG, so every tape's
 	# assertions about the shim log are about its own action.
 	HEALTH_LOG="$dir/shim.health"
+	# The one topgrade call a tape may make: the version question that picks
+	# the no-retry flag (shim.sh). Split off like the health checks; any other
+	# topgrade call stays in SHIM_LOG for the MUTATING check below.
+	TOPGRADE_LOG="$dir/shim.topgrade"
+	grep -E '^topgrade --version$' "$SHIM_LOG" >"$TOPGRADE_LOG" || true
+	grep -vE '^topgrade --version$' "$SHIM_LOG" >"$SHIM_LOG.rest" || true
+	mv "$SHIM_LOG.rest" "$SHIM_LOG"
+	# A dry run prints the argv it would run: it must carry the flag the shim's
+	# topgrade version accepts (the shim itself refuses the wrong one when run).
+	if [[ -f "$TXT" ]] && grep -q 'would run: topgrade' "$TXT"; then
+		local tv="${SHIM_TOPGRADE_VERSION:-18.0.0}"
+		if ((${tv%%.*} >= 18)); then refuse "$TXT" 'topgrade.* --no-retry' "$name: the dry run names --no-retry, which topgrade $tv rejects"
+		elif ((${tv%%.*} < 17)); then refuse "$TXT" 'topgrade.* --no-ask-retry' "$name: the dry run names --no-ask-retry, which topgrade $tv rejects"; fi
+	fi
 	grep -E '^(timedatectl|busctl|coredumpctl|pacman-conf) |^systemctl (--user )?--failed ' "$SHIM_LOG" >"$HEALTH_LOG" || true
 	grep -vE '^(timedatectl|busctl|coredumpctl|pacman-conf) |^systemctl (--user )?--failed ' "$SHIM_LOG" >"$SHIM_LOG.rest" || true
 	mv "$SHIM_LOG.rest" "$SHIM_LOG"

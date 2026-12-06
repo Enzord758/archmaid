@@ -81,9 +81,9 @@ the order written, as in a terminal. Nothing is lost.
 terminal. Its key read (console 0.16.6, `read_single_key`) opens `/dev/tty`
 because stdin isn't one, which fails (ENXIO); topgrade's handler logs
 "Error reading from terminal" and goes on as "No". So a failed topgrade
-step prints two extra lines and carries on; it can't hang. `--no-retry`
-would remove the lines; left to the lead (it changes the step's argv in 21
-files' goldens).
+step prints two extra lines and carries on; it can't hang. The no-retry
+flag removes the lines, and Full Cleanup passes it since then: `--no-ask-retry`
+(topgrade 17 and later; 16 and older take `--no-retry`, which 18 rejects).
 
 The TUI keeps its process model: plain children in its session, pipes,
 never Detach, never Pty (`TestTUIDoesNotDetach` also holds Pty).

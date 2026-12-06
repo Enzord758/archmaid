@@ -105,6 +105,10 @@ type Config struct {
 	// LookPath is Env.LookPath (Full Cleanup asks it for hyprpm); nil is
 	// exec.LookPath.
 	LookPath func(string) (string, error)
+	// TopgradeVersion is Env.TopgradeVersion (the flag that ends a failed
+	// topgrade step); nil assumes a current topgrade. The binary sets
+	// actions.NewTopgradeVersion(), so no test config asks a topgrade.
+	TopgradeVersion func() string
 
 	// KillGrace and WaitDelay are the Driver's (zero: its defaults, the
 	// TUI's 5 s and 2 s).
@@ -270,6 +274,7 @@ func (w *Wiring) env(base actions.Env, dry bool, store *logstore.Store) actions.
 	}
 	e.PlanAUR = w.cfg.PlanAUR
 	e.LookPath = w.cfg.LookPath
+	e.TopgradeVersion = w.cfg.TopgradeVersion
 	return frontend.Glue{
 		AuditConfig: func() audit.Config { return w.auditConfig(store, dry) },
 		Render:      nil, // plain text: the GUI draws the findings from Report.Audit

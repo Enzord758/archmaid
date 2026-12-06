@@ -312,7 +312,7 @@ screen. (`-fc` is one token; `-f` and `-c` alone are unknown options.)
      it flags a high finding, a named confirm appears before topgrade.
      Either answer is safe here: a dry run never saves the snapshot.
    - Every command step prints `[dry-run] would run: …` (topgrade as
-     `topgrade -y --no-retry --disable hyprpm`) and ticks ✔ at once.
+     `topgrade -y --no-ask-retry --disable hyprpm`) and ticks ✔ at once.
    - Orphans: the real, read-only query. Either "No orphaned packages.", or
      the list plus "pacman -Rns would remove M package(s):" and a confirm
      "Remove N orphaned package(s) …?". `y` is safe here: it only prints
@@ -768,7 +768,7 @@ checkable from code: that the findings match your machine -->
    that nothing asks for a password. Press Proceed.
 3. Expected: the status bar shows `DRY RUN`. **No polkit dialog, no password
    dialog, no "Waiting for authorisation…"**. topgrade's row prints
-   `[dry-run] would run: topgrade -y --no-retry --disable hyprpm`. The root
+   `[dry-run] would run: topgrade -y --no-ask-retry --disable hyprpm`. The root
    steps print the helper call once, as `[dry-run] would run: pkexec
    --disable-internal-agent /usr/lib/archmaid/archmaid-helper full-cleanup
    --keep 3 --journal 2weeks …` (with `--orphans <hash>` if you said yes to

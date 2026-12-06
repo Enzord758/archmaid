@@ -37,6 +37,10 @@ If you have an old number, this is its new name:
 
 ## [Unreleased]
 
+### Fixed
+
+- **Full Cleanup and Run topgrade work with topgrade 18** (#315). topgrade 18 removed the `--no-retry` flag, so both ended at once with "unexpected argument '--no-retry' found". archmaid now passes `--no-ask-retry` (topgrade 17 and later) and keeps `--no-retry` only for topgrade 16 and older, which it tells apart by asking the installed topgrade its version once. If it cannot read the version it uses the new flag. `TestTopgradeNeverRetries`, `TestNewTopgradeVersionAsksOnce`.
+
 ## [1.0.1] - 2026-11-21
 
 A small maintenance release: Packages fixes (installs that are already done, a stale list, downgrade wording), plus sturdier tests and CI. The GUI performance budgets now run in the test VM CI, the source scanner also guards `paru`/`yay`, the gate no longer trips on the updates timer, and the handover and first-live-run docs match 1.0.

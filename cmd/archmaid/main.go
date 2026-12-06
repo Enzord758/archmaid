@@ -17,6 +17,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/engine"
 	"github.com/Enzord758/archmaid/internal/health"
 	"github.com/Enzord758/archmaid/internal/privilege"
@@ -40,6 +41,7 @@ func main() {
 
 	// A missing piece of the actions' wiring would otherwise panic mid-action.
 	env := tui.ActionEnv()
+	env.TopgradeVersion = actions.NewTopgradeVersion() // only the binary asks topgrade; tests leave it nil
 	if err := env.Validate(); err != nil {
 		fmt.Fprintln(os.Stderr, "archmaid:", err)
 		os.Exit(1)
