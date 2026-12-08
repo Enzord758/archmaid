@@ -9,6 +9,7 @@ import (
 
 	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/engine"
+	"github.com/Enzord758/archmaid/internal/steps"
 )
 
 // TestColourReachesTheChildren: a whole Full Cleanup on the real Driver
@@ -64,5 +65,36 @@ func TestColourReachesTheChildren(t *testing.T) {
 				t.Errorf("the root helper's call got a colour switch: %q", pkexecCalls(t, calls))
 			}
 		})
+	}
+}
+
+// TestTopgradeBreakingChangesNoticeIsSkipped (#317): topgrade 17.1+ shows
+// "Continue? (Y)es/(N)o" on the first run after a major upgrade and reads the
+// answer from the terminal; with none it dies with os error 6. The shim does
+// the same unless TOPGRADE_SKIP_BRKC_NOTIFY=true; Full Cleanup's topgrade step
+// must then succeed.
+func TestTopgradeBreakingChangesNoticeIsSkipped(t *testing.T) {
+	r, calls := fullCleanupRig(t, grantedStream(t))
+	topgrade := "#!/bin/sh\n" +
+		"if [ \"${TOPGRADE_SKIP_BRKC_NOTIFY:-}\" != true ]; then\n" +
+		"  echo 'Topgrade v18 Breaking Changes'\n" +
+		"  echo 'Continue? (Y)es/(N)oError:'\n" +
+		"  echo '   0: No such device or address (os error 6)'\n" +
+		"  exit 1\n" +
+		"fi\n" +
+		"echo updated\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(calls), "topgrade"), []byte(topgrade), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	evs := r.run(actions.IDFullCleanup, func(ev engine.Event) engine.Command {
+		if c, ok := ev.(engine.NeedsConfirm); ok {
+			return engine.Confirm{Prompt: c.ID, Yes: true}
+		}
+		return nil
+	})
+	for _, d := range all[engine.StepDone](evs) {
+		if d.ID == steps.IDTopgrade && d.Status != steps.OK {
+			t.Errorf("topgrade step: %+v, want OK (the notice must be skipped)", d)
+		}
 	}
 }

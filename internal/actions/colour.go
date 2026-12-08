@@ -46,13 +46,22 @@ import "os"
 // colourOff reports whether the user asked for no colour.
 var colourOff = func() bool { return os.Getenv("NO_COLOR") != "" }
 
-// topgradeColourEnv is topgrade's step's Env: CLICOLOR_FORCE=1, or nil
-// under NO_COLOR.
+// topgradeSkipNoticeEnv makes topgrade skip its "Topgrade vN Breaking
+// Changes ... Continue? (Y)es/(N)o" notice (src/breaking_changes.rs
+// should_skip, called from main.rs). Without it the first run after a major
+// upgrade reads the answer from the terminal; archmaid's run has none, so
+// topgrade ends with "No such device or address (os error 6)". Versions
+// without the notice ignore the variable. topgrade's own marker file
+// (topgrade_keep) is left alone.
+const topgradeSkipNoticeEnv = "TOPGRADE_SKIP_BRKC_NOTIFY=true"
+
+// topgradeColourEnv is topgrade's step's Env: the notice skip, and
+// CLICOLOR_FORCE=1 unless NO_COLOR.
 func topgradeColourEnv() []string {
 	if colourOff() {
-		return nil
+		return []string{topgradeSkipNoticeEnv}
 	}
-	return []string{"CLICOLOR_FORCE=1"}
+	return []string{topgradeSkipNoticeEnv, "CLICOLOR_FORCE=1"}
 }
 
 // aurColourArgs are the arguments that make the AUR helper (yay or paru), and

@@ -29,8 +29,12 @@ func TestColourSwitches(t *testing.T) {
 						where += " NO_COLOR"
 					}
 					wantEnv := []string(nil)
-					if s.ID == steps.IDTopgrade && noColour == "" {
-						wantEnv = []string{"CLICOLOR_FORCE=1"}
+					if s.ID == steps.IDTopgrade {
+						// the breaking-changes notice is skipped (#317), colour or not
+						wantEnv = []string{"TOPGRADE_SKIP_BRKC_NOTIFY=true"}
+						if noColour == "" {
+							wantEnv = append(wantEnv, "CLICOLOR_FORCE=1")
+						}
 					}
 					if !slices.Equal(s.Env, wantEnv) {
 						t.Errorf("%s: Env %q, want %q", where, s.Env, wantEnv)

@@ -37,6 +37,10 @@ If you have an old number, this is its new name:
 
 ## [Unreleased]
 
+### Fixed
+
+- Full Cleanup and Run topgrade no longer fail in under a second on the first run after a topgrade major upgrade (topgrade 18 stops at its "Breaking Changes ... Continue? (Y)es/(N)o" notice and, with no terminal to answer on, ends with "No such device or address (os error 6)"). archmaid now sets topgrade's own `TOPGRADE_SKIP_BRKC_NOTIFY=true` for its topgrade step, so the notice is skipped; topgrade's own state is not touched (#317).
+
 ## [1.0.2] - 2026-12-06
 
 A fix release for topgrade 18, which removed the `--no-retry` flag that Full Cleanup and Run topgrade passed.

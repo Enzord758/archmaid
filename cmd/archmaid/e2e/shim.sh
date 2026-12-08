@@ -54,6 +54,16 @@ topgrade)
 	# `--version` once when it builds a queue; run.sh allows that and nothing else.
 	v="${SHIM_TOPGRADE_VERSION:-18.0.0}"
 	major="${v%%.*}"
+	# SHIM_TOPGRADE_NOTICE=1: the first run after a major upgrade (#317). Like
+	# topgrade 17.1+, it shows its breaking changes and asks on the terminal,
+	# which a run without one answers with os error 6, unless
+	# TOPGRADE_SKIP_BRKC_NOTIFY=true. (--version never gets that far.)
+	if [[ -n "${SHIM_TOPGRADE_NOTICE:-}" && "${TOPGRADE_SKIP_BRKC_NOTIFY:-}" != true && " $* " != *" --version "* ]]; then
+		echo "Topgrade v$major Breaking Changes"
+		echo "Continue? (Y)es/(N)oError:"
+		echo "   0: No such device or address (os error 6)"
+		exit 1
+	fi
 	for a in "$@"; do
 		case "$a" in
 		--version) echo "topgrade $v"; exit 0 ;;
