@@ -1,3 +1,5 @@
 pkg/
 src/
 *.pkg.tar.*
+# makepkg clones the git source here
+/archmaid/
