@@ -1775,27 +1775,22 @@ to:
 
 ## Open items
 
-What is open at v1.0.0 (092bf5a). Anything not listed here is settled, or in
-"Settled" below.
+What is open at v1.0.3 (e15c581). Anything not listed here is settled, or in
+"Settled" below. Closed since 1.0.0: the empty first GUI snapshot (#308: shots
+wait for a non-empty snapshot, a retry fails the test), the paru/yay scanner
+gap (#309: exec-aware scan), the GUI speed budgets (#311: `make gui-perf` runs
+in the VM CI's bench job), the state guard vs the updates timer (#312), and
+topgrade 18 (#315 `--no-ask-retry`, #317 `TOPGRADE_SKIP_BRKC_NOTIFY=true`).
 
-- **The empty first snapshot (#308, in progress).** The root cause is being
-  found. The lead's task list is the only record of it; nothing in the repo
-  describes it yet. For the design it touches, see "The AUR audit diffs against
-  a snapshot".
-- **The paru/yay scanner gap (#309).** Open, per the lead; its scope is in the
-  lead's task list, not in the repo. For where paru and yay are handled, see
-  "The AUR helper is paru or yay, as topgrade's (#278)".
-- **The GUI's speed budgets are enforced only by hand (#311 puts them into the
-  VM CI).** First frame, idle RSS, throughput and zero drops are checked only
-  with `ARCHMAID_GUI_PERF=1` (`cd gui && ARCHMAID_GUI_PERF=1
-  scripts/headless.sh`, or `ARCHMAID_GUI_PERF=1 make gui-test`), run on a quiet
-  desktop machine. CI's Broadway display is too slow to measure them, so the
-  gate and the VM CI check correctness only (`docs/TESTING.md` → GUI
-  measurements).
 - **Does a pkexec killed while its dialog is up cost a faillock row?** The
   source says yes (see "That cancel still costs one faillock row"), but no live
   run has measured it: `docs/polkit-keep-session-check.md`, Part C. Until then
   the guide never closes the GUI or presses Stop while a polkit dialog is up.
+- **topgrade's interface moves under us.** 18.0.0 removed `--no-retry` and
+  added a one-time breaking-changes prompt that needs a terminal. The e2e
+  topgrade shim now rejects the wrong flag for the version it plays
+  (`SHIM_TOPGRADE_VERSION`) and can play the notice (`SHIM_TOPGRADE_NOTICE`);
+  a future topgrade major should get a VM live run before a release.
 - Test gaps (e2e breadth, hand-only checks) are tracked in `TESTING.md` →
   Known gaps.
 
