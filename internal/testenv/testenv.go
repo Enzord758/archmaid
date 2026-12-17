@@ -67,6 +67,7 @@ import (
 	"syscall"
 
 	"github.com/Enzord758/archmaid/internal/installed"
+	"github.com/Enzord758/archmaid/internal/updaters"
 )
 
 const unset = "\x00unset"
@@ -80,12 +81,40 @@ var Privileged = []string{"su", "sudo", "pkexec", "runuser", "faillock", "pkttya
 // (internal/actions, internal/steps), through archmaid-helper, or through
 // topgrade (paru, flatpak, fwupdmgr). They are trapped whatever the call,
 // read-only ones included.
-var Mutators = []string{
+var Mutators = withUpdaters([]string{
 	"topgrade", "yay", "paru", "pacman", "paccache", "systemctl", "journalctl",
 	"systemd-tmpfiles", "hyprpm", "flatpak", "fwupdmgr",
 	"pacman-conf", // read-only, but the run report asks it for the cache folders
 	// read-only, but System health asks them (the clock, the drives, the crashes)
 	"timedatectl", "busctl", "coredumpctl",
+})
+
+// UpdaterAllowed are registry binaries (updaters.Binaries) that tests may
+// start, each with its reason. Every other one is a Mutator: trapped, so a
+// test that reaches a real flatpak, dms or gh fails the package.
+// TestEveryUpdaterBinaryTrapped keeps the two lists whole.
+var UpdaterAllowed = map[string]string{
+	"git": "tests build real throwaway repositories and run git on them (and product code uses it); the git-repos argv is asserted, never run on a real repo",
+	"zsh": "legitimate on the test machine and used by product code; the oh-my-zsh argv is asserted, and runs only under a shim",
+}
+
+// withUpdaters adds the registry's binaries (less UpdaterAllowed) to base.
+func withUpdaters(base []string) []string {
+	for _, b := range updaters.Binaries() {
+		if _, ok := UpdaterAllowed[b]; !ok && !contains(base, b) {
+			base = append(base, b)
+		}
+	}
+	return base
+}
+
+func contains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 // Trapped are the binaries Run traps: Privileged and Mutators.
