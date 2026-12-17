@@ -38,6 +38,8 @@ type settingsPage struct {
 	choose, logFolder *gtk.Button
 	// about is the About line: "About: archmaid 1.0.0 + 3 commits (6ba8744)".
 	about *gtk.Label
+	// upd is the Updaters card (updaters_card.go).
+	upd *updatersCard
 }
 
 func (w *Window) newSettings() gtk.Widgetter {
@@ -122,6 +124,8 @@ func (w *Window) newSettings() gtk.Widgetter {
 	box.SetMarginStart(18)
 	box.SetMarginEnd(18)
 	box.Append(cards)
+	box.Append(w.updatersCard())
+	w.scanUpdaters()
 	box.Append(saved)
 	p.about = gtk.NewLabel(aboutText())
 	p.about.AddCSSClass("dim-label")

@@ -252,6 +252,7 @@ func newWindow(app *adw.Application, opts Options) *Window {
 			if w.set != nil && w.set.scroll != nil {
 				w.set.scroll.VAdjustment().SetValue(0)
 			}
+			w.scanUpdaters()
 		}
 	})
 	// The relative times ("checked 5 min ago", "Full Cleanup · 3 h ago") move

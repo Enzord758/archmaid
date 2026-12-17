@@ -29,6 +29,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/engine"
 	"github.com/Enzord758/archmaid/internal/engine/stub"
 	runreport "github.com/Enzord758/archmaid/internal/report"
+	"github.com/Enzord758/archmaid/internal/updaters"
 )
 
 // AppID is the application id (D-Bus name, .desktop file, icon).
@@ -53,6 +54,12 @@ type Options struct {
 	// SettingsPath is the settings file; "" is settings.DefaultPath(),
 	// $XDG_CONFIG_HOME/archmaid/gui.json.
 	SettingsPath string
+	// UpdatersPath is updaters.json (Settings > Updaters); "" is
+	// updaters.DefaultConfigPath(). UpdatersEnv is what discovery looks at;
+	// nil is the process's own (updaters.NewDetectEnv). The harness gives
+	// both: a temp folder and a fake PATH.
+	UpdatersPath string
+	UpdatersEnv  func() updaters.DetectEnv
 	Pump         runview.PumpOptions
 	// StateDir is archmaid's state directory, read only (last-run.json,
 	// the run logs); "" is logstore's default, ~/.local/state/archmaid.
@@ -121,7 +128,7 @@ var stubScripts = []string{"", "flood", "flood-colour", "uncached", "askpass"}
 
 // Main runs archmaid-gui and returns its exit status. By default it drives
 // the real Driver on the polkit path (internal/realdriver), with the
-// askpass Server for topgrade's sudo; main has already handled --askpass.
+// askpass Server for the system update's sudo; main has already handled --askpass.
 //
 // Only --stub runs it on the stub Driver instead, which touches nothing:
 // for demos. No environment variable does: a stray one must never put

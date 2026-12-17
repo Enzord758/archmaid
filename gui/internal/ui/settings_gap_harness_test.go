@@ -39,7 +39,8 @@ func covSettingsGap(c *covEnv) {
 			ax, ay, _ := a.TranslateCoordinates(w.set.scroll, 0, 0)
 			for _, b := range cards {
 				bx, by, _ := b.TranslateCoordinates(w.set.scroll, 0, 0)
-				if b != a && bx > ax-5 && bx < ax+5 && by > ay {
+				// A card across both columns (Updaters) is not the next one in a column.
+				if b != a && b.Width() <= a.Width()+10 && bx > ax-5 && bx < ax+5 && by > ay {
 					gap := by - (ay + float64(a.Height()))
 					c.ok(gap <= 20, "%s: %.0f px between a card and the next one in its column, want the 18 px row spacing", where, gap)
 					break
