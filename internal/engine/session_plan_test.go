@@ -67,7 +67,7 @@ func TestSessionFailedResultInsertsNothing(t *testing.T) {
 }
 
 func TestSessionConfirmNextGatesTheNextStep(t *testing.T) {
-	top := child("topgrade", "topgrade", "-y")
+	top := child("update", "update", "-y")
 	top.AlwaysLog = true
 	for _, yes := range []bool{true, false} {
 		committed := false
@@ -79,18 +79,18 @@ func TestSessionConfirmNextGatesTheNextStep(t *testing.T) {
 			t.Fatal("the commit ran before the gate was answered")
 		}
 		pc := event[PlanChanged](t, o)
-		if pc.Index != 1 || pc.Step.ID != "topgrade" || !pc.Step.Confirm || !pc.Step.Optional {
+		if pc.Index != 1 || pc.Step.ID != "update" || !pc.Step.Confirm || !pc.Step.Optional {
 			t.Errorf("PlanChanged = %+v", pc)
 		}
 		nc := event[NeedsConfirm](t, o)
-		if nc.Kind != ConfirmAuditGate || nc.Step != "topgrade" || nc.Msg != "foo changed maintainer. Update anyway?" || nc.Destructive || !nc.Commits {
+		if nc.Kind != ConfirmAuditGate || nc.Step != "update" || nc.Msg != "foo changed maintainer. Update anyway?" || nc.Destructive || !nc.Commits {
 			t.Errorf("gate = %+v", nc)
 		}
 		o = h.confirm(yes)
 		hooks := all[RunHook](o.Effects)
 		if yes {
-			if len(hooks) != 1 || hooks[0].Step != "topgrade" {
-				t.Fatalf("yes: hooks %+v, want the commit as topgrade's OnAccept", hooks)
+			if len(hooks) != 1 || hooks[0].Step != "update" {
+				t.Fatalf("yes: hooks %+v, want the commit as update's OnAccept", hooks)
 			}
 			hooks[0].Fn()
 			if !committed {
@@ -102,10 +102,10 @@ func TestSessionConfirmNextGatesTheNextStep(t *testing.T) {
 		if len(hooks) != 0 {
 			t.Errorf("no: the commit ran")
 		}
-		if got := event[StepDone](t, o); got.ID != "topgrade" || got.Status != steps.Skipped {
-			t.Errorf("no: %+v, want topgrade skipped (optional now)", got)
+		if got := event[StepDone](t, o); got.ID != "update" || got.Status != steps.Skipped {
+			t.Errorf("no: %+v, want update skipped (optional now)", got)
 		}
-		if got := event[LogWritten](t, o); got.Header != "SKIP: topgrade done (declined)" {
+		if got := event[LogWritten](t, o); got.Header != "SKIP: update done (declined)" {
 			t.Errorf("no: log %+v", got)
 		}
 		if got := event[StepStarted](t, o); got.ID != "c" {
@@ -140,7 +140,7 @@ func TestSessionFailedResultStillCommits(t *testing.T) {
 // gate still lands on the step it was meant for.
 func TestSessionRefusedResultKeepsTheGate(t *testing.T) {
 	for _, yes := range []bool{true, false} {
-		h := newHarness(t, Options{}, queue("q", inproc("audit"), child("topgrade", "topgrade"), child("c", "true")))
+		h := newHarness(t, Options{}, queue("q", inproc("audit"), child("update", "update"), child("c", "true")))
 		h.start("q")
 		o := h.result(steps.Result{Output: "report", ConfirmNext: "Update anyway?",
 			Commit: func() error { t.Error("a refused result's commit ran"); return nil }, InsertNext: removal("x")})
@@ -156,7 +156,7 @@ func TestSessionRefusedResultKeepsTheGate(t *testing.T) {
 		if got := event[LogWritten](t, o); got.Header != "FAIL: audit done" {
 			t.Errorf("log = %+v", got)
 		}
-		if got := event[NeedsConfirm](t, o); got.Kind != ConfirmAuditGate || got.Step != "topgrade" || got.Commits {
+		if got := event[NeedsConfirm](t, o); got.Kind != ConfirmAuditGate || got.Step != "update" || got.Commits {
 			t.Errorf("the gate didn't stand: %+v", got)
 		}
 		o = h.confirm(yes)
@@ -167,10 +167,10 @@ func TestSessionRefusedResultKeepsTheGate(t *testing.T) {
 			t.Errorf("hooks after a refused result")
 		}
 		if yes {
-			if got := event[StepStarted](t, o); got.ID != "topgrade" {
+			if got := event[StepStarted](t, o); got.ID != "update" {
 				t.Errorf("yes: %+v", got)
 			}
-		} else if got := event[StepDone](t, o); got.ID != "topgrade" || got.Status != steps.Skipped {
+		} else if got := event[StepDone](t, o); got.ID != "update" || got.Status != steps.Skipped {
 			t.Errorf("no: %+v", got)
 		}
 	}

@@ -12,15 +12,15 @@ import (
 	tt "github.com/Enzord758/archmaid/internal/testtranscript"
 )
 
-// hostileTopgrade is a topgrade whose output is everything a malicious AUR
+// hostileYay is a yay whose output is everything a malicious AUR
 // build script could print: colour (which is meant to get through), a
 // title (OSC, BEL and ST ended), a hyperlink, an 8-bit CSI and OSC, cursor
 // and erase sequences, a private mode, a device status request, DCS, APC and
 // PM strings, a CSI cut by the line's end, a lone ESC at a line's end and a
 // CSI split over two lines.
-var hostileTopgrade = Shims{
+var hostileYay = Shims{
 	"sudo": sudoRules(true),
-	"topgrade": {{Prefix: "-y", Script: `printf '\033[1;32mOK\033[0m colour\n'
+	"yay": {{Prefix: "-Syu", Script: `printf '\033[1;32mOK\033[0m colour\n'
 printf 'a\033]0;pwned-title\007b\n'
 printf 'c\033]8;;http://evil.example/\033\\link\033]8;;\033\\\n'
 printf 'd\233 31mraw-c1\n'
@@ -51,9 +51,9 @@ func escapeIn(text string) string {
 	return ""
 }
 
-// TestHostileOutputNeverReachesALogOrTheRecord: Run topgrade on the TUI
+// TestHostileOutputNeverReachesALogOrTheRecord: Update system on the TUI
 // with the output above. The pane keeps only well-formed SGR; no file under
-// the scratch state dir (topgrade.log, the other logs, last-run.json) holds
+// the scratch state dir (update.log, the other logs, last-run.json) holds
 // an ESC, a BEL, a C1 byte, the JSON-escaped forms of those (\u001b,
 // \u009b, \u0007) or the text hidden inside a string sequence.
 func TestHostileOutputNeverReachesALogOrTheRecord(t *testing.T) {
@@ -65,15 +65,15 @@ func TestHostileOutputNeverReachesALogOrTheRecord(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			transcriptEnv(t, false)
 			t.Setenv("NO_COLOR", "")
-			shimLog := installShims(t, hostileTopgrade)
-			gate := Answer{"confirm", "Run a system update with topgrade", "yes"}
+			shimLog := installShims(t, hostileYay)
+			gate := Answer{"confirm", "Update the system", "yes"}
 			var pane string
 			if real {
 				var tg *realDriverTarget
 				r := record(t, func(t *testing.T, shimLog string) tt.Target {
 					tg = newRealDriverTarget(t, shimLog)
 					return tg
-				}, shimLog, "Run topgrade", gate)
+				}, shimLog, "Update system", gate)
 				tg.finish(t)
 				for _, l := range strings.Split(r.Transcript(), "\n") {
 					if s, ok := strings.CutPrefix(l, "out   2 "); ok {
@@ -81,7 +81,7 @@ func TestHostileOutputNeverReachesALogOrTheRecord(t *testing.T) {
 					}
 				}
 			} else {
-				pane = run(t, shimLog, "Run topgrade", gate).m.tail.String()
+				pane = run(t, shimLog, "Update system", gate).m.tail.String()
 			}
 			if !strings.Contains(pane, "\x1b[1;32mOK\x1b[0m colour") {
 				t.Errorf("the colour of the first line is gone: %q", pane)
@@ -114,7 +114,7 @@ func TestHostileOutputNeverReachesALogOrTheRecord(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if files < 2 { // topgrade.log and last-run.json at least
+			if files < 2 { // update.log and last-run.json at least
 				t.Errorf("only %d files under %s: the walk saw nothing to check", files, logs().Root())
 			}
 		})

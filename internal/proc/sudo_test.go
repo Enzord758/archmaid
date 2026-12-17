@@ -102,7 +102,7 @@ const askpassProbe = "#!/bin/sh\nprintf '%s\\n' \"${SUDO_ASKPASS-unset}\"\n"
 
 // TestNilEnvStripsAskpass: a child with a nil Env never sees a SUDO_ASKPASS
 // the user's shell exported, whatever the command — not only a direct sudo,
-// but a `sudo -A` behind env or a shell, and a plain command (topgrade, which
+// but a `sudo -A` behind env or a shell, and a plain command (yay, which
 // runs sudo itself). That helper is unknown code; archmaid hands its own
 // wrapper only to the steps that need it, through an explicit Env. Every case
 // here fails on the code that stripped it for a direct sudo only.
@@ -123,14 +123,14 @@ func TestNilEnvStripsAskpass(t *testing.T) {
 		}
 	}
 
-	// A plain command: topgrade, which runs sudo itself, by name and by path.
+	// A plain command: yay, which runs sudo itself, by name and by path.
 	dir := t.TempDir()
-	topgrade := filepath.Join(dir, "topgrade")
-	if err := os.WriteFile(topgrade, []byte(askpassProbe), 0o755); err != nil {
+	yay := filepath.Join(dir, "yay")
+	if err := os.WriteFile(yay, []byte(askpassProbe), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
-	for _, name := range []string{"topgrade", topgrade} {
+	for _, name := range []string{"yay", yay} {
 		ch := make(chan Msg, 16)
 		New(Options{}).Start(Spec{Name: name}, ch, nil)
 		if lines, err := drain(t, ch); err != nil || len(lines) != 1 || lines[0] != "unset" {
@@ -151,13 +151,13 @@ func TestNilEnvStripsAskpass(t *testing.T) {
 
 // TestExplicitEnvKeepsAskpass: an explicit Env is the child's whole
 // environment, as given — archmaid's own wrapper reaches a plain command
-// (topgrade's step) and a wrapped sudo, and an Env without SUDO_ASKPASS
+// (yay's step) and a wrapped sudo, and an Env without SUDO_ASKPASS
 // doesn't gain the inherited one.
 func TestExplicitEnvKeepsAskpass(t *testing.T) {
 	t.Setenv("SUDO_ASKPASS", "/from/the/users/shell")
 	dir := shimSudo(t)
-	topgrade := filepath.Join(dir, "topgrade")
-	if err := os.WriteFile(topgrade, []byte(askpassProbe), 0o755); err != nil {
+	yay := filepath.Join(dir, "yay")
+	if err := os.WriteFile(yay, []byte(askpassProbe), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	wired := []string{"PATH=" + dir, "SUDO_ASKPASS=/run/archmaid/askpass.sh"}
@@ -169,9 +169,9 @@ func TestExplicitEnvKeepsAskpass(t *testing.T) {
 		{[]string{"PATH=" + dir}, "unset"},
 	} {
 		ch := make(chan Msg, 16)
-		New(Options{}).Start(Spec{Name: topgrade, Env: c.env}, ch, nil)
+		New(Options{}).Start(Spec{Name: yay, Env: c.env}, ch, nil)
 		if lines, err := drain(t, ch); err != nil || len(lines) != 1 || lines[0] != c.want {
-			t.Errorf("topgrade with Env %q saw SUDO_ASKPASS %q (err %v), want %s", c.env, lines, err, c.want)
+			t.Errorf("yay with Env %q saw SUDO_ASKPASS %q (err %v), want %s", c.env, lines, err, c.want)
 		}
 	}
 

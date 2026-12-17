@@ -80,7 +80,7 @@ func TestAURCacheStepNoHelper(t *testing.T) {
 }
 
 // The default detection runs through Env.LookPath: a machine with only paru
-// gets paru, one with both gets paru (topgrade's autodetect order), only yay
+// gets paru, one with both gets paru (the old autodetect order: paru first), only yay
 // gets yay, neither gets the no-helper step.
 func TestAURCacheStepDetectsThroughLookPath(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")

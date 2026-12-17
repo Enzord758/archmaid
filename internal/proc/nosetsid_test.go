@@ -14,10 +14,10 @@ import (
 
 // Steps must run as plain children of archmaid: same session, same process
 // group. sudo keys its ticket to the tty *and* the session, so one primed
-// ticket covers every step — and everything topgrade and yay spawn — only
+// ticket covers every step — and everything yay and yay spawn — only
 // while they share archmaid's session. Per-child Setsid once gave every
 // internal sudo its own ticket (a password popup per sudo call during
-// topgrade); a shared-pty attempt froze topgrade. Both were reverted. See
+// yay); a shared-pty attempt froze yay. Both were reverted. See
 // docs/HANDOVER.md, "Steps run as plain children — never add Setsid".
 //
 // So TestNoSetsid checks both the behaviour (a started child shares our

@@ -20,40 +20,25 @@ import (
 func fullCleanupSteps(env Env) []steps.Step {
 	aur := env.aurHelper()
 	queue := []steps.Step{
-		// The AUR audit runs first, directly in front of topgrade, so a
+		// The AUR audit runs first, directly in front of the update, so a
 		// maintainer change can gate the update before the AUR helper builds anything
 		// (see Env.AuditStep). Read-only; one network call.
 		env.AuditStep(),
-		// Then topgrade: update the system, then clean up the result. It's
+		// Then the system update (updateStep), then clean up the result. It's
 		// also non-destructive and abortable, so it doubles as a soft buffer
 		// before the destructive steps begin. NeedsPriv so credentials are
-		// primed + kept alive — topgrade shells out to sudo pacman itself,
+		// primed + kept alive — the AUR helper shells out to sudo pacman itself,
 		// and that sudo reads the primed ticket. In the TUI, NeedsPriv also
 		// puts archmaid's sudo wrapper first on its PATH
-		// (privilege/sudowrap.go): a sudo topgrade, paru, yay or makepkg start by
-		// name asks through archmaid's popup whenever it needs the password
-		// (no reusable ticket, or one that lapsed mid-run), never on the tty.
-		// AlwaysLog: it changes more than any other step (a full system
-		// upgrade), so its output is kept even when it succeeds.
+		// (privilege/sudowrap.go): a sudo the helper, makepkg or the step itself
+		// start by name asks through archmaid's popup whenever it needs the
+		// password (no reusable ticket, or one that lapsed mid-run), never on
+		// the tty.
 		//
-		// env.noRetry() (--no-ask-retry, or --no-retry on topgrade 16 and
-		// older; topgradeflag.go): topgrade would otherwise stop at a failed
-		// step and ask "Retry? (y)es/(N)o/(s)hell/(q)uit" on its stdin, which
-		// archmaid doesn't feed; a failed step must end the run, not hang or
-		// open a shell. Display, the dry-run text and the logs all come from
-		// this argv, so they show it too.
-		//
-		// hyprpm is excluded and run as the LAST step instead: hyprpm drops the
-		// sudo ticket on exit (NSys::root::dropSudo → sudo -k), which would kill
-		// the primed credentials mid-queue and force a re-prompt for every
-		// later sudo step.
-		{
-			ID:    steps.IDTopgrade,
-			Title: "Updating system with topgrade…", LogLabel: "Topgrade completed",
-			Argv: []string{"topgrade", "-y", env.noRetry(), "--disable", "hyprpm"}, NeedsPriv: true,
-			Env:      topgradeColourEnv(), // colour into the pipe (colour.go)
-			Category: logstore.Topgrade, AlwaysLog: true,
-		},
+		// hyprpm is run as the LAST step: hyprpm drops the sudo ticket on exit
+		// (NSys::root::dropSudo → sudo -k), which would kill the primed
+		// credentials mid-queue and force a re-prompt for every later sudo step.
+		updateStep(env),
 		{
 			ID: steps.IDPaccache, Verb: steps.VerbPaccache,
 			Title: "Cleaning package cache…", LogLabel: "Old package cache cleaned",
@@ -96,7 +81,7 @@ func fullCleanupSteps(env Env) []steps.Step {
 	}
 
 	// Hyprland plugins go last: hyprpm drops the sudo ticket on exit, so after
-	// this step nothing must need sudo anymore (see the topgrade note above).
+	// this step nothing must need sudo anymore (see the hyprpm note above).
 	if _, err := env.lookPath("hyprpm"); err == nil {
 		queue = append(queue, steps.Step{
 			ID:    steps.IDHyprpm,
@@ -124,7 +109,7 @@ var fullCleanupRoot = []string{steps.IDPaccache, steps.IDPkgCacheUninstalled, st
 // the logs and transcripts that key on it.
 //
 // Under sudo (aurOnly false) the helper runs `sudo pacman -Sc` itself.
-// NeedsPriv gives its child what topgrade's gets in the TUI, the askpass and
+// NeedsPriv gives its child what the update step's gets in the TUI, the askpass and
 // the sudo wrapper first on its PATH, so that sudo asks through the popup
 // whenever it has no reusable ticket, never on the tty (it did, #194). Under
 // polkit (the GUI, aurOnly) the step is split (polkitFullCleanup): pacman -Sc
@@ -151,19 +136,19 @@ func aurCacheStep(h aurhelper.Helper, aurOnly bool) steps.Step {
 // its root steps run as one root-helper full-cleanup call (Step.Combine;
 // the engine asks their confirms first, then shows one dialog). For that
 // they must be consecutive, so the orphan probe moves up to right after
-// topgrade (the removal it inserts is the call's first part), the root
+// the update (the removal it inserts is the call's first part), the root
 // steps follow in the helper's order, and the AUR cache moves behind them.
 //
 // The GUI's other rule is as few password prompts as possible, and none
 // stored. Without a terminal, sudo's ticket is keyed on its parent process,
 // so the AUR helper's `sudo pacman -Sc` asked through askpass again after
-// topgrade's. It is split instead: pacman -Sc becomes a part of the one
+// the update's. It is split instead: pacman -Sc becomes a part of the one
 // call (IDPkgCacheUninstalled, the helper's clean-uninstalled, after the
 // orphan removal so their packages go too), and the AUR cache step runs
 // `<helper> -Sc --aur --noconfirm`, which cleans only the helper's own build
 // cache as the user: in yay (v13.0.1, clean.go and parser.go) and paru
 // (command_line.rs, clean.rs) --aur sets the AUR mode, in which -Sc runs no
-// pacman and needs no root, so no sudo. That leaves topgrade as the only step
+// pacman and needs no root, so no sudo. That leaves the update as the only step
 // with an askpass. The sudo queue (the TUI) is untouched.
 func polkitFullCleanup(queue []steps.Step, aur aurhelper.Helper) []steps.Step {
 	byID := map[string]steps.Step{}
@@ -178,7 +163,7 @@ func polkitFullCleanup(queue []steps.Step, aur aurhelper.Helper) []steps.Step {
 		Argv: []string{"pacman", "-Sc", "--noconfirm"}, NeedsPriv: true,
 	}
 	byID[steps.IDYayCache] = aurCacheStep(aur, true) // no sudo here: a plain user step
-	out := []steps.Step{byID[steps.IDAURAudit], byID[steps.IDTopgrade], byID[steps.IDOrphansProbe]}
+	out := []steps.Step{byID[steps.IDAURAudit], byID[steps.IDUpdate], byID[steps.IDOrphansProbe]}
 	for _, id := range fullCleanupRoot {
 		s := byID[id]
 		s.Combine = steps.VerbFullCleanup
@@ -187,24 +172,74 @@ func polkitFullCleanup(queue []steps.Step, aur aurhelper.Helper) []steps.Step {
 	return append(out, byID[steps.IDYayCache])
 }
 
-func topgradeSteps(env Env) []steps.Step {
-	return []steps.Step{
-		// The same AUR audit gate as Full Cleanup: topgrade runs the AUR helper, so a
-		// maintainer change must be able to stop the update (see Env.AuditStep).
-		env.AuditStep(),
-		// NeedsPriv: topgrade shells out to sudo internally, so prime +
-		// keep-alive credentials. Its sudo reads the primed ticket; in the
-		// TUI it is archmaid's sudo wrapper (first on the step's PATH), so
-		// without a usable ticket (timestamp_timeout=0, a lapsed one) it
-		// asks through archmaid's popup, never on the tty.
-		{
-			ID:    steps.IDTopgrade,
-			Title: "Updating system with topgrade…", LogLabel: "Topgrade completed",
-			Argv: []string{"topgrade", "-y", env.noRetry()}, NeedsPriv: true,
-			Env:      topgradeColourEnv(), // colour into the pipe (colour.go)
-			Category: logstore.Topgrade, AlwaysLog: true,
-		},
+// updateSteps is the Update system action's queue: the same AUR audit gate
+// as Full Cleanup (the AUR helper builds what it updates, so a maintainer
+// change must be able to stop the update; see Env.AuditStep), then the
+// update.
+func updateSteps(env Env) []steps.Step {
+	return []steps.Step{env.AuditStep(), updateStep(env)}
+}
+
+// updateStep is the system update: with an AUR helper, its -Syu, which
+// updates the repos and the AUR in one run (so there is no separate pacman
+// step); without one, `sudo pacman -Syu`. NeedsPriv: both run sudo, so
+// credentials are primed and kept alive and, in the TUI, the sudo they start
+// by name asks through archmaid's popup (see fullCleanupSteps). AlwaysLog: it
+// changes more than any other step (a full system upgrade), so its output is
+// kept even when it succeeds.
+func updateStep(env Env) steps.Step {
+	return steps.Step{
+		ID:    steps.IDUpdate,
+		Title: "Updating system…", LogLabel: "System updated",
+		Argv: updateArgv(env.aurHelper(), aurColourArgs()), NeedsPriv: true,
+		Category: logstore.Update, AlwaysLog: true,
 	}
+}
+
+// updateArgv is the update's command line for AUR helper h (none: pacman),
+// and colour (aurColourArgs). Display, the dry-run text and the logs all come
+// from it, so they show every flag.
+//
+// With a helper it is `<h> -Syu --noconfirm` plus the flags that keep every
+// interactive menu from waiting for input, which nothing feeds (stdin is
+// /dev/null, or no tty at all):
+//
+//   - yay v13.1.0: --noconfirm makes its menus answer themselves with their
+//     default (pkg/text/input.go:13-19 GetInput returns the answer, empty, at
+//     once; pkg/upgrade/service.go:392 the upgrade menu, pkg/menus/
+//     clean_menu.go:55, diff_menu.go:202 and edit_menu.go:130 the others) —
+//     but a diff or edit menu whose answer is non-empty (answerdiff or
+//     answeredit in the owner's config) goes on to "Proceed with install?",
+//     which ignores --noconfirm (diff_menu.go:213 and edit_menu.go:143 call
+//     ContinueTask(…, true, false)) and would wait on stdin. The menus run
+//     as hooks only while cleanmenu, diffmenu and editmenu are on
+//     (pkg/sync/workdir/preparer.go:73,81,89), and --cleanmenu=false,
+//     --diffmenu=false and --editmenu=false turn them off from the command
+//     line (pkg/settings/args.go:158-163; doc/yay.8, "--cleanmenu"). Every
+//     other question takes settings.NoConfirm (clean.go:101,111;
+//     pkg/sync/workdir/preparer.go:125; pkg/sync/srcinfo/pgp/keys.go:88;
+//     pkg/sync/sync.go:152).
+//   - paru v2.2.1: --noconfirm makes ask() take its default and input() return
+//     "" (src/util.rs:187,211), but review() still pipes the PKGBUILD diffs
+//     through a pager unless --skipreview (Arg::Long("skipreview") in
+//     src/command_line.rs; src/install.rs review) is given, so the argv has
+//     it. The upgrade menu, which input() would feed an empty answer, is
+//     turned off for good by --noupgrademenu (src/command_line.rs:241,
+//     src/upgrade.rs:279: with it off the AUR and devel upgrades are taken
+//     without a menu).
+//
+// Both take --color as a global they hand to pacman (aurColourArgs).
+func updateArgv(h aurhelper.Helper, colour []string) []string {
+	var a []string
+	switch h.Name {
+	case aurhelper.Yay:
+		a = []string{h.Name, "-Syu", "--noconfirm", "--cleanmenu=false", "--diffmenu=false", "--editmenu=false"}
+	case aurhelper.Paru:
+		a = []string{h.Name, "-Syu", "--noconfirm", "--skipreview", "--noupgrademenu"}
+	default:
+		a = []string{"sudo", "pacman", "-Syu", "--noconfirm"}
+	}
+	return append(a, colour...)
 }
 
 // orphanProbeStep is Full Cleanup's orphan check: an in-process step that runs
@@ -224,7 +259,7 @@ func orphanProbeStep(env Env) steps.Step {
 	}
 }
 
-// findOrphans lists the orphans as they are now — after topgrade, which can
+// findOrphans lists the orphans as they are now — after the update, which can
 // orphan packages itself — and previews what `pacman -Rns` would take with
 // them. With any found, the result inserts the removal step after the probe,
 // with exactly these names and a confirm that shows both counts; with none,

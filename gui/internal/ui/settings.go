@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
@@ -10,14 +9,13 @@ import (
 	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"github.com/Enzord758/archmaid/gui/internal/settings"
-	"github.com/Enzord758/archmaid/internal/frontend"
 	"github.com/Enzord758/archmaid/internal/logstore"
 	"github.com/Enzord758/archmaid/internal/version"
 )
 
 // The Settings page (P8 row 15): cards for dry run and the downloads
 // folder, kept in $XDG_CONFIG_HOME/archmaid/gui.json (internal/settings),
-// and for topgrade's config and the log folder, which open through the
+// and for the log folder, which opens through the
 // Launcher. A setting applies to the next Start: startAction makes a fresh
 // Driver for every Start, with w.settings.
 
@@ -33,12 +31,11 @@ type settingsPage struct {
 	glass *adw.SwitchRow
 	blur  *adw.ComboRow
 	// dlError is the downloads folder's inline error; problem the file's
-	// (unreadable, unsaved); configError the topgrade card's. All hidden
-	// when there is nothing to say.
-	dlError, problem, configError *gtk.Label
-	// choose is Choose…, editor Open in editor, logFolder the log card's
-	// Open folder (the harness presses them).
-	choose, editor, logFolder *gtk.Button
+	// (unreadable, unsaved). Both hidden when there is nothing to say.
+	dlError, problem *gtk.Label
+	// choose is Choose…, logFolder the log card's Open folder (the harness
+	// presses them).
+	choose, logFolder *gtk.Button
 	// about is the About line: "About: archmaid 1.0.0 + 3 commits (6ba8744)".
 	about *gtk.Label
 }
@@ -61,8 +58,7 @@ func (w *Window) newSettings() gtk.Widgetter {
 		w.settings = settings.Settings{DryRun: s.DryRun, Downloads: folder, Glass: s.Glass, Blur: s.Blur}
 	}
 
-	// Five cards (P8 row 15): Runs, the downloads folder, topgrade's config,
-	// the log folder, appearance; two columns, one under settingsNarrow (the
+	// Four cards: Runs, the downloads folder, the log folder, appearance; two columns, one under settingsNarrow (the
 	// breakpoint turns the row of columns into a column). Not a flow box:
 	// that makes every card in a line (or all of them, homogeneous) as tall
 	// as the tallest, which left an empty gap under the shorter cards
@@ -110,7 +106,6 @@ func (w *Window) newSettings() gtk.Widgetter {
 		boxedList(p.downloads), p.dlError))
 	p.showDownloadsError(dlErr)
 
-	left.Append(w.topgradeCard())
 	right.Append(w.logFolderCard())
 	right.Append(w.appearanceCard(s))
 
@@ -229,66 +224,6 @@ func pathLabel(path string) *gtk.Label {
 	l.SetMaxWidthChars(36)
 	return l
 }
-
-// topgradeCard: Open in editor creates ~/.config/topgrade.toml with the
-// defaults when it is missing (frontend.EnsureTopgradeConfig, as the TUI
-// does) and hands it to the desktop's default app through the Launcher;
-// also in a dry run (decision Q7: editing a config isn't a run). Show in
-// folder is the way round a missing default app.
-func (w *Window) topgradeCard() gtk.Widgetter {
-	p := w.set
-	path, pathErr := frontend.TopgradeConfigPath()
-	p.editor = gtk.NewButtonWithLabel("Open in editor")
-	p.editor.AddCSSClass("suggested-action")
-	p.editor.ConnectClicked(func() { w.openTopgradeConfig(path) })
-	folder := gtk.NewButtonWithLabel("Show in folder")
-	folder.ConnectClicked(func() {
-		if err := w.launcher.OpenFolder(filepath.Dir(path)); err != nil {
-			p.showConfigError("Couldn't open the folder: " + err.Error())
-		}
-	})
-	// A flow, not a row: side by side the two buttons ask for 346 px (449
-	// with a larger font), more than a 340 px window has, and libadwaita
-	// logs "exceeds AdwBreakpointBin width" at every resize step (#294).
-	buttons := gtk.NewFlowBox()
-	buttons.SetSelectionMode(gtk.SelectionNone)
-	buttons.SetColumnSpacing(8)
-	buttons.SetRowSpacing(8)
-	buttons.SetMaxChildrenPerLine(2)
-	buttons.SetHAlign(gtk.AlignStart)
-	buttons.SetFocusable(false)
-	buttons.AddCSSClass("am-card-buttons")
-	buttons.Append(p.editor)
-	buttons.Append(folder)
-	p.configError = errorLabel()
-	shown := path
-	if pathErr != nil {
-		shown = "~/.config/topgrade.toml"
-		p.editor.SetSensitive(false)
-		folder.SetSensitive(false)
-	}
-	c := card("Topgrade", "Config file", "Created with defaults the first time you open it.",
-		pathLabel(shown), buttons, p.configError)
-	if pathErr != nil {
-		p.showConfigError(pathErr.Error())
-	}
-	return c
-}
-
-func (w *Window) openTopgradeConfig(path string) {
-	p := w.set
-	if _, err := frontend.EnsureTopgradeConfig(path); err != nil {
-		p.showConfigError("Couldn't create it: " + err.Error())
-		return
-	}
-	if err := w.launcher.OpenFile(path); err != nil {
-		p.showConfigError("Couldn't open it: " + err.Error())
-		return
-	}
-	p.showConfigError("")
-}
-
-func (p *settingsPage) showConfigError(msg string) { showError(p.configError, msg) }
 
 // logFolderCard: where the run logs are, and Open folder.
 func (w *Window) logFolderCard() gtk.Widgetter {

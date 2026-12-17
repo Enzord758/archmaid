@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -57,45 +56,16 @@ func TestMenuCursorKeys(t *testing.T) {
 	}
 }
 
-// TestMenuExitAndEditConfig: Enter on "Exit" quits; on "Edit topgrade config"
-// hands the editor the config (through the execProcess seam, nothing is
-// started).
-func TestMenuExitAndEditConfig(t *testing.T) {
-	at := func(id string) int {
-		for i, a := range menu() {
-			if a.ID == id {
-				return i
-			}
-		}
-		t.Fatalf("no menu entry %q", id)
-		return 0
-	}
+// TestMenuExit: Enter on "Exit" quits.
+func TestMenuExit(t *testing.T) {
 	m := fixedModel()
-	m.cursor = at(actions.IDExit)
+	for i, a := range menu() {
+		if a.ID == actions.IDExit {
+			m.cursor = i
+		}
+	}
 	if _, cmd := press(m, "enter"); !quits(cmd) {
 		t.Error("Enter on Exit did not quit")
-	}
-
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("VISUAL", "")
-	t.Setenv("EDITOR", "myeditor")
-	var got *exec.Cmd
-	orig := execProcess
-	execProcess = func(c *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
-		got = c
-		return func() tea.Msg { return fn(nil) }
-	}
-	defer func() { execProcess = orig }()
-	m.cursor = at(actions.IDEditConfig)
-	next, cmd := press(m, "enter")
-	if cmd == nil || got == nil || got.Args[0] != "myeditor" || got.Args[1] != configPath() {
-		t.Fatalf("editor command = %v (cmd %v), want myeditor on %s", got, cmd, configPath())
-	}
-	if _, ok := cmd().(editorDoneMsg); !ok {
-		t.Errorf("the editor's return is %T, want editorDoneMsg", cmd())
-	}
-	if len(m.eng.drv.(*fakeDriver).sent) != 0 || next.screen != screenMenu {
-		t.Error("Edit config must not start an engine action")
 	}
 }
 

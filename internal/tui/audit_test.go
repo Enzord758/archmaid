@@ -24,7 +24,7 @@ import (
 
 // The audit itself (classification, the RPC, the snapshot format and its
 // save, cancellation, the prefetch) is tested in internal/audit. These tests
-// drive it through the TUI: the menu action, the step that gates topgrade,
+// drive it through the TUI: the menu action, the step that gates update,
 // the report screen, and the settings the glue hands it.
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -397,7 +397,7 @@ func coOf(t *testing.T, pkg string) []string {
 	return snap[pkg].CoMaintainers
 }
 
-// TestCoMaintainerAddedGatesUpdate: an added co-maintainer gates topgrade by
+// TestCoMaintainerAddedGatesUpdate: an added co-maintainer gates update by
 // name, a removed one is only a glance. The step saves nothing itself; only
 // the commit (run on "yes") records the new co-maintainer.
 func TestCoMaintainerAddedGatesUpdate(t *testing.T) {

@@ -80,7 +80,7 @@ func (w *Window) newOverview() gtk.Widgetter {
 	// running state and the sensitivity treat it as before (#270).
 	if w.upd != nil {
 		for _, e := range overview.Entries() {
-			if e.ID == actions.IDTopgrade {
+			if e.ID == actions.IDUpdate {
 				spin := adw.NewSpinner()
 				w.menu[e.ID] = &menuRow{entry: e, cell: w.upd.topg, sub: gtk.NewLabel(""), spin: spin}
 			}

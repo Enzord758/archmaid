@@ -345,7 +345,7 @@ func (w *Window) wantsNews(p engine.NeedsConfirm) bool {
 	if w.health.src == nil || len(p.Plan) == 0 {
 		return false
 	}
-	return w.current == actions.IDTopgrade || w.current == actions.IDFullCleanup
+	return w.current == actions.IDUpdate || w.current == actions.IDFullCleanup
 }
 
 // confirmWithNews opens the confirm for p with the unread Arch news at its

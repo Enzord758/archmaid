@@ -1,0 +1,4 @@
+action "Update system"
+exec  sudo -n -v
+ask   "Update the system (repo and AUR packages)?" -> no
+end   outcome=cancelled errs=0 skipped=0

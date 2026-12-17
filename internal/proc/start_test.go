@@ -179,7 +179,7 @@ func TestDryRunReleasedByQuit(t *testing.T) {
 }
 
 // TestStartNotHeldByBackgroundChild: a command that starts something in the
-// background that keeps the output pipe (a daemon, a helper topgrade leaves
+// background that keeps the output pipe (a daemon, a helper yay leaves
 // running) is done once the child exits — within WaitDelay, not when the
 // background process lets go. Every line the child wrote comes before exactly
 // one done, which carries the child's own exit status (a clean exit is a

@@ -222,7 +222,7 @@ func covUpdates(c *covEnv) {
 		func() bool {
 			c.ok(u.topg.IsVisible() && u.check.Sensitive(), "buttons")
 			click(u.topg)
-			c.ok(w.busy && w.current == actions.IDTopgrade, "Run topgrade did not start topgrade: busy %v current %q", w.busy, w.current)
+			c.ok(w.busy && w.current == actions.IDUpdate, "Run topgrade did not start topgrade: busy %v current %q", w.busy, w.current)
 			c.ok(!u.check.Sensitive() && !u.topg.Sensitive(), "buttons enabled while a run goes: check %v topgrade %v", u.check.Sensitive(), u.topg.Sensitive())
 			n := f.callCount()
 			click(u.check) // a click on a disabled button is a no-op; so is the method

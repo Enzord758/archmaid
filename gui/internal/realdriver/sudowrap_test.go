@@ -13,9 +13,9 @@ import (
 	"github.com/Enzord758/archmaid/internal/testenv"
 )
 
-// envTopgrade is a topgrade shim that reports the PATH, the askpass and
+// envUpdate is a yay shim that reports the PATH, the askpass and
 // the sudo it gets.
-const envTopgrade = `#!/bin/sh
+const envUpdate = `#!/bin/sh
 echo "PATH=$PATH"
 echo "ASKPASS=$SUDO_ASKPASS"
 echo "SUDO=$(command -v sudo)"
@@ -23,13 +23,13 @@ echo "SUDO=$(command -v sudo)"
 
 // TestGUIGetsNoSudoWrapper (task #153): the TUI's sudo wrapper is the
 // TUI's only. The GUI's askpass Server writes none, even with sysbin.Sudo
-// an absolute path (as in the package build), and its topgrade gets the
+// an absolute path (as in the package build), and its yay gets the
 // askpass but archmaid-gui's own PATH, unchanged: its children have no
 // terminal, so sudo asks through SUDO_ASKPASS by itself.
 func TestGUIGetsNoSudoWrapper(t *testing.T) {
 	testenv.UseSysbin(t, &sysbin.Sudo, "exit 1")
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "topgrade"), []byte(envTopgrade), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "yay"), []byte(envUpdate), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	path := dir + string(os.PathListSeparator) + os.Getenv("PATH")
@@ -45,7 +45,7 @@ func TestGUIGetsNoSudoWrapper(t *testing.T) {
 	}
 	d := w.New(w.Options())
 	defer d.Close()
-	d.Send(engine.Start{Action: actions.IDTopgrade})
+	d.Send(engine.Start{Action: actions.IDUpdate})
 	var lines []string
 	timeout := time.After(20 * time.Second)
 loop:
@@ -69,13 +69,13 @@ loop:
 	}
 	got := strings.Join(lines, "\n")
 	if !strings.Contains(got, "PATH="+path+"\n") {
-		t.Errorf("topgrade's PATH isn't archmaid-gui's own (%s):\n%s", path, got)
+		t.Errorf("the update's PATH isn't archmaid-gui's own (%s):\n%s", path, got)
 	}
 	if !strings.Contains(got, "ASKPASS="+w.srv.Wrapper()+"\n") {
-		t.Errorf("topgrade didn't get the askpass %s:\n%s", w.srv.Wrapper(), got)
+		t.Errorf("the update did not get the askpass %s:\n%s", w.srv.Wrapper(), got)
 	}
 	if strings.Contains(got, "SUDO="+cfg.RuntimeDir) {
-		t.Errorf("topgrade's sudo is in the askpass Server's dir:\n%s", got)
+		t.Errorf("the update's sudo is in the askpass Server's dir:\n%s", got)
 	}
 	entries, err := os.ReadDir(filepath.Dir(w.srv.Wrapper()))
 	if err != nil {

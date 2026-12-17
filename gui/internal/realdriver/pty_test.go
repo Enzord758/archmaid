@@ -14,11 +14,11 @@ import (
 	"github.com/Enzord758/archmaid/internal/steps"
 )
 
-// ptyTopgrade is a topgrade shim that reports what its streams are and
+// ptyYay is a yay shim that reports what its streams are and
 // redraws its output as terminal tools do: an ollama-like spinner, a "\r"
 // progress bar and a line rewritten with the cursor moved up. The pauses
 // let each frame reach the Run page before the next replaces it.
-const ptyTopgrade = `#!/bin/sh
+const ptyYay = `#!/bin/sh
 [ -t 0 ] && echo stdin=tty || echo stdin=notty
 [ -t 1 ] && echo stdout=tty || echo stdout=notty
 [ -t 2 ] && echo stderr=tty >&2 || echo stderr=notty >&2
@@ -32,17 +32,17 @@ printf '[#   ]  25%%'; sleep 0.15; printf '\r[##  ]  50%%'; sleep 0.15; printf '
 printf 'one\ntwo\n'; sleep 0.15; printf '\033[1Atwo, final\033[K\n'
 `
 
-// TestRunPagePty (#129): Run topgrade on the GUI's real Driver, its
+// TestRunPagePty (#129): Update system on the GUI's real Driver, its
 // Events applied to the Run page's model. The step's child writes to a pty
 // as wide as the Run view (Config.TermCols), never its controlling
 // terminal: stdout and stderr are terminals, stdin isn't, /dev/tty can't
 // be opened and tty_nr is 0, so sudo under it still finds no terminal. Its
-// redraws end as the final lines on the page and in topgrade.log. Fails on
+// redraws end as the final lines on the page and in update.log. Fails on
 // ecb0903: the child wrote into a pipe (stdout=notty, no size) and every
 // frame stayed on the page.
 func TestRunPagePty(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "topgrade"), []byte(ptyTopgrade), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "yay"), []byte(ptyYay), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -55,7 +55,7 @@ func TestRunPagePty(t *testing.T) {
 
 	m := runview.NewModel()
 	frames := 0
-	d.Send(engine.Start{Action: actions.IDTopgrade})
+	d.Send(engine.Start{Action: actions.IDUpdate})
 	timeout := time.After(20 * time.Second)
 loop:
 	for {
@@ -84,18 +84,18 @@ loop:
 	}
 	want := []string{"stdin=notty", "stdout=tty", "stderr=tty", "devtty=fails", "tty_nr=0",
 		"size=50 97 TERM=xterm-256color", "pulling manifest done", "[####] 100%", "one", "two, final"}
-	if got := m.StepText(steps.IDTopgrade); !slices.Equal(got, want) {
+	if got := m.StepText(steps.IDUpdate); !slices.Equal(got, want) {
 		t.Fatalf("the Run page shows\n%q\nwant\n%q", got, want)
 	}
 	if frames == 0 {
 		t.Error("no chunk redrew a line: the frames went out as new lines")
 	}
-	if l, _ := m.StepLine(steps.IDTopgrade, 7); len(l.Spans) != 1 {
+	if l, _ := m.StepLine(steps.IDUpdate, 7); len(l.Spans) != 1 {
 		t.Errorf("the bar lost its colour: %+v", l)
 	}
-	logs, err := filepath.Glob(filepath.Join(cfg.StateDir, "*", "topgrade.log"))
+	logs, err := filepath.Glob(filepath.Join(cfg.StateDir, "*", "update.log"))
 	if err != nil || len(logs) != 1 {
-		t.Fatalf("topgrade.log: %v %v", logs, err)
+		t.Fatalf("update.log: %v %v", logs, err)
 	}
 	b, err := os.ReadFile(logs[0])
 	if err != nil {
@@ -103,6 +103,6 @@ loop:
 	}
 	if log := string(b); !strings.Contains(log, strings.Join(want[6:], "\n")+"\n") ||
 		strings.Contains(log, "25%") || strings.ContainsAny(log, "\x1b\r") {
-		t.Errorf("topgrade.log is not the final plain lines:\n%s", log)
+		t.Errorf("update.log is not the final plain lines:\n%s", log)
 	}
 }

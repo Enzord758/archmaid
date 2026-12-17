@@ -17,8 +17,8 @@ func TestLogsStayPlainWhateverNoColour(t *testing.T) {
 		t.Run("NO_COLOR="+noColour, func(t *testing.T) {
 			transcriptEnv(t, false)
 			t.Setenv("NO_COLOR", noColour)
-			shimLog := installShims(t, alwaysBoldTopgrade)
-			pane := run(t, shimLog, "Run topgrade", Answer{"confirm", "Run a system update with topgrade", "yes"}).m.tail.String()
+			shimLog := installShims(t, alwaysBoldYay)
+			pane := run(t, shimLog, "Update system", Answer{"confirm", "Update the system", "yes"}).m.tail.String()
 			if bold := strings.Contains(pane, "\x1b[1m"); bold != (noColour == "") {
 				t.Errorf("pane %q: bold = %v with NO_COLOR=%q", pane, bold, noColour)
 			}

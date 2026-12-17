@@ -8,7 +8,7 @@ import (
 )
 
 // hyprpm drops the sudo ticket on exit (NSys::root::dropSudo → sudo -k), so
-// Full Cleanup must exclude it from topgrade and run it as the LAST step —
+// Full Cleanup must exclude it from update and run it as the LAST step —
 // after everything that needs sudo. These tests pin that arrangement.
 
 // shimExclusivePath points PATH at exactly one temp dir containing stub
@@ -30,20 +30,20 @@ func shimExclusivePath(t *testing.T, names ...string) {
 	t.Setenv("PATH", dir)
 }
 
-// TestFullCleanupDisablesHyprpmInTopgrade: the topgrade step must carry
-// --disable hyprpm so hyprpm can't kill the ticket mid-queue.
-func TestFullCleanupDisablesHyprpmInTopgrade(t *testing.T) {
+// TestFullCleanupUpdateLeavesHyprpmToItsOwnStep: the update step must not
+// touch hyprpm (it can't kill the ticket mid-queue); hyprpm has its own, last step.
+func TestFullCleanupUpdateLeavesHyprpmToItsOwnStep(t *testing.T) {
 	shimExclusivePath(t, "hyprpm")
 
 	list := fullCleanupSteps()
-	i := findStep(list, "topgrade")
+	i := findStep(list, "Updating system")
 	if i == -1 {
-		t.Fatalf("no topgrade step in %d-step queue", len(list))
+		t.Fatalf("no update step in %d-step queue", len(list))
 	}
 	tg := list[i]
 	args := strings.Join(tg.Args(), " ")
-	if !strings.Contains(args, "--disable hyprpm") {
-		t.Fatalf("topgrade args = %q, want --disable hyprpm", args)
+	if strings.Contains(args, "hyprpm") || tg.Command() != "yay" {
+		t.Fatalf("update step %q %q: it must not name hyprpm", tg.Command(), args)
 	}
 }
 
@@ -79,12 +79,12 @@ func TestHyprpmStepOmittedWhenNotInstalled(t *testing.T) {
 	}
 }
 
-// TestStandaloneTopgradeKeepsHyprpm: the standalone Run-topgrade action is
-// deliberately unmodified — nothing runs after it, so hyprpm inside topgrade
+// TestStandaloneUpdateKeepsHyprpm: the standalone Run-update action is
+// deliberately unmodified — nothing runs after it, so hyprpm inside update
 // is harmless there.
-func TestStandaloneTopgradeKeepsHyprpm(t *testing.T) {
-	tg := standaloneTopgrade()
+func TestStandaloneUpdateKeepsHyprpm(t *testing.T) {
+	tg := standaloneUpdate()
 	if strings.Contains(strings.Join(tg.Args(), " "), "--disable") {
-		t.Fatalf("standalone topgrade args = %v, want no --disable", tg.Args())
+		t.Fatalf("standalone update args = %v, want no --disable", tg.Args())
 	}
 }

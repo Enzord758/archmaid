@@ -67,7 +67,7 @@ func TestPackagesStartDiscovers(t *testing.T) {
 		t.Errorf("phase = %+v", ph)
 	}
 	noOutput(t, "StartPackages while it runs", h.do(h.s.StartPackages(installReq)))
-	noOutput(t, "Start while it runs", h.start(actions.IDTopgrade))
+	noOutput(t, "Start while it runs", h.start(actions.IDUpdate))
 }
 
 // TestPackagesInstallTranscript: the sheet, the yes, the faillock read, the

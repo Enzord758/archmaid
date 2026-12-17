@@ -81,7 +81,7 @@ func (w *Window) newUpdatesCard() gtk.Widgetter {
 	u.check.ConnectClicked(w.checkUpdates)
 	u.topg = gtk.NewButtonWithLabel("Run topgrade")
 	u.topg.SetTooltipText("Updates the system with topgrade, after the AUR audit")
-	u.topg.ConnectClicked(func() { w.startAction(actions.IDTopgrade) })
+	u.topg.ConnectClicked(func() { w.startAction(actions.IDUpdate) })
 	buttons := gtk.NewFlowBox()
 	buttons.SetSelectionMode(gtk.SelectionNone)
 	buttons.SetFocusable(false)

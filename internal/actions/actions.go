@@ -20,7 +20,7 @@ import (
 )
 
 // Action is one menu entry. Steps and Discover are mutually exclusive; an
-// action with neither (edit config, view log, exit) is the front end's own,
+// action with neither (view log, exit) is the front end's own,
 // dispatched on ID.
 type Action struct {
 	ID    string
@@ -77,14 +77,10 @@ type Env struct {
 	// LookPath finds a program on PATH; nil means exec.LookPath. Full
 	// Cleanup asks it for hyprpm.
 	LookPath func(file string) (string, error)
-	// TopgradeVersion returns `topgrade --version`'s output (NewTopgradeVersion
-	// asks the installed topgrade once); nil or an unreadable answer means a
-	// current topgrade. It picks the flag that ends a failed step instead of
-	// asking Retry? (topgradeflag.go).
-	TopgradeVersion func() string
 	// AURHelper picks the AUR helper (paru or yay; internal/aurhelper); nil
-	// means aurhelper.Detect with LookPath and the real config files. Full
-	// Cleanup's AUR cache step runs it, or says there is none.
+	// means aurhelper.Detect with LookPath and the real config files. The
+	// system update and Full Cleanup's AUR cache step run it, or say there
+	// is none.
 	AURHelper func() aurhelper.Helper
 	// RepairWorkers is how many `pacman -Qkq` Repair's user scan runs side by
 	// side; 0 means DefaultRepairWorkers.
@@ -92,7 +88,7 @@ type Env struct {
 
 	// The AUR audit lives with the front end for now, so it is handed in:
 	// AuditStep (required) is the in-process audit step that opens Full
-	// Cleanup and Run topgrade, called when their queue is built;
+	// Cleanup and Update system, called when their queue is built;
 	// AuditReport (required) the menu's audit (a Notice or a Report), called
 	// by its Discover, off the front end's UI thread.
 	AuditStep   func() steps.Step
@@ -257,18 +253,37 @@ const (
 	IDClearCaches = "clearcaches"
 	IDRepair      = "repair"
 	IDDownloads   = "downloads"
-	IDTopgrade    = "topgrade"
+	IDUpdate      = "update" // Update system (what "topgrade" was)
 	IDServices    = "services"
 	IDAURAudit    = "auraudit"
-	IDEditConfig  = "editconfig"
 	IDViewLog     = "viewlog"
 	IDExit        = "exit"
 )
 
+// IDTopgrade is IDUpdate's old name, from when the system update was
+// topgrade. Old callers keep it: last-run.json and history entries written
+// before, the DMS widget, a front end that still starts it. ByID and
+// Canonical resolve it to the update action; new records say IDUpdate.
+//
+// Deprecated: use IDUpdate.
+const IDTopgrade = "topgrade"
+
+// aliases maps a retired action ID to the action that replaced it.
+var aliases = map[string]string{IDTopgrade: IDUpdate}
+
+// Canonical is the ID of the menu action id names: id itself, or the action
+// a retired ID (IDTopgrade) became.
+func Canonical(id string) string {
+	if to, ok := aliases[id]; ok {
+		return to
+	}
+	return id
+}
+
 // DoneHeadlines is what a clean run of an action that is not an update says
 // in both front ends (the GUI's DONE hero, the TUI's outcome line):
 // "Everything is up to date" would claim something about updates the action
-// never looked at. Actions not listed (Full Cleanup, topgrade, an unknown or
+// never looked at. Actions not listed (Full Cleanup, Update system, an unknown or
 // empty id) are not in it and keep their own wording.
 var DoneHeadlines = map[string]string{
 	IDClearCaches: "Caches cleared",
@@ -284,10 +299,9 @@ var Menu = []Action{
 	{ID: IDClearCaches, Icon: "󰃨", Label: "Clear caches", Discover: discoverClearCaches, Busy: "Measuring the caches…", Record: logstore.PkgCache},
 	{ID: IDRepair, Icon: "󰚰", Label: "Repair broken packages", Discover: discoverRepair, Busy: "Scanning for broken packages…", Record: logstore.Repair},
 	{ID: IDDownloads, Icon: "󰋊", Label: "Delete old downloads", Discover: discoverDownloads, Busy: "Checking Downloads…", Record: logstore.Downloads},
-	{ID: IDTopgrade, Icon: "󰏗", Label: "Run topgrade (system update)", Steps: topgradeSteps, Gate: "Run a system update with topgrade?"},
+	{ID: IDUpdate, Icon: "󰏗", Label: "Update system", Steps: updateSteps, Gate: "Update the system (repo and AUR packages)?"},
 	{ID: IDServices, Icon: "󰒔", Label: "Disable unused services", Discover: discoverServices, Busy: "Finding unused services…", Record: logstore.Services},
 	{ID: IDAURAudit, Icon: "󰶚", Label: "Audit AUR packages", Discover: discoverAURAudit, Busy: "Checking foreign packages against the AUR…", Record: logstore.AURAudit},
-	{ID: IDEditConfig, Icon: "󰙪", Label: "Edit topgrade config"},
 	{ID: IDViewLog, Icon: "󰑇", Label: "View log"},
 	{ID: IDExit, Icon: "󰗼", Label: "Exit"},
 }
@@ -323,8 +337,10 @@ func PageLabel(id string) string {
 	return ""
 }
 
-// ByID is the menu action with id.
+// ByID is the menu action with id; a retired ID (IDTopgrade) finds the
+// action that replaced it, whose own ID is the new one.
 func ByID(id string) (Action, bool) {
+	id = Canonical(id)
 	for _, a := range Menu {
 		if a.ID == id {
 			return a, true

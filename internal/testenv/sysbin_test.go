@@ -153,12 +153,10 @@ var bareNames = []string{"su", "sudo", "sudo-rs", "pkexec", "pkttyagent", "runus
 // bareAllowed are the bare-name call arguments that run nothing, and why.
 // An entry that no longer matches a hit fails TestNoBarePrivilegedExec.
 var bareAllowed = map[string]string{
-	`gui/internal/ui/overview.go:privTag("sudo")`:                         "a plan row's privilege tag, a label; runs nothing",
-	`gui/internal/ui/packages.go:startAction(IDTopgrade: "topgrade")`:     "Update system first: the existing Run topgrade menu action, by its ID; the Driver runs it from sysbin",
-	`gui/internal/ui/updates_card.go:startAction(IDTopgrade: "topgrade")`: "the Updates card's Run topgrade: the existing menu action, by its ID; the Driver runs it from sysbin",
-	`internal/helperclient/run.go:Errorf(…, Pkexec: "pkexec")`:            "the display name in an error's text; Run executes sysbin.Pkexec",
-	`internal/engine/stub/fullcleanup.go:?{Argv}["yay"]`:                  "the demo engine's plan row, shown and never started (the stub has no Runner); the real step's argv[0] is the helper's Name, which privilege.Sudo.Command maps to sysbin",
-	`internal/privilege/sudowrap.go:Join(…, "sudo")`:                      "the TUI's sudo wrapper's file name, which archmaid writes and never runs (it execs sysbin.Sudo)",
+	`gui/internal/ui/overview.go:privTag("sudo")`:              "a plan row's privilege tag, a label; runs nothing",
+	`internal/helperclient/run.go:Errorf(…, Pkexec: "pkexec")`: "the display name in an error's text; Run executes sysbin.Pkexec",
+	`internal/engine/stub/fullcleanup.go:?{Argv}["yay"]`:       "the demo engine's plan row, shown and never started (the stub has no Runner); the real step's argv[0] is the helper's Name, which privilege.Sudo.Command maps to sysbin",
+	`internal/privilege/sudowrap.go:Join(…, "sudo")`:           "the TUI's sudo wrapper's file name, which archmaid writes and never runs (it execs sysbin.Sudo)",
 }
 
 // TestNoBarePrivilegedExec: no product Go file passes a privileged
@@ -309,6 +307,14 @@ func TestBareConstAllowedNotAsProgram(t *testing.T) {
 		"\t_ = proc.Spec{Name: steps.IDTopgrade}\n"+
 		"\t_ = exec.Cmd{Path: steps.IDTopgrade}\n"+
 		"}\n")
+	// The real allowance list is empty now; this synthetic constant stands in
+	// for an allowed one.
+	const allowed = modulePath + "/internal/steps.IDTopgrade"
+	bareConstAllowed[allowed] = "a test constant"
+	defer func() {
+		delete(bareConstAllowed, allowed)
+		delete(bareConstUsed, allowed)
+	}()
 	hits, err := bareModuleScan(root, []string{"internal/steps/steps.go", "internal/x/x.go"})
 	if err != nil {
 		t.Fatal(err)

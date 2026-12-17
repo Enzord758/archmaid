@@ -52,7 +52,7 @@ func driverDeps(askpass <-chan *privilege.Request) driver.Deps {
 		Askpass:  askpass,
 		Prefetch: startPrefetch,
 		Report:   driverReports.add,
-		// The widget's update count, refreshed after a topgrade run.
+		// The widget's update count, refreshed after a system update run.
 		RefreshUpdates: refreshUpdates,
 		// The run report: package changes, space freed, what needs the
 		// user (internal/report), for the summary screen and last-run.json.
@@ -460,7 +460,7 @@ func (m *model) closeEngineAskpass() {
 // after the last key it swallowed, keys are dropped. A password the owner
 // typed ahead of its prompt, with its Enter, reaches the TUI as ordinary
 // keys, and the first prompt to show would take them for an answer (the
-// topgrade confirm, default No, was declined that way). Bubble Tea gives no
+// update confirm, default No, was declined that way). Bubble Tea gives no
 // key a timestamp and has no way to drain the tty, so the guard is on time:
 // queued keys are handled within milliseconds of the prompt being drawn, and a
 // key that lands in the window renews it, so a slow typist's trailing Enter is

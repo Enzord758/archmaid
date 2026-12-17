@@ -5,12 +5,11 @@ archmaid — Arch maintenance
   󰃨  Clear caches
   󰚰  Repair broken packages
   󰋊  Delete old downloads
-  󰏗  Run topgrade (system update)
+  󰏗  Update system
   󰒔  Disable unused services
   󰶚  Audit AUR packages
   󰗶  System health · 2 things need attention
   󰔟  Held updates · 3 held
-  󰙪  Edit topgrade config
   󰑇  View log
   󰗼  Exit
 

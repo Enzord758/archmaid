@@ -87,7 +87,7 @@ func TestFullCleanupOneEventAtATime(t *testing.T) {
 		t.Errorf("%d log entries, want 5", len(m.Logs))
 	}
 	out := strings.Join(m.Output(), "\n")
-	for _, want := range []string{"── Updating system with topgrade…", "==> Nothing to do.", "removing libbaz..."} {
+	for _, want := range []string{"── Updating system…", "==> Nothing to do.", "removing libbaz..."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q", want)
 		}

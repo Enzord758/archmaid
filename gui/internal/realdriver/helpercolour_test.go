@@ -16,7 +16,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/steps"
 )
 
-// helperColourShims puts pkexec, topgrade and yay first on PATH. pkexec
+// helperColourShims puts pkexec and yay first on PATH. pkexec
 // checks its first two arguments, then speaks the root helper's
 // full-cleanup stream for the parts its arguments name, in the helper's
 // order: each part a progress, one line, a done. The orphan removal's and
@@ -52,9 +52,8 @@ done
 printf '%s\n' '{"v":1,"t":"result","ok":true,"code":0,"child_exit":0,"skipped":[]}'
 `
 	for name, body := range map[string]string{
-		"pkexec":   pkexec,
-		"topgrade": "#!/bin/sh\necho updated\n",
-		"yay":      "#!/bin/sh\necho yay cleaned\n",
+		"pkexec": pkexec,
+		"yay":    "#!/bin/sh\ncase \" $* \" in *' -Syu '*) echo updated ;; *) echo yay cleaned ;; esac\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o700); err != nil {
 			t.Fatal(err)

@@ -104,15 +104,15 @@ func (d *Driver) writeLog(e engine.WriteLog) bool {
 
 // refreshFailed records a RefreshUpdates that failed (no user manager or
 // unit and no installed check, as on a machine running the TUI over ssh;
-// a hung systemctl): one WARN line in the run's topgrade log, never a
+// a hung systemctl): one WARN line in the run's update log, never a
 // Report, which the TUI prints on the terminal after it quits. The refresh
 // is best effort and the run is over. Only a failed log write is reported.
 // It runs on a worker: a Store is safe for that (Append opens its file
 // each time, O_APPEND).
 func (d *Driver) refreshFailed(err error) {
 	label := "Widget update count not refreshed: " + sanitize.OneLine(err.Error())
-	if lerr := d.cfg.Log.Append(logstore.Topgrade, "WARN", label, ""); lerr != nil {
-		d.report(fmt.Errorf("driver: writing the %s log: %w (the update count refresh failed: %v)", logstore.Topgrade, lerr, err))
+	if lerr := d.cfg.Log.Append(logstore.Update, "WARN", label, ""); lerr != nil {
+		d.report(fmt.Errorf("driver: writing the %s log: %w (the update count refresh failed: %v)", logstore.Update, lerr, err))
 	}
 }
 
@@ -207,7 +207,7 @@ func (d *Driver) startStep(e engine.StartStep) {
 		}
 	}
 	spec := d.cfg.Priv.Command(st.Argv, st.Asks())
-	spec.ExtraEnv = st.Env // the step's own variables (topgrade's colour), for its child only
+	spec.ExtraEnv = st.Env // the step's own variables (a program's colour switch), for its child only
 	d.guardPath(e, spec)   // the kept password's PATH guard (pathguard.go)
 	c := proc.New(opts).Start(spec, ch, nil)
 	if c != nil {

@@ -22,7 +22,7 @@ import (
 // sudoReaching are the programs a step may name whose own process (or a
 // child of it) can run sudo by name. A program in neither list fails the
 // scan below: whoever adds a step with a new program decides which it is.
-var sudoReaching = []string{"sudo", "topgrade", "yay", "paru", "hyprpm", "makepkg"}
+var sudoReaching = []string{"sudo", "yay", "paru", "hyprpm", "makepkg"}
 
 // neverSudo are the programs steps name that never start sudo: bash runs a
 // fixed rm, pacman is run directly as the user for -Qk, or is only the line a
@@ -69,6 +69,13 @@ func TestEveryStepThatCanReachSudoGetsTheWrapper(t *testing.T) {
 			seen++
 			where := fset.Position(lit.Pos()).String()
 			prog := firstString(argv)
+			if call, ok := argv.(*ast.CallExpr); ok {
+				if fn, ok := call.Fun.(*ast.Ident); ok && fn.Name == "updateArgv" {
+					// the update's argv is built per helper: yay, paru or
+					// sudo pacman, all of them in sudoReaching
+					prog = "yay"
+				}
+			}
 			switch {
 			case slices.Contains(neverSudo, prog):
 			case slices.Contains(sudoReaching, prog):

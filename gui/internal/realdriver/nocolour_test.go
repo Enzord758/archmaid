@@ -12,16 +12,16 @@ import (
 	"github.com/Enzord758/archmaid/internal/steps"
 )
 
-// TestNoColourStripsUserStepSGR (Dev 5's VM round b8): a topgrade whose
-// output has bold SGR whatever its environment says (yay's ":: Searching
-// AUR for updates..." inside it) reaches the Run page's model with its bold
+// TestNoColourStripsUserStepSGR (Dev 5's VM round b8): a yay whose
+// output has bold SGR whatever its environment says (":: Searching
+// AUR for updates...") reaches the Run page's model with its bold
 // span, and under NO_COLOR with no span at all.
 func TestNoColourStripsUserStepSGR(t *testing.T) {
 	for _, noColour := range []string{"", "1"} {
 		t.Run("NO_COLOR="+noColour, func(t *testing.T) {
 			dir := t.TempDir()
 			body := "#!/bin/sh\nprintf ':: \\033[1mSearching AUR for updates...\\033[0m\\n'\n"
-			if err := os.WriteFile(filepath.Join(dir, "topgrade"), []byte(body), 0o700); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "yay"), []byte(body), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -32,7 +32,7 @@ func TestNoColourStripsUserStepSGR(t *testing.T) {
 			defer d.Close()
 
 			m := runview.NewModel()
-			d.Send(engine.Start{Action: actions.IDTopgrade})
+			d.Send(engine.Start{Action: actions.IDUpdate})
 			timeout := time.After(20 * time.Second)
 		loop:
 			for {
@@ -52,9 +52,9 @@ func TestNoColourStripsUserStepSGR(t *testing.T) {
 					t.Fatal("no Finished")
 				}
 			}
-			l, ok := m.StepLine(steps.IDTopgrade, 0)
+			l, ok := m.StepLine(steps.IDUpdate, 0)
 			if !ok || l.Text != ":: Searching AUR for updates..." {
-				t.Fatalf("topgrade's line: %+v (%v); its text %q", l, ok, m.StepText(steps.IDTopgrade))
+				t.Fatalf("the update's line: %+v (%v); its text %q", l, ok, m.StepText(steps.IDUpdate))
 			}
 			attrs := l.Attrs(&runview.FallbackPalette)
 			if noColour != "" {

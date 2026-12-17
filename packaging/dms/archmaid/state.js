@@ -427,7 +427,9 @@ var ACTION_LABELS = {
     clearcaches: "Clear caches",
     repair: "Repair broken packages",
     downloads: "Delete old downloads",
-    topgrade: "Run topgrade",
+    update: "Update system",
+    // Retired name of Update system, kept for runs recorded before.
+    topgrade: "Update system (topgrade)",
     services: "Disable unused services",
     auraudit: "Audit AUR packages",
     packages: "Packages",

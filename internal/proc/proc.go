@@ -240,7 +240,7 @@ type Options struct {
 	DryRun bool
 	// WaitDelay bounds how long the output pipe is still read after the
 	// child exits (exec.Cmd.WaitDelay). Anything the child started in the
-	// background — a daemon, a helper topgrade leaves running — inherits
+	// background — a daemon, a helper an updater leaves running — inherits
 	// the pipe and can hold it open for good; without a bound the child's
 	// done never came. Whatever the child wrote before exiting is read
 	// within that window; then the pipe is closed, and a background process

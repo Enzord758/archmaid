@@ -16,7 +16,7 @@ import (
 // every frame was a new line in the chunk and the log.
 func TestStepOutputRedraws(t *testing.T) {
 	step := child("a", "x")
-	step.Category = logstore.Topgrade
+	step.Category = logstore.Update
 	h := newHarness(t, Options{}, queue("q", step))
 	h.start("q")
 	seq := h.seq()

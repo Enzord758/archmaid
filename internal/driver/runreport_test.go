@@ -62,13 +62,13 @@ func newReportWorld(t *testing.T) *reportWorld {
 	return w
 }
 
-// reportQueue: a topgrade stand-in that appends to the log, then paccache
+// reportQueue: a update stand-in that appends to the log, then paccache
 // stand-in that removes two of the four packages.
 func (w *reportWorld) queue() []steps.Step {
-	topgrade := shStep(steps.IDTopgrade,
+	update := shStep(steps.IDUpdate,
 		"printf '%s\\n' '[t] [ALPM] upgraded aur-thing (1-1 -> 2-1)' '[t] [ALPM] upgraded ripgrep (14-1 -> 15-1)' '[t] [ALPM] installed zenity (4-1)' >> "+w.log)
 	paccache := shStep(steps.IDPaccache, "rm "+filepath.Join(w.cache, "a-1-1-x86_64.pkg.tar.zst")+" "+filepath.Join(w.cache, "b-1-1-x86_64.pkg.tar.zst"))
-	return []steps.Step{topgrade, paccache}
+	return []steps.Step{update, paccache}
 }
 
 // A run with a report configured: RunReport comes after the last StepDone
@@ -120,7 +120,7 @@ func TestRunReport(t *testing.T) {
 	}
 }
 
-// A slow step before the cleaning steps (topgrade, a password wait) does not
+// A slow step before the cleaning steps (update, a password wait) does not
 // spend the measuring cap: the cache step still gets a known freed size.
 func TestRunReportSlowStepBeforeCacheSteps(t *testing.T) {
 	w := newReportWorld(t)

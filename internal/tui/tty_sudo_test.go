@@ -20,7 +20,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/testenv"
 )
 
-// A sudo that a step's program starts by name (topgrade's, yay's,
+// A sudo that a step's program starts by name (update's, yay's,
 // makepkg's) must ask through the TUI's askpass popup, never on the TUI's
 // terminal (task #153, docs/HANDOVER.md "Nothing may prompt on the raw
 // tty"). The real TUI runs in a pty as the session leader (as

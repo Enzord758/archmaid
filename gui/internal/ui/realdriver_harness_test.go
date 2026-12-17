@@ -812,7 +812,7 @@ func TestGUIRealDriver(t *testing.T) {
 				}
 			}
 			r, err := logstore.New(logstore.Options{Dir: state}).ReadLastRun()
-			if err != nil || r.Action != actions.IDTopgrade || r.Outcome != "aborted" || r.DryRun {
+			if err != nil || r.Action != actions.IDUpdate || r.Outcome != "aborted" || r.DryRun {
 				t.Errorf("last-run.json: %+v, %v; want topgrade aborted", r, err)
 			}
 			var runs []string
@@ -882,7 +882,7 @@ func TestGUISignalTwice(t *testing.T) {
 		t.Fatalf("child: %v; want exit status %d (the second SIGINT's, at once)", err, 128+int(syscall.SIGINT))
 	}
 	r, err := logstore.New(logstore.Options{Dir: state}).ReadLastRun()
-	if err != nil || r.Action != actions.IDTopgrade || r.Outcome != "aborted" {
+	if err != nil || r.Action != actions.IDUpdate || r.Outcome != "aborted" {
 		t.Errorf("last-run.json: %+v, %v; want topgrade aborted, written before the exit", r, err)
 	}
 }
@@ -941,7 +941,7 @@ func TestGUIStopAndQuit(t *testing.T) {
 			t.Errorf("outcome %q, want the run to complete under the question", rep.Outcome)
 		}
 		r, err := logstore.New(logstore.Options{Dir: state}).ReadLastRun()
-		if err != nil || r.Action != actions.IDTopgrade || r.Outcome != logstore.OutcomeOK {
+		if err != nil || r.Action != actions.IDUpdate || r.Outcome != logstore.OutcomeOK {
 			t.Errorf("last-run.json: %+v, %v; want the finished topgrade's own record", r, err)
 		}
 	})

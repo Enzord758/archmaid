@@ -168,7 +168,7 @@ func pkgLive(c *covEnv) {
 			w.setBusy(false)
 			w.current = ""
 			// A prompt of another action keeps Stop, as before.
-			w.current = actions.IDTopgrade
+			w.current = actions.IDUpdate
 			w.setBusy(true)
 			w.model.Prompt = &runview.Prompt{}
 			w.updateStop()

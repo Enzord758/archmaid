@@ -31,7 +31,7 @@ func TestEntries(t *testing.T) {
 		}
 	}
 	want := []string{actions.IDFullCleanup, actions.IDClearCaches, actions.IDRepair, actions.IDDownloads,
-		actions.IDTopgrade, actions.IDServices, actions.IDAURAudit, actions.IDViewLog}
+		actions.IDUpdate, actions.IDServices, actions.IDAURAudit, actions.IDViewLog}
 	if !slices.Equal(ids, want) {
 		t.Errorf("entries %q, want %q (the menu's order, without exit and editconfig)", ids, want)
 	}
@@ -120,12 +120,12 @@ func TestReadLastRunOnlyReads(t *testing.T) {
 		t.Fatalf("reading created the state dir: %v", err)
 	}
 	st := logstore.New(logstore.Options{Dir: dir, Now: func() time.Time { return now }})
-	if err := st.WriteLastRun(logstore.RunRecord{Action: actions.IDTopgrade, Outcome: logstore.OutcomeOK, Started: now.Add(-time.Hour), Finished: now.Add(-50 * time.Minute)}); err != nil {
+	if err := st.WriteLastRun(logstore.RunRecord{Action: actions.IDUpdate, Outcome: logstore.OutcomeOK, Started: now.Add(-time.Hour), Finished: now.Add(-50 * time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	before := tree(t, dir)
 	got := ReadLastRun(dir, now)
-	if got.Level != LevelOK || got.Title != "Run topgrade (system update) · 50 min ago" {
+	if got.Level != LevelOK || got.Title != "Update system · 50 min ago" {
 		t.Errorf("read %+v", got)
 	}
 	if after := tree(t, dir); !slices.Equal(before, after) {

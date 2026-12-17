@@ -152,7 +152,7 @@ func FullCleanupBranches(start time.Time) Script { return fullCleanup(start, tru
 type fcOpts struct {
 	branches bool // the prompts' OnNo branches
 	uncached bool // the sudo ticket isn't cached: the password is asked first
-	askpass  bool // topgrade's sudo asks for the password mid-step
+	askpass  bool // the update's sudo asks for the password mid-step
 }
 
 // FullCleanupUncached is Full Cleanup where the sudo probe found no ticket:
@@ -175,8 +175,8 @@ func FullCleanupUncached(start time.Time) Script {
 	return fullCleanupWith(start, fcOpts{branches: true, uncached: true})
 }
 
-// FullCleanupAskpass is FullCleanupBranches where topgrade's sudo asks for
-// the password mid-step: NeedsPassword{Kind: Askpass, Step: topgrade,
+// FullCleanupAskpass is FullCleanupBranches where the update's sudo asks for
+// the password mid-step: NeedsPassword{Kind: Askpass, Step: update,
 // Requester: "yay (pid 4242)", Prompt: "[sudo] password for user:"} as
 // prompt 2 (the gate is 1). Any password is right, as the stub keeps no
 // count of askpass attempts: AuthWaiting, AuthResolved{Granted} and the step
@@ -194,7 +194,7 @@ func fullCleanupWith(start time.Time, o fcOpts) Script {
 	b := &builder{now: start, started: start, at: map[string]time.Time{}, branches: o.branches}
 	b.plan = []engine.PlanStep{
 		{ID: steps.IDAURAudit, Title: "Auditing AUR packages…", InProc: true, AlwaysLog: true, Category: logstore.Audit},
-		{ID: steps.IDTopgrade, Title: "Updating system with topgrade…", Argv: []string{"topgrade", "-y", "--no-ask-retry", "--disable", "hyprpm"}, NeedsPriv: true, AlwaysLog: true, Category: logstore.Topgrade},
+		{ID: steps.IDUpdate, Title: "Updating system…", Argv: []string{"yay", "-Syu", "--noconfirm", "--cleanmenu=false", "--diffmenu=false", "--editmenu=false"}, NeedsPriv: true, AlwaysLog: true, Category: logstore.Update},
 		{ID: steps.IDPaccache, Verb: steps.VerbPaccache, Title: "Cleaning package cache…", Argv: []string{"sudo", "paccache", "-r"}, NeedsPriv: true, Category: logstore.Cleanup},
 		{ID: steps.IDOrphansProbe, Verb: steps.VerbPlanOrphans, Title: "Finding orphaned packages…", InProc: true, Category: logstore.Orphans},
 		{ID: steps.IDYayCache, Title: "Cleaning AUR cache…", Argv: []string{"yay", "-Sc", "--noconfirm"}, NeedsPriv: true, Category: logstore.Cleanup},
@@ -275,11 +275,11 @@ func fcQueue(b *builder, o fcOpts) {
 	b.emit(engine.QueueStarted{Action: "fullcleanup", Steps: append([]engine.PlanStep(nil), b.plan...), Started: b.now})
 	fcAudit(b)
 
-	b.start(steps.IDTopgrade)
+	b.start(steps.IDUpdate)
 	b.wait(800 * time.Millisecond)
-	b.out(steps.IDTopgrade, ":: Synchronizing package databases...")
+	b.out(steps.IDUpdate, ":: Synchronizing package databases...")
 	if !o.askpass {
-		fcTopgradeEnd(b)
+		fcUpdateEnd(b)
 		return
 	}
 	// sudo, run by yay, asks through the askpass helper. Cancelling hangs
@@ -287,9 +287,9 @@ func fcQueue(b *builder, o fcOpts) {
 	// a cancel: the answer closed the prompt). The stub takes any password
 	// here, WrongPassword included.
 	b.password(engine.NeedsPassword{
-		Kind: engine.PasswordAskpass, Step: steps.IDTopgrade,
+		Kind: engine.PasswordAskpass, Step: steps.IDUpdate,
 		Requester: "yay (pid 4242)", Prompt: "[sudo] password for user:", AttemptsLeft: 3,
-	}, fcTopgradeEnd, nil, fcTopgradeEnd)
+	}, fcUpdateEnd, nil, fcUpdateEnd)
 }
 
 func fcAudit(b *builder) {
@@ -298,16 +298,16 @@ func fcAudit(b *builder) {
 	b.log(logstore.Audit, "OK: AUR audit")
 }
 
-// fcTopgradeEnd writes the run from the middle of topgrade's output on.
-func fcTopgradeEnd(b *builder) {
+// fcUpdateEnd writes the run from the middle of the update's output on.
+func fcUpdateEnd(b *builder) {
 	b.wait(1200 * time.Millisecond)
-	b.tick(steps.IDTopgrade)
-	b.out(steps.IDTopgrade, " core is up to date", " extra is up to date", "\x1b[1;32m==>\x1b[0m Nothing to do.")
+	b.tick(steps.IDUpdate)
+	b.out(steps.IDUpdate, " core is up to date", " extra is up to date", "\x1b[1;32m==>\x1b[0m Nothing to do.")
 	b.wait(2 * time.Second)
-	b.tick(steps.IDTopgrade)
-	b.out(steps.IDTopgrade, "── Summary ──", "System update: OK")
-	b.done(steps.IDTopgrade, steps.OK)
-	b.log(logstore.Topgrade, "OK: Topgrade completed")
+	b.tick(steps.IDUpdate)
+	b.out(steps.IDUpdate, " there is nothing to do")
+	b.done(steps.IDUpdate, steps.OK)
+	b.log(logstore.Update, "OK: System updated")
 
 	b.run(steps.IDPaccache, 300*time.Millisecond, "==> no candidate packages found for pruning")
 
@@ -328,7 +328,7 @@ func fcGone(b *builder) {
 	b.emit(engine.PhaseChanged{Phase: engine.PhaseRunning})
 	b.emit(engine.QueueStarted{Action: "fullcleanup", Steps: append([]engine.PlanStep(nil), b.plan...), Started: b.now})
 	fcAudit(b)
-	b.refuse(steps.IDTopgrade, logstore.Topgrade, "Topgrade completed")
+	b.refuse(steps.IDUpdate, logstore.Update, "System updated")
 	b.refuse(steps.IDPaccache, logstore.Cleanup, "Old package cache cleaned")
 	b.run(steps.IDOrphansProbe, 250*time.Millisecond, orphanLines...)
 	b.insertRemoval()

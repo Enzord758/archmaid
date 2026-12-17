@@ -57,22 +57,22 @@ func findStep(list []steps.Step, sub string) int {
 	return -1
 }
 
-// TestFullCleanupAuditThenTopgrade: the AUR audit leads the queue, directly
-// followed by topgrade (update first, then clean up the result), regardless of
+// TestFullCleanupAuditThenUpdate: the AUR audit leads the queue, directly
+// followed by the update (update first, then clean up the result), regardless of
 // orphans.
-func TestFullCleanupAuditThenTopgrade(t *testing.T) {
+func TestFullCleanupAuditThenUpdate(t *testing.T) {
 	shimPacman(t, "")
 	list := fullCleanupSteps()
 	if len(list) < 2 || list[0].Run == nil || list[0].Category != logCategoryAudit {
 		t.Fatalf("first step = %+v, want the in-process AUR audit", list[0])
 	}
-	if !strings.Contains(list[1].Title, "topgrade") {
-		t.Fatalf("second step = %+v, want topgrade (the audit must sit directly in front of it)", list[1])
+	if list[1].ID != steps.IDUpdate {
+		t.Fatalf("second step = %+v, want the update (the audit must sit directly in front of it)", list[1])
 	}
 }
 
 // TestOrphanProbeAfterUpdate: the orphan probe is an in-process step after
-// topgrade and both cache steps, directly in front of the AUR cache step —
+// the update and both cache steps, directly in front of the AUR cache step —
 // where the removal used to sit — and the built queue holds no removal step.
 func TestOrphanProbeAfterUpdate(t *testing.T) {
 	installShims(t, Shims{"pacman": pacmanRules("liba\nlibb", "liba\nlibb", ""), "hyprpm": nil})
@@ -85,7 +85,7 @@ func TestOrphanProbeAfterUpdate(t *testing.T) {
 	if s.Run == nil || s.NeedsPriv || s.Confirm != "" || s.Category != logCategoryOrphans {
 		t.Fatalf("probe = %+v, want an in-process, sudo-less, unconfirmed orphans step", s)
 	}
-	for _, before := range []string{"topgrade", "Cleaning package cache"} {
+	for _, before := range []string{"Updating system", "Cleaning package cache"} {
 		if i := findStep(list, before); i == -1 || i > probe {
 			t.Fatalf("step %q at %d, want it before the probe at %d", before, i, probe)
 		}

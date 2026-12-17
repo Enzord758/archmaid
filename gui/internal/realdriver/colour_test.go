@@ -13,22 +13,22 @@ import (
 	"github.com/Enzord758/archmaid/internal/steps"
 )
 
-// colourShim puts a topgrade first on PATH that colours its line only
-// when CLICOLOR_FORCE asks, as topgrade's console crate does into a pipe.
+// colourShim puts a yay first on PATH that colours its line only when it
+// got --color always, as yay does into a pipe.
 func colourShim(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
-	body := "#!/bin/sh\nif [ \"${CLICOLOR_FORCE:-0}\" != 0 ]; then\n" +
-		"\tprintf 'System update: \\033[1m\\033[32mOK\\033[0m\\n'\nelse\n\techo 'System update: OK'\nfi\n"
-	if err := os.WriteFile(filepath.Join(dir, "topgrade"), []byte(body), 0o700); err != nil {
+	body := "#!/bin/sh\ncase \" $* \" in *' --color always '*)\n" +
+		"\tprintf 'System update: \\033[1m\\033[32mOK\\033[0m\\n' ;;\n*)\n\techo 'System update: OK' ;;\nesac\n"
+	if err := os.WriteFile(filepath.Join(dir, "yay"), []byte(body), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// TestRunPageColour: Run topgrade on the GUI's real Driver, its Events
+// TestRunPageColour: Update system on the GUI's real Driver, its Events
 // applied to the Run page's model (runview.Model, as the window's pump
-// does). The topgrade step's child gets CLICOLOR_FORCE (actions/colour.go),
+// does). The update step's child gets --color always (actions/colour.go),
 // so its line reaches the model with its SGR and the view's line has a
 // bold green span, drawn as Pango foreground and weight attributes; under
 // NO_COLOR the same line has no span at all.
@@ -43,7 +43,7 @@ func TestRunPageColour(t *testing.T) {
 			defer d.Close()
 
 			m := runview.NewModel()
-			d.Send(engine.Start{Action: actions.IDTopgrade})
+			d.Send(engine.Start{Action: actions.IDUpdate})
 			timeout := time.After(20 * time.Second)
 		loop:
 			for {
@@ -67,9 +67,9 @@ func TestRunPageColour(t *testing.T) {
 				}
 			}
 
-			l, ok := m.StepLine(steps.IDTopgrade, 0)
+			l, ok := m.StepLine(steps.IDUpdate, 0)
 			if !ok || l.Text != "System update: OK" {
-				t.Fatalf("topgrade's line: %+v (%v); its text %q", l, ok, m.StepText(steps.IDTopgrade))
+				t.Fatalf("the update's line: %+v (%v); its text %q", l, ok, m.StepText(steps.IDUpdate))
 			}
 			attrs := l.Attrs(&runview.FallbackPalette)
 			if noColour != "" {

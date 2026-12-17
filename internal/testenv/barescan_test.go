@@ -63,10 +63,8 @@ var bareWord = func() *regexp.Regexp {
 // flagged like any other (#140). bareConstUsed records which ones a scan
 // met (for the stale check in TestNoBarePrivilegedExec).
 var (
-	bareConstAllowed = map[string]string{
-		modulePath + "/internal/steps.IDTopgrade": "the topgrade step's ID, a key compared, looked up and logged; the step's program is its Argv, which privilege.Sudo.Command runs from sysbin",
-	}
-	bareConstUsed = map[string]bool{}
+	bareConstAllowed = map[string]string{}
+	bareConstUsed    = map[string]bool{}
 )
 
 // aurNames are the AUR helpers archmaid starts (internal/sysbin Paru and

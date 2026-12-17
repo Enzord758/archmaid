@@ -40,7 +40,7 @@ func TestGUIAgeTick(t *testing.T) {
 	state := filepath.Join(t.TempDir(), "state")
 	then := time.Now().Add(-88 * time.Second)
 	st := logstore.New(logstore.Options{Dir: state, Now: func() time.Time { return then }})
-	if err := st.WriteLastRun(logstore.RunRecord{Action: actions.IDTopgrade, Outcome: logstore.OutcomeOK, Started: then.Add(-time.Minute), Finished: then}); err != nil {
+	if err := st.WriteLastRun(logstore.RunRecord{Action: actions.IDUpdate, Outcome: logstore.OutcomeOK, Started: then.Add(-time.Minute), Finished: then}); err != nil {
 		t.Fatal(err)
 	}
 	cache := `{"v":3,"count":0,"repo":0,"aur":0,"aur_held":0,"checked":"` + then.Format(time.RFC3339) + `"}`

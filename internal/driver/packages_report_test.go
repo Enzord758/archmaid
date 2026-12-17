@@ -15,7 +15,7 @@ import (
 )
 
 // B1: a Packages page run (repo install, remove, AUR) gets a run report like
-// topgrade's: what pacman.log says changed since the run started, the size
+// update's: what pacman.log says changed since the run started, the size
 // change the confirmed plan promised, and a summary in last-run.json. A dry
 // run has none. A run that failed before changing anything has none; one
 // that changed something before it failed has the report of what changed.

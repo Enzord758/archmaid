@@ -25,7 +25,7 @@ const (
 	screenConfirm
 	screenRunning
 	screenSummary
-	screenLogPicker // "View log" category menu (topgrade / orphans / cleanup)
+	screenLogPicker // "View log" category menu (update / orphans / cleanup)
 	screenLog
 	screenNotice       // one-line result ("nothing to do") → any key back
 	screenDiscovering  // spinner while a discovery runs

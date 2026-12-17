@@ -24,7 +24,7 @@ import (
 )
 
 // A step's child that opens /dev/tty must not read the TUI's keys (the live
-// VM run: topgrade's `git pull` over HTTPS asked for a username on
+// VM run: update's `git pull` over HTTPS asked for a username on
 // /dev/tty, keystrokes alternated between it and Bubble Tea, and the run
 // couldn't be aborted). The real TUI (Run) runs in a pty of its own, as in a
 // terminal: this test binary again, as a session leader on the pty (test

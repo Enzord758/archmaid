@@ -34,10 +34,10 @@ func typeAhead(m model) model {
 	return update(m, key("enter"))
 }
 
-func topgradeConfirm(m model) model {
+func updateConfirm(m model) model {
 	return feed(m,
 		engine.QueueStarted{Action: "q", Steps: []engine.PlanStep{{ID: "a", Title: "a…", Confirm: true}}},
-		engine.NeedsConfirm{ID: 3, Kind: engine.ConfirmStep, Step: "a", Msg: "Run a system update with topgrade?"})
+		engine.NeedsConfirm{ID: 3, Kind: engine.ConfirmStep, Step: "a", Msg: "Run a system update with update?"})
 }
 
 // Keys that arrive as the confirm is drawn (a password typed ahead, with its
@@ -45,7 +45,7 @@ func topgradeConfirm(m model) model {
 func TestTypedAheadDoesNotAnswerConfirm(t *testing.T) {
 	advance := armedClock(t)
 	m, f := engineModel()
-	m = typeAhead(topgradeConfirm(m))
+	m = typeAhead(updateConfirm(m))
 	if len(f.sent) != 0 || m.screen != screenConfirm || m.confirmYes {
 		t.Fatalf("typed-ahead input answered the confirm: sent %+v, screen %d, yes %v", f.sent, m.screen, m.confirmYes)
 	}
@@ -62,7 +62,7 @@ func TestTypedAheadDoesNotAnswerConfirm(t *testing.T) {
 		t.Errorf("deliberate y sent %#v", got)
 	}
 	m2, f2 := engineModel()
-	m2 = topgradeConfirm(m2)
+	m2 = updateConfirm(m2)
 	advance(500 * time.Millisecond)
 	update(m2, key("n"))
 	if got := lastSent(t, f2); got != (engine.Confirm{Prompt: 3, Yes: false}) {
@@ -79,7 +79,7 @@ func TestTypedAheadAfterPasswordAndAudit(t *testing.T) {
 		t.Fatalf("screen %d, want the password prompt", m.screen)
 	}
 	m = feed(m, engine.AuthResolved{Granted: true})
-	m = topgradeConfirm(m) // the keys are still coming in
+	m = updateConfirm(m) // the keys are still coming in
 	m = typeAhead(m)
 	if m.screen != screenConfirm || len(f.sent) != 0 {
 		t.Fatalf("keys after the password answered the confirm: screen %d, sent %+v", m.screen, f.sent)
@@ -118,7 +118,7 @@ func TestSummaryQuitsOnQ(t *testing.T) {
 func TestCtrlCDeclinesConfirmInsideWindow(t *testing.T) {
 	armedClock(t)
 	m, f := engineModel()
-	m = typeAhead(topgradeConfirm(m)) // the window is open and renewed
+	m = typeAhead(updateConfirm(m)) // the window is open and renewed
 	update(m, tea.KeyMsg{Type: tea.KeyCtrlC})
 	if got := lastSent(t, f); got != (engine.Confirm{Prompt: 3, Yes: false}) {
 		t.Errorf("ctrl+c inside the window sent %#v, want the No answer", got)
@@ -131,7 +131,7 @@ func TestCtrlCDeclinesConfirmAndAudit(t *testing.T) {
 	advance := armedClock(t)
 	advance(500 * time.Millisecond)
 	m, f := engineModel()
-	m = topgradeConfirm(m)
+	m = updateConfirm(m)
 	m = update(m, tea.KeyMsg{Type: tea.KeyCtrlC})
 	if got := lastSent(t, f); got != (engine.Confirm{Prompt: 3, Yes: false}) || m.screen != screenRunning {
 		t.Errorf("ctrl+c on the confirm: sent %#v, screen %d", got, m.screen)

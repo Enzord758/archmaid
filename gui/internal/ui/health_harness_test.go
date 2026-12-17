@@ -337,7 +337,7 @@ func covHealthNews(c *covEnv) {
 			f.unread = func(context.Context) (healthview.Unread, error) {
 				return healthview.Unread{Items: []healthview.NewsItem{item("Manual intervention for pacman 7.0.0 and local repositories required", 48*time.Hour), item("Older post", 96*time.Hour)}}, nil
 			}
-			gate(1, actions.IDTopgrade, "Run topgrade (system update)?")
+			gate(1, actions.IDUpdate, "Run topgrade (system update)?")
 		},
 		func() {
 			d := w.dialogs[1]
@@ -367,7 +367,7 @@ func covHealthNews(c *covEnv) {
 		},
 		func() { // an error: no callout either
 			f.unread = func(context.Context) (healthview.Unread, error) { return healthview.Unread{}, context.DeadlineExceeded }
-			gate(3, actions.IDTopgrade, "Run topgrade?")
+			gate(3, actions.IDUpdate, "Run topgrade?")
 		},
 		func() {
 			d := w.dialogs[3]
@@ -383,7 +383,7 @@ func covHealthNews(c *covEnv) {
 				return healthview.Unread{Items: []healthview.NewsItem{item("late", time.Hour)}}, nil
 			}
 			gateAt = time.Now()
-			gate(4, actions.IDTopgrade, "Run topgrade?")
+			gate(4, actions.IDUpdate, "Run topgrade?")
 			c.ok(w.dialogs[4] == nil, "the confirm opened before the news came or the cutoff passed")
 		},
 		func() {},
@@ -451,7 +451,7 @@ func covHealthRuns(c *covEnv) {
 			c.ok(runs > base, "showing the Overview with an old result did not run the checks (%d, %d)", base, runs)
 			base = runs
 			// A run that ends: it changed things, so the checks run again.
-			c.feed(engine.Finished{Action: actions.IDTopgrade, Outcome: engine.OutcomeCompleted})
+			c.feed(engine.Finished{Action: actions.IDUpdate, Outcome: engine.OutcomeCompleted})
 		},
 		func() {},
 		func() {

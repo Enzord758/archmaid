@@ -54,12 +54,12 @@ func realHealthRun(ctx context.Context) health.Report {
 }
 
 // menu is the main menu as the TUI shows it: the engine's actions with the
-// TUI's own entries ahead of "Edit topgrade config".
+// TUI's own entries ahead of "View log".
 func menu() []actions.Action {
 	own := tuiEntries()
 	var out []actions.Action
 	for _, a := range actions.Menu {
-		if a.ID == actions.IDEditConfig {
+		if a.ID == actions.IDViewLog {
 			out = append(out, own...)
 		}
 		out = append(out, a)

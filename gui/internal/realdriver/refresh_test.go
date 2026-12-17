@@ -10,15 +10,15 @@ import (
 	"github.com/Enzord758/archmaid/internal/engine"
 )
 
-// TestRefreshUpdatesWired: a real Run topgrade through the GUI's Driver asks
+// TestRefreshUpdatesWired: a real Update system through the GUI's Driver asks
 // for the widget's update check exactly once (Config.RefreshUpdates, which
 // New hands the Driver); a dry run asks for none.
 func TestRefreshUpdatesWired(t *testing.T) {
-	shimTopgrade(t)
+	shimUpdate(t)
 	var n atomic.Int32
 	w := Start(fakes(t, Config{NoAskpass: true, RefreshUpdates: func(context.Context) error { n.Add(1); return nil }}))
 	defer w.Close()
-	if out := runOn(t, w, w.Options(), actions.IDTopgrade); out != engine.OutcomeCompleted {
+	if out := runOn(t, w, w.Options(), actions.IDUpdate); out != engine.OutcomeCompleted {
 		t.Fatalf("outcome %v", out)
 	}
 	for end := time.Now().Add(5 * time.Second); n.Load() == 0 && time.Now().Before(end); {
@@ -27,7 +27,7 @@ func TestRefreshUpdatesWired(t *testing.T) {
 	if got := n.Load(); got != 1 {
 		t.Errorf("real run: %d refreshes, want 1", got)
 	}
-	runOn(t, w, dryOptions(w), actions.IDTopgrade)
+	runOn(t, w, dryOptions(w), actions.IDUpdate)
 	time.Sleep(50 * time.Millisecond)
 	if got := n.Load(); got != 1 {
 		t.Errorf("after a dry run: %d refreshes, want still 1", got)

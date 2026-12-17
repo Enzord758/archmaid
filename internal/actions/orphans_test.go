@@ -164,15 +164,15 @@ func TestEnvValidatePolkit(t *testing.T) {
 	}
 }
 
-// TestOnlyTopgradeAsksUnderPolkit: under polkit (the GUI) the only step of
+// TestOnlyTheUpdateAsksUnderPolkit: under polkit (the GUI) the only step of
 // Full Cleanup that gets the askpass (NeedsPriv, no Verb, a command) is
-// topgrade: yay -Sc's root half (pacman -Sc) is a part of the helper's one
+// the update: yay -Sc's root half (pacman -Sc) is a part of the helper's one
 // call, and the yay step runs `yay -Sc --aur`, which in yay runs no sudo.
 // Under sudo (the TUI) the AUR cache step is yay -Sc with no pacman -Sc step
 // of its own, and NeedsPriv: its sudo gets the askpass and the sudo wrapper
 // (#194; without them it prompted on the tty when the ticket couldn't be
 // reused).
-func TestOnlyTopgradeAsksUnderPolkit(t *testing.T) {
+func TestOnlyTheUpdateAsksUnderPolkit(t *testing.T) {
 	t.Setenv("NO_COLOR", "") // the colour switches on (colour.go), whatever the shell says
 	a, _ := ByID(IDFullCleanup)
 	for _, polkit := range []bool{false, true} {
@@ -201,8 +201,8 @@ func TestOnlyTopgradeAsksUnderPolkit(t *testing.T) {
 			}
 			continue
 		}
-		if !slices.Equal(askpass, []string{steps.IDTopgrade}) {
-			t.Errorf("polkit: steps with the askpass %q, want only topgrade", askpass)
+		if !slices.Equal(askpass, []string{steps.IDUpdate}) {
+			t.Errorf("polkit: steps with the askpass %q, want only the update", askpass)
 		}
 		if !slices.Equal(yay.Argv, []string{"yay", "-Sc", "--aur", "--noconfirm", "--color", "always"}) || yay.NeedsPriv || yay.Verb != "" {
 			t.Errorf("polkit: AUR cache step %+v, want yay -Sc --aur as the user", yay)
@@ -236,7 +236,7 @@ func TestFullCleanupPolkitOneCall(t *testing.T) {
 			t.Errorf("sudo: %s is combined", s.ID)
 		}
 	}
-	if want := []string{steps.IDAURAudit, steps.IDTopgrade, steps.IDPaccache, steps.IDOrphansProbe,
+	if want := []string{steps.IDAURAudit, steps.IDUpdate, steps.IDPaccache, steps.IDOrphansProbe,
 		steps.IDYayCache, steps.IDTmpfiles, steps.IDJournal, steps.IDIntegrity, steps.IDHyprpm}; !slices.Equal(idsOf(sudoQ), want) {
 		t.Errorf("sudo order %q, want %q", idsOf(sudoQ), want)
 	}
@@ -244,7 +244,7 @@ func TestFullCleanupPolkitOneCall(t *testing.T) {
 	env.Polkit = true
 	env.PlanOrphans = func(context.Context) (steps.OrphanPlan, error) { return testPlan, nil }
 	q := a.Steps(env)
-	want := []string{steps.IDAURAudit, steps.IDTopgrade, steps.IDOrphansProbe, steps.IDPaccache,
+	want := []string{steps.IDAURAudit, steps.IDUpdate, steps.IDOrphansProbe, steps.IDPaccache,
 		steps.IDPkgCacheUninstalled, steps.IDTmpfiles, steps.IDJournal, steps.IDIntegrity, steps.IDYayCache, steps.IDHyprpm}
 	if !slices.Equal(idsOf(q), want) {
 		t.Fatalf("polkit order %q, want %q", idsOf(q), want)
@@ -255,7 +255,7 @@ func TestFullCleanupPolkitOneCall(t *testing.T) {
 			t.Errorf("%s: Combine %q", s.ID, s.Combine)
 		}
 		// The same step as under sudo, but for Combine; the split AUR cache
-		// is TestOnlyTopgradeAsksUnderPolkit's.
+		// is TestOnlyTheUpdateAsksUnderPolkit's.
 		if s.ID == steps.IDYayCache || s.ID == steps.IDPkgCacheUninstalled {
 			continue
 		}

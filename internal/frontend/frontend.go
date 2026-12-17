@@ -1,6 +1,6 @@
 // Package frontend is the glue every archmaid front end hands the engine:
 // the AUR audit as the menu action's discovery and as the step that gates
-// topgrade (with its prefetch for the Driver), the downloads delete step
+// the update (with its prefetch for the Driver), the downloads delete step
 // with its abort record, and the actions.Env that carries them. The TUI
 // (internal/tui) and the GUI (gui/) differ in how they draw and in where
 // their settings come from, not in this logic, so it lives here once.

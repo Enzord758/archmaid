@@ -145,25 +145,25 @@ func TestPasswordAndSelectionAnswers(t *testing.T) {
 // An abort during a mid-step askpass prompt withdraws the prompt, aborts the
 // step with its elapsed time on the clock, and finishes the run.
 func TestAbortAtPromptInRunningStep(t *testing.T) {
-	plan := []engine.PlanStep{{ID: steps.IDTopgrade, Title: "Updating…"}}
+	plan := []engine.PlanStep{{ID: steps.IDUpdate, Title: "Updating…"}}
 	d := New(Script{
-		{Event: engine.QueueStarted{Action: "topgrade", Steps: plan, Started: t0}},
-		{Event: engine.StepStarted{ID: steps.IDTopgrade, At: t0}},
-		{After: 2 * time.Second, Event: engine.NeedsPassword{ID: 1, Kind: engine.PasswordAskpass, Step: steps.IDTopgrade}},
-		{Event: engine.StepDone{ID: steps.IDTopgrade, Status: steps.OK}},
+		{Event: engine.QueueStarted{Action: "update", Steps: plan, Started: t0}},
+		{Event: engine.StepStarted{ID: steps.IDUpdate, At: t0}},
+		{After: 2 * time.Second, Event: engine.NeedsPassword{ID: 1, Kind: engine.PasswordAskpass, Step: steps.IDUpdate}},
+		{Event: engine.StepDone{ID: steps.IDUpdate, Status: steps.OK}},
 	}, Options{Clock: NewFakeClock(t0)})
 	defer closeDrained(t, d)
 
-	send(t, d, engine.Start{Action: "topgrade"})
+	send(t, d, engine.Start{Action: "update"})
 	expect(t, d,
-		engine.QueueStarted{Action: "topgrade", Steps: plan, Started: t0},
-		engine.StepStarted{ID: steps.IDTopgrade, At: t0},
-		engine.NeedsPassword{ID: 1, Kind: engine.PasswordAskpass, Step: steps.IDTopgrade})
+		engine.QueueStarted{Action: "update", Steps: plan, Started: t0},
+		engine.StepStarted{ID: steps.IDUpdate, At: t0},
+		engine.NeedsPassword{ID: 1, Kind: engine.PasswordAskpass, Step: steps.IDUpdate})
 	send(t, d, engine.Abort{})
 	expect(t, d,
 		engine.PromptClosed{ID: 1},
-		engine.Aborted{ID: steps.IDTopgrade, Index: 0, Elapsed: 2 * time.Second},
-		engine.Finished{Action: "topgrade", Outcome: engine.OutcomeAborted, Elapsed: 2 * time.Second},
+		engine.Aborted{ID: steps.IDUpdate, Index: 0, Elapsed: 2 * time.Second},
+		engine.Finished{Action: "update", Outcome: engine.OutcomeAborted, Elapsed: 2 * time.Second},
 		engine.PhaseChanged{Phase: engine.PhaseIdle})
 }
 

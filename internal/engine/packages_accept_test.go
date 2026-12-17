@@ -100,7 +100,7 @@ func TestPackagesWithoutAcceptRunsNoHook(t *testing.T) {
 // that fails afterwards leaves the commit done. Right on purpose: the user
 // accepted the maintainers' state, not the build's outcome; rolling it back
 // would flag the same changes again and make them re-accept for a failure
-// that has nothing to do with them (topgrade's accept does the same).
+// that has nothing to do with them (update's accept does the same).
 func TestPackagesAcceptSurvivesAFailedBuild(t *testing.T) {
 	h := pkgHarness(t)
 	commits := 0

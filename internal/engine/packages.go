@@ -48,7 +48,7 @@ type PackagesRefused struct {
 
 // PackagesUpdatesPending: updates are waiting (Count of them, from the
 // helper's pacman -Qu); an install is blocked until the system is updated.
-// The page offers "Update system first" (Start{Action: actions.IDTopgrade}).
+// The page offers "Update system first" (Start{Action: actions.IDUpdate}).
 type PackagesUpdatesPending struct {
 	Req   steps.PkgRequest
 	Count int
@@ -216,7 +216,7 @@ func (s *Session) answerPackages(o *Output, yes bool) {
 	r.pkgSteps = nil
 	// An OnAccept on the queue's first step is the sheet's acceptance (the
 	// AUR install with high audit findings: the audit's snapshot commit, as
-	// topgrade's). It runs now, on this "yes", before any step starts, and
+	// the update's). It runs now, on this "yes", before any step starts, and
 	// not again when the step launches.
 	if len(queue) > 0 && queue[0].OnAccept != nil {
 		o.effect(RunHook{Seq: s.seq(), Step: queue[0].ID, Fn: queue[0].OnAccept})

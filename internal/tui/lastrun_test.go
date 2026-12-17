@@ -65,12 +65,12 @@ func runScenario(t *testing.T, name string) *Driver {
 	return nil
 }
 
-// End to end: aborting topgrade in Full Cleanup records every step from it
+// End to end: aborting update in Full Cleanup records every step from it
 // on as skipped.
 func TestLastRunAbortedFullCleanup(t *testing.T) {
-	d := runScenario(t, "fullcleanup_abort_topgrade.shim")
+	d := runScenario(t, "fullcleanup_abort_update.shim")
 	if st := d.m.queue[1].status; st != steps.Aborted {
-		t.Fatalf("topgrade status = %d, want Aborted", st)
+		t.Fatalf("update status = %d, want Aborted", st)
 	}
 	if r := readLastRun(t); r.Outcome != "aborted" || r.StepsSkipped != len(d.m.queue)-1 {
 		t.Fatalf("record = %+v, want aborted with %d skipped", r, len(d.m.queue)-1)

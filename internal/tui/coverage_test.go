@@ -1,77 +1,15 @@
 package tui
 
 import (
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Enzord758/archmaid/internal/steps"
 	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // These tests close spots that were once untested (see TESTING.md → Coverage map).
-
-// ── editConfig non-dry-run path (tea.ExecProcess seam) ──────────────────────────
-
-// TestEditConfigCreatesFileAndOpensEditor: the non-dry path creates the config
-// with defaults and hands the *right* command to the editor — verified via the
-// execProcess seam, without launching a real editor.
-func TestEditConfigCreatesFileAndOpensEditor(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("VISUAL", "")
-	t.Setenv("EDITOR", "myeditor")
-
-	var gotCmd *exec.Cmd
-	orig := execProcess
-	execProcess = func(c *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
-		gotCmd = c
-		return func() tea.Msg { return fn(nil) }
-	}
-	defer func() { execProcess = orig }()
-
-	msg := editConfig()() // non-dry: creates file, "opens" editor via the fake
-	if _, ok := msg.(editorDoneMsg); !ok {
-		t.Fatalf("expected editorDoneMsg, got %T", msg)
-	}
-
-	data, err := os.ReadFile(configPath())
-	if err != nil {
-		t.Fatalf("config not created: %v", err)
-	}
-	if !strings.Contains(string(data), "arch_package_manager") || strings.Contains(string(data), "aur_command") {
-		t.Fatalf("default config missing expected content:\n%s", data)
-	}
-	if gotCmd == nil || len(gotCmd.Args) != 2 ||
-		gotCmd.Args[0] != "myeditor" || gotCmd.Args[1] != configPath() {
-		t.Fatalf("editor command = %v, want [myeditor %s]", gotCmd.Args, configPath())
-	}
-}
-
-// TestEditConfigKeepsExistingFile: an existing config is not overwritten.
-func TestEditConfigKeepsExistingFile(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-
-	path := configPath()
-	os.MkdirAll(filepath.Dir(path), 0o755)
-	os.WriteFile(path, []byte("# my custom config\n"), 0o644)
-
-	orig := execProcess
-	execProcess = func(c *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
-		return func() tea.Msg { return fn(nil) }
-	}
-	defer func() { execProcess = orig }()
-
-	editConfig()()
-
-	data, _ := os.ReadFile(path)
-	if string(data) != "# my custom config\n" {
-		t.Fatalf("existing config was modified:\n%s", data)
-	}
-}
 
 // ── password masking (rendered, not just configured) ───────────────────────────
 

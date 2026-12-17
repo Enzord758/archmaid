@@ -58,7 +58,7 @@ type StepInserted struct {
 }
 
 // PlanChanged: the step at Index changed mid-run (the audit gating
-// topgrade: now Confirm and Optional). Step is its new description; its ID
+// the update: now Confirm and Optional). Step is its new description; its ID
 // is unchanged.
 type PlanChanged struct {
 	Index int
@@ -143,7 +143,7 @@ type Aborted struct {
 }
 
 // LogWritten: an entry went to Category's log file. Header is the entry's
-// header without its timestamp ("OK: Topgrade completed"). The engine emits
+// header without its timestamp ("OK: System updated"). The engine emits
 // it with the WriteLog effect that writes it.
 type LogWritten struct {
 	Category logstore.Category

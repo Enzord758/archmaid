@@ -175,9 +175,6 @@ type report struct {
 	// LastCell is the last run cell's files line and whether Open in Logs
 	// shows, as the window opens.
 	LastCell string
-	// The Settings page's topgrade card error after Open in editor ("" if
-	// none; settings_harness_test.go).
-	ConfigError string
 
 	// The window's title, the stub's banner if revealed, and the status
 	// line, at the first frame.
@@ -390,27 +387,27 @@ func runChild(scenario, path string) int {
 		"real-one-password", "real-agent-missing", "real-foreign-first",
 		"real-colour-fc": // TestGUIRunColour: Full Cleanup, its yay last and open at the end
 	case "real-colour": // TestGUIRunColour: Run topgrade with a topgrade that colours when asked
-		action = actions.IDTopgrade
+		action = actions.IDUpdate
 	case "real-runs": // realRuns real topgrade runs in one window, then a dry one
-		action = actions.IDTopgrade
+		action = actions.IDUpdate
 	case "real-askpass": // topgrade's sudo asks through the relay
-		action = actions.IDTopgrade
+		action = actions.IDUpdate
 	case "small-askpass", "small-polkit": // the password dialog at 630x372 (TestGUISmallWindow)
 		action = stub.IDFullCleanupAskpass
 	case "real-askpass-cancel":
-		action, cancelPassword = actions.IDTopgrade, true
+		action, cancelPassword = actions.IDUpdate, true
 	case "real-services", "real-services-none", "real-services-error": // the services discovery on a systemctl shim
 		action = actions.IDServices
 	case "real-failed": // topgrade fails; its step's Copy error, Open log, then Run again
-		action = actions.IDTopgrade
+		action = actions.IDUpdate
 	case "real-failed-decline": // Full Cleanup whose topgrade fails, then Run topgrade again with its gate declined
 	case "real-close-topgrade": // Run topgrade, then Stop and Quit mid-topgrade
-		action = actions.IDTopgrade
+		action = actions.IDUpdate
 	case "real-close-finished": // the question asked mid-topgrade, answered after its end
-		action = actions.IDTopgrade
+		action = actions.IDUpdate
 	case "real-close-polkit": // Full Cleanup; Stop and Quit while pkexec waits
 	case "real-sigint", "real-sighup", "real-sigint-twice": // Run topgrade, then the signal mid-topgrade
-		action = actions.IDTopgrade
+		action = actions.IDUpdate
 	default:
 		if covScenarios[scenario] == nil { // cover_harness_test.go's
 			fail("unknown scenario %q", scenario)
@@ -1178,7 +1175,7 @@ func browseLogs(w *Window, rep *report, fail func(string, ...any)) {
 // changeSettings works the Settings page the way a user does: the home
 // folder typed and applied (refused), then ARCHMAID_GUI_DL (kept), then
 // Choose… (the harness's Launcher answers ARCHMAID_GUI_CHOOSE; when that is
-// unset it answers nothing and the folder stays), Open in editor and the
+// unset it answers nothing and the folder stays) and the
 // log card's Open folder, then dry run switched on. The run that follows
 // must get a fresh Driver.
 func changeSettings(w *Window, rep *report) {
@@ -1199,14 +1196,6 @@ func changeSettings(w *Window, rep *report) {
 	if os.Getenv("ARCHMAID_GUI_CHOOSE") != "" {
 		rep.DlErrors = append(rep.DlErrors, shown())
 	}
-	p.editor.Emit("clicked")
-	if p.configError.Visible() {
-		rep.ConfigError = p.configError.Text()
-	}
-	// A second click right away, as after the editor closed (Dev 5's
-	// first-click bug): every click must ask the Launcher again, whatever
-	// the first launch is still doing.
-	p.editor.Emit("clicked")
 	p.logFolder.Emit("clicked")
 	p.dryRun.SetActive(true)
 	if p.problem.Visible() {

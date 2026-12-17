@@ -73,11 +73,11 @@ func (b pkgBackend) UpdateSystem() {
 	case b.w.pkgRun:
 		// The sheet was answered no a moment ago and the run has not
 		// ended yet: topgrade starts when it has.
-		b.w.pkgAfter = func() { b.w.startAction(actions.IDTopgrade) }
+		b.w.pkgAfter = func() { b.w.startAction(actions.IDUpdate) }
 	case b.w.busy:
 		b.w.toast("A run is going. Update the system when it is done.")
 	default:
-		b.w.startAction(actions.IDTopgrade)
+		b.w.startAction(actions.IDUpdate)
 	}
 }
 

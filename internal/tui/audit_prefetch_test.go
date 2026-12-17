@@ -9,7 +9,7 @@ import (
 
 // ── the AUR audit, fetched behind the password prompt ─────────────────────────
 //
-// Full Cleanup and Run topgrade start their audit's lookup the moment they're
+// Full Cleanup and Update system start their audit's lookup the moment they're
 // chosen (the engine's StartPrefetch, carried out by the Driver's Prefetch:
 // prefetch in adapter.go), so it runs while the password prompt is open, and
 // the audit step awaits it instead of fetching again. When the engine asks

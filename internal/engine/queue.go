@@ -804,7 +804,7 @@ func (s *Session) finish(o *Output, outcome Outcome) {
 	case r.planned && outcome != OutcomeNotice:
 		o.effect(WriteLastRun{Record: s.record(outcome, now)})
 	}
-	if !s.opts.DryRun && r.topgradeStarted() {
+	if !s.opts.DryRun && r.updateStarted() {
 		o.effect(RefreshUpdates{})
 	}
 	notRun := 0
@@ -859,12 +859,12 @@ func (s *Session) record(outcome Outcome, now time.Time) logstore.RunRecord {
 	return rec
 }
 
-// topgradeStarted reports whether the plan's topgrade step started (it
+// updateStarted reports whether the plan's system update step started (it
 // ran, failed, or was aborted while running): the system may have been
 // updated, so the widget's update count is stale.
-func (r *run) topgradeStarted() bool {
+func (r *run) updateStarted() bool {
 	for _, sl := range r.plan {
-		if sl.step.ID != steps.IDTopgrade {
+		if sl.step.ID != steps.IDUpdate {
 			continue
 		}
 		switch sl.status {

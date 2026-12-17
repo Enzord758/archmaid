@@ -82,29 +82,29 @@ func TestSudoStepWithoutAskpassGetsDashN(t *testing.T) {
 
 // TestNonSudoStepUnchanged: a non-sudo command keeps its argv untouched.
 func TestNonSudoStepUnchanged(t *testing.T) {
-	shimEchoArgs(t, "topgrade")
+	shimEchoArgs(t, "update")
 
 	ch := make(chan proc.Msg, 8)
-	runStep(steps.Step{Argv: []string{"topgrade", "-y"}}, ch, nil)
+	runStep(steps.Step{Argv: []string{"update", "-y"}}, ch, nil)
 	lines, err := drainStep(ch)
 	if err != nil {
-		t.Fatalf("shimmed topgrade should exit 0, got %v", err)
+		t.Fatalf("shimmed update should exit 0, got %v", err)
 	}
 	if len(lines) != 1 || lines[0] != "-y" {
-		t.Fatalf("topgrade argv = %v, want [-y] (no -n injected)", lines)
+		t.Fatalf("update argv = %v, want [-y] (no -n injected)", lines)
 	}
 }
 
-// TestTopgradeStepsNeedSudo: topgrade shells out to sudo itself, so both the
+// TestUpdateStepsNeedSudo: update shells out to sudo itself, so both the
 // standalone action and Full Cleanup's first step must be marked needsSudo to
 // get priming + keep-alive.
-func TestTopgradeStepsNeedSudo(t *testing.T) {
-	if s := standaloneTopgrade(); !s.NeedsPriv {
-		t.Fatal("standalone topgrade step must be needsSudo")
+func TestUpdateStepsNeedSudo(t *testing.T) {
+	if s := standaloneUpdate(); !s.NeedsPriv {
+		t.Fatal("standalone update step must be needsSudo")
 	}
 	shimPacman(t, "")
 	list := fullCleanupSteps()
-	if i := findStep(list, "topgrade"); i == -1 || !list[i].NeedsPriv {
-		t.Fatal("Full Cleanup's topgrade step must be needsSudo")
+	if i := findStep(list, "Updating system"); i == -1 || !list[i].NeedsPriv {
+		t.Fatal("Full Cleanup's update step must be needsSudo")
 	}
 }

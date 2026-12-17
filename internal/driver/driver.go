@@ -135,10 +135,10 @@ type Deps struct {
 	MaxLines   int
 
 	// RefreshUpdates is called (on a worker, never on the loop) once at
-	// the end of a real run whose topgrade step started
+	// the end of a real run whose system update step started
 	// (engine.RefreshUpdates); its context ends at Close. Both front ends
 	// set the package's RefreshUpdates; nil does nothing. An error is one
-	// WARN line in the run's topgrade log, never a Report (the TUI prints
+	// WARN line in the run's update log, never a Report (the TUI prints
 	// those on the terminal after it quits); it never fails the run.
 	RefreshUpdates func(ctx context.Context) error
 

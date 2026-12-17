@@ -19,22 +19,15 @@ import "os"
 //
 // What each tool needs, from its source (the versions Arch ships):
 //
-//   - topgrade 17.12.3 draws with the console crate (Cargo.lock: console
-//     0.16.6), whose colors_enabled is (a colour terminal && CLICOLOR != 0)
-//     || CLICOLOR_FORCE != 0 (console src/utils.rs, default_colors_enabled).
-//     topgrade has no colour flag. CLICOLOR_FORCE=1 colours its own lines
-//     (step titles, the summary's OK/FAILED) and reaches everything it
-//     starts; tools that honour it (console, anstream: cargo, rustup) colour
-//     theirs too.
 //   - yay 13.0.1 colours when pacman.conf has Color and stdout is a
 //     terminal, unless --color says always/auto/never (pkg/runtime/
 //     pacman.go); --color is a global argument it passes on to every pacman
 //     it runs (parser.go isGlobal, cmd_builder.go BuildPacmanCmd →
 //     FormatGlobals), whose --color always forces it whatever pacman.conf
 //     says (pacman 7.1 src/pacman/pacman.c OP_COLOR). It reads no
-//     environment variable for it, and topgrade passes yay only its config's
-//     [linux] yay_arguments (src/steps/os/archlinux.rs), so yay and pacman
-//     under topgrade stay plain unless the owner's topgrade.toml asks.
+//     environment variable for it, so the system update and the AUR cache
+//     step pass --color always themselves (aurColourArgs); pacman, run by
+//     yay or by the update itself, gets the same switch.
 //   - paru colours when pacman.conf has Color and stdout and stderr are
 //     terminals, unless --color says always/auto/never (src/config.rs:
 //     `Colors::from("auto")` needs both to be terminals); --color is a
@@ -45,24 +38,6 @@ import "os"
 
 // colourOff reports whether the user asked for no colour.
 var colourOff = func() bool { return os.Getenv("NO_COLOR") != "" }
-
-// topgradeSkipNoticeEnv makes topgrade skip its "Topgrade vN Breaking
-// Changes ... Continue? (Y)es/(N)o" notice (src/breaking_changes.rs
-// should_skip, called from main.rs). Without it the first run after a major
-// upgrade reads the answer from the terminal; archmaid's run has none, so
-// topgrade ends with "No such device or address (os error 6)". Versions
-// without the notice ignore the variable. topgrade's own marker file
-// (topgrade_keep) is left alone.
-const topgradeSkipNoticeEnv = "TOPGRADE_SKIP_BRKC_NOTIFY=true"
-
-// topgradeColourEnv is topgrade's step's Env: the notice skip, and
-// CLICOLOR_FORCE=1 unless NO_COLOR.
-func topgradeColourEnv() []string {
-	if colourOff() {
-		return []string{topgradeSkipNoticeEnv}
-	}
-	return []string{topgradeSkipNoticeEnv, "CLICOLOR_FORCE=1"}
-}
 
 // aurColourArgs are the arguments that make the AUR helper (yay or paru), and
 // the pacman it runs, colour into a pipe: --color always, or none under

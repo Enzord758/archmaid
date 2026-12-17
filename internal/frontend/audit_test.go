@@ -206,7 +206,7 @@ func TestMenuAuditReport(t *testing.T) {
 }
 
 // TestAuditStep: the step as the actions queue it, and its run: the gate
-// on topgrade for a high finding, the commit only advancing the snapshot
+// on update for a high finding, the commit only advancing the snapshot
 // when run, and the notices as output.
 func TestAuditStep(t *testing.T) {
 	cfg := takeover(t)

@@ -103,7 +103,7 @@ func TestStreamPaneKeepsTheNewest(t *testing.T) {
 // benchStream measures what streaming n lines of output costs the UI thread:
 // every chunk the Driver delivers goes through Update and is followed by a
 // View, as Bubble Tea's renderer does. The chunks are proc.BatchMax lines,
-// the most one pump read hands over: a fast producer (topgrade, pacman -Qk)
+// the most one pump read hands over: a fast producer (update, pacman -Qk)
 // that stays ahead of the UI, which is the case that used to stall it.
 func benchStream(b *testing.B, n int) {
 	lines := make([]string, n)

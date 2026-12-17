@@ -405,7 +405,7 @@ func TestSessionPolkitGranted(t *testing.T) {
 	accepted := false
 	conf := helper("c", "verb-c")
 	conf.Confirm, conf.OnAccept = "Sure?", func() error { accepted = true; return nil }
-	h := newHarness(t, Options{Auth: AuthPolkit}, queue("q", helper("h", "verb-h"), conf, sudo(child("t", "topgrade"))))
+	h := newHarness(t, Options{Auth: AuthPolkit}, queue("q", helper("h", "verb-h"), conf, sudo(child("t", "update"))))
 	o := h.start("q")
 	if _, ok := find[StepStarted](o.Events); ok {
 		t.Fatal("a helper step started before the faillock read")
@@ -535,7 +535,7 @@ func TestSessionPolkitDryRunAsksNothing(t *testing.T) {
 // attempts left. An agent request at any other time, or a plain sudo one
 // during the helper step, is hung up.
 func TestSessionPolkitAgentAsks(t *testing.T) {
-	h := newHarness(t, Options{Auth: AuthPolkit}, queue("q", sudo(child("t", "topgrade")), helper("h", "verb-h")))
+	h := newHarness(t, Options{Auth: AuthPolkit}, queue("q", sudo(child("t", "update")), helper("h", "verb-h")))
 	h.start("q")
 	tseq := h.seq()
 	if o := h.handle(AskpassRequest{Req: 1, Prompt: "Password: ", Polkit: true}); !reflect.DeepEqual(o.Effects, []Effect{HangUpAskpass{Req: 1}}) {

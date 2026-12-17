@@ -65,7 +65,7 @@ func TestPlanPreviewFullCleanupPolkit(t *testing.T) {
 	if !ok {
 		t.Fatal("no preview for Full Cleanup")
 	}
-	want := []string{"Auditing AUR packages…", "Updating system with topgrade…", "Finding orphaned packages…",
+	want := []string{"Auditing AUR packages…", "Updating system…", "Finding orphaned packages…",
 		"Cleaning package cache…", "Removing uninstalled packages from cache…",
 		"Cleaning old temp files…", "Vacuuming logs…", "Checking package integrity…", "Cleaning AUR cache…",
 		"Updating Hyprland plugins…"}
@@ -79,7 +79,7 @@ func TestPlanPreviewFullCleanupPolkit(t *testing.T) {
 	if p.Root != 5 || p.Sudo != 1 || !p.Orphans {
 		t.Errorf("root %d sudo %d orphans %v, want 5, 1 and true", p.Root, p.Sudo, p.Orphans)
 	}
-	if s := p.Steps[1]; s.Title != "Updating system with topgrade…" || s.Root || !s.Sudo {
+	if s := p.Steps[1]; s.Title != "Updating system…" || s.Root || !s.Sudo {
 		t.Errorf("topgrade previewed as %+v, want sudo, not root", s)
 	}
 	combined, asks := 0, []string{}
@@ -119,12 +119,12 @@ func TestPlanPreviewFullCleanupSudo(t *testing.T) {
 
 func TestPlanPreviewOthers(t *testing.T) {
 	env := previewEnv(t, true, false)
-	p, ok := PlanPreview(env, actions.IDTopgrade)
-	if !ok || !slices.Equal(titles(p), []string{"Auditing AUR packages…", "Updating system with topgrade…"}) || p.Root != 0 || p.Sudo != 1 || p.Orphans {
+	p, ok := PlanPreview(env, actions.IDUpdate)
+	if !ok || !slices.Equal(titles(p), []string{"Auditing AUR packages…", "Updating system…"}) || p.Root != 0 || p.Sudo != 1 || p.Orphans {
 		t.Errorf("topgrade: ok %v %+v", ok, p)
 	}
 	for _, id := range []string{actions.IDClearCaches, actions.IDRepair, actions.IDDownloads, actions.IDServices, actions.IDAURAudit,
-		actions.IDViewLog, actions.IDEditConfig, actions.IDUserCache, actions.IDWipeCache, "nope"} {
+		actions.IDViewLog, actions.IDUserCache, actions.IDWipeCache, "nope"} {
 		if _, ok := PlanPreview(env, id); ok {
 			t.Errorf("%s: a preview for an action without a static queue", id)
 		}

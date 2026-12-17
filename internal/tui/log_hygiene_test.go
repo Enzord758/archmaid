@@ -44,8 +44,8 @@ func TestLogsAreSanitized(t *testing.T) {
 	transcriptEnv(t, false)
 	installShims(t, Shims{"emit": {{Out: "\x1b[1m:: \x1b[0mupgrading\n10%\r100%\n\x1b]52;c;ZXZpbA==\x07done"}}})
 
-	m := startQueue(t, steps.Step{ID: "up", Title: "up", LogLabel: "Topgrade completed",
-		Category: logCategoryTopgrade, AlwaysLog: true, Argv: []string{"emit"}}).m
+	m := startQueue(t, steps.Step{ID: "up", Title: "up", LogLabel: "System updated",
+		Category: logCategoryUpdate, AlwaysLog: true, Argv: []string{"emit"}}).m
 	if m.queue[0].status != steps.OK {
 		t.Fatalf("step status %d", m.queue[0].status)
 	}
@@ -53,7 +53,7 @@ func TestLogsAreSanitized(t *testing.T) {
 		t.Fatalf("output pane = %q: colours kept, everything else stripped", got)
 	}
 
-	data, err := os.ReadFile(logPath(logCategoryTopgrade))
+	data, err := os.ReadFile(logPath(logCategoryUpdate))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestLogsAreSanitized(t *testing.T) {
 		t.Fatalf("log lost the text: %q", log)
 	}
 
-	old := "[2026-09-28 00:58:00] OK: Topgrade completed\n\x1b[32mok\x1b[0m\x1b]0;title\x07\n"
+	old := "[2026-09-28 00:58:00] OK: System updated\n\x1b[32mok\x1b[0m\x1b]0;title\x07\n"
 	if err := os.WriteFile(logPath(logCategoryCleanup), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}

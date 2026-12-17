@@ -28,7 +28,7 @@ type Step struct {
 	Argv     []string // the command line, e.g. {"sudo", "paccache", "-r"}
 	// Env is what the step's child gets in its environment on top of
 	// what every child gets ("NAME=value" each; proc.Spec.ExtraEnv), never
-	// set in archmaid's own: topgrade's CLICOLOR_FORCE, so it colours its
+	// set in archmaid's own: a program's colour switch, so it colours its
 	// output into the pipe. A sudo resets it for the command it runs as
 	// root. Nil for most steps.
 	Env []string
@@ -86,8 +86,8 @@ type Step struct {
 
 	// NeedsPriv steps need root. The front end authenticates once before a
 	// queue holding any of them runs, instead of prompting mid-run, and only
-	// their children may reach the password prompt. topgrade is one: it runs
-	// sudo itself.
+	// their children may reach the password prompt. The system update is one:
+	// the AUR helper runs sudo itself.
 	NeedsPriv bool
 
 	// SudoByName marks a step that isn't root work itself but whose program
@@ -179,7 +179,7 @@ type Result struct {
 	Err    error
 	// ConfirmNext, if set, puts a confirm in front of the step right after
 	// this one and makes it optional, so declining skips just that step (the
-	// audit gates topgrade this way on a high-severity finding).
+	// audit gates the update this way on a high-severity finding).
 	ConfirmNext string
 	// Commit, if set, is deferred work that must wait for that answer: it
 	// becomes the next step's OnAccept, so it runs only if the confirm is
@@ -257,7 +257,7 @@ const (
 // Stable step IDs. Never reuse one for a different step.
 const (
 	IDAURAudit      = "aur-audit"
-	IDTopgrade      = "topgrade"
+	IDUpdate        = "update" // the system update (what topgrade's step was)
 	IDPaccache      = "paccache"
 	IDPaccacheWipe  = "paccache-wipe"
 	IDOrphansProbe  = "orphans-probe"
@@ -277,6 +277,13 @@ const (
 	IDDownloads           = "downloads"
 	IDUserCache           = "user-cache"
 )
+
+// IDTopgrade is IDUpdate's old name, from when the system update was
+// topgrade. It is the same step, so it has the same ID; the GUI's code still
+// names it.
+//
+// Deprecated: use IDUpdate.
+const IDTopgrade = IDUpdate
 
 // The root helper's verbs (cmd/archmaid-helper), for the steps it can run.
 const (

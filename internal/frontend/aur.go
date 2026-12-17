@@ -40,7 +40,7 @@ func AURPlanner(p AURPreparer, f aurbuild.Fetcher, reviewed *aurbuild.Reviewed) 
 			Queue: func(deps *steps.Step) []steps.Step { return f.Queue(prep.Plans, deps, reviewed) },
 		}
 		// High findings: the sheet's yes accepts them, which commits the
-		// audit snapshot as topgrade's accept does (Result.Commit(false,
+		// audit snapshot as the update's accept does (Result.Commit(false,
 		// true): the highs advance too, ACCEPT is logged). Without any, the
 		// snapshot stays as it was. A dry run has no commit (nil).
 		if prep.HasAudit && prep.HighFindings() > 0 {

@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	// SUDO_ASKPASS helper mode, first and before GTK: topgrade's sudo runs
+	// SUDO_ASKPASS helper mode, first and before GTK: the update's sudo runs
 	// the wrapper, which execs us with --askpass <sock> [prompt]. Relay to
 	// the running window and exit (the TUI's main does the same).
 	if code, relayed := realdriver.Relay(os.Args[1:]); relayed {

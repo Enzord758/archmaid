@@ -16,9 +16,7 @@ import (
 
 	"github.com/Enzord758/archmaid/gui/internal/logview"
 	"github.com/Enzord758/archmaid/internal/actions"
-	"github.com/Enzord758/archmaid/internal/aurhelper"
 	"github.com/Enzord758/archmaid/internal/engine"
-	"github.com/Enzord758/archmaid/internal/frontend"
 	"github.com/Enzord758/archmaid/internal/logstore"
 	"github.com/Enzord758/archmaid/internal/steps"
 )
@@ -163,7 +161,7 @@ func covLogsFixture(t *testing.T) string {
 	for _, cat := range []logstore.Category{logstore.Topgrade, logstore.Audit, logstore.Orphans} {
 		must(os.Chtimes(a.Path(cat), when, when))
 	}
-	must(a.WriteLastRun(logstore.RunRecord{Action: actions.IDTopgrade, Outcome: logstore.OutcomeOK, Started: when, Finished: when.Add(time.Minute)}))
+	must(a.WriteLastRun(logstore.RunRecord{Action: actions.IDUpdate, Outcome: logstore.OutcomeOK, Started: when, Finished: when.Add(time.Minute)}))
 	return dir
 }
 
@@ -314,8 +312,7 @@ func init() {
 }
 
 // covSettings: HOME/.config and $XDG_CONFIG_HOME/archmaid are files, so the
-// settings can't be read or written and the topgrade config can't be made;
-// then the config folder is cleared and the editor can't be opened.
+// settings can't be read or written; then the config folder is cleared.
 func covSettings(c *covEnv) {
 	w := c.w
 	c.quiet()
@@ -323,20 +320,9 @@ func covSettings(c *covEnv) {
 	home := os.Getenv("HOME")
 	c.ok(p.problem.IsVisible() && strings.Contains(p.problem.Text(), "can't be read"), "problem %q visible %v, want the unreadable settings said", p.problem.Text(), p.problem.IsVisible())
 
-	p.editor.Emit("clicked")
-	c.ok(strings.HasPrefix(p.configError.Text(), "Couldn't create it: "), "config error %q", p.configError.Text())
-
 	if err := os.Remove(filepath.Join(home, ".config")); err != nil {
 		c.fail("%v", err)
 	}
-	fl := &failLauncher{err: errors.New("no default app")}
-	w.launcher = fl
-	conf := filepath.Join(home, ".config", "topgrade.toml")
-	p.editor.Emit("clicked")
-	c.ok(p.configError.Text() == "Couldn't open it: no default app", "config error %q", p.configError.Text())
-	b, err := os.ReadFile(conf)
-	c.ok(err == nil && string(b) == frontend.TopgradeConfigFor(aurhelper.Helper{Name: "yay"}), "config %q %v, want the defaults naming yay", b, err)
-	c.ok(strings.Join(fl.Calls(), ",") == "file "+conf, "launched %q", fl.Calls())
 
 	// A folder typed with spaces around it is kept trimmed, and applies
 	// although the file can't be written.
@@ -350,13 +336,11 @@ func covSettings(c *covEnv) {
 	c.finish()
 }
 
-// covNoHome: without HOME there is no topgrade config to open.
+// covNoHome: without HOME the settings file is still not reported unusable.
 func covNoHome(c *covEnv) {
 	w := c.w
 	c.quiet()
 	p := w.set
-	c.ok(!p.editor.Sensitive(), "Open in editor is usable without a home folder")
-	c.ok(p.configError.IsVisible() && strings.Contains(p.configError.Text(), frontend.ErrNoHome.Error()), "config error %q visible %v", p.configError.Text(), p.configError.IsVisible())
 	c.ok(!p.problem.IsVisible(), "the settings file is said unusable: %q", p.problem.Text())
 	c.finish()
 }

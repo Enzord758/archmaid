@@ -38,7 +38,7 @@ var cardInfo = map[string]struct {
 	actions.IDClearCaches: {"Pick ~/.cache, the package cache or both", "root"},
 	actions.IDRepair:      {"Reinstalls packages with missing files", "root"},
 	actions.IDDownloads:   {"Files untouched for 30 days", ""},
-	actions.IDTopgrade:    {"AUR audit, then a full update", "sudo"},
+	actions.IDUpdate:      {"AUR audit, then a full update", "sudo"},
 	actions.IDServices:    {"Enabled services that aren't running", "root"},
 	actions.IDAURAudit:    {"Read-only check against the AUR", ""},
 }
@@ -60,7 +60,7 @@ func Cards() []Card {
 		if e.Kind != KindRun {
 			continue
 		}
-		if e.ID == actions.IDTopgrade {
+		if e.ID == actions.IDUpdate {
 			out = append(out, Card{Entry: Entry{ID: IDHealth, Label: "System health", Icon: IconHealth, Kind: KindRun},
 				Desc: "Failed services, restart, Arch news, disk"})
 			continue

@@ -82,7 +82,7 @@ type RunHook struct {
 // fails is the Driver's to report.
 type WriteLog struct {
 	Category    logstore.Category
-	Kind, Label string // "OK", "Topgrade completed"
+	Kind, Label string // "OK", "System updated"
 	Body        string
 }
 
@@ -92,7 +92,7 @@ type WriteLastRun struct{ Record logstore.RunRecord }
 
 // RefreshUpdates asks the front end's Driver to re-run the update check the
 // DMS widget's UPDATES count comes from (Deps.RefreshUpdates). The Session
-// emits it once, at the end of a real run (not a dry run) whose topgrade
+// emits it once, at the end of a real run (not a dry run) whose system update
 // step started, whatever the outcome: the system may have changed. Fire
 // and forget: no Input, and a failure is never the run's.
 type RefreshUpdates struct{}

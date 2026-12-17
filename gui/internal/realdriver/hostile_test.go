@@ -16,8 +16,8 @@ import (
 	"github.com/Enzord758/archmaid/internal/helperclient/helpertest"
 )
 
-// hostileShims puts a topgrade and a pkexec first on PATH whose output is
-// everything a hostile AUR build script (topgrade) or a hostile package
+// hostileShims puts a yay and a pkexec first on PATH whose output is
+// everything a hostile AUR build script (the update) or a hostile package
 // name in a pacman message (the helper's line events, which the helper
 // itself would already have cleaned: here the client alone has to) could
 // print: colour, titles, hyperlinks, an 8-bit CSI, erases, private modes,
@@ -25,7 +25,8 @@ import (
 func hostileShims(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
-	topgrade := `#!/bin/sh
+	yay := `#!/bin/sh
+case " $* " in *' -Syu '*) ;; *) echo yay cleaned; exit 0 ;; esac
 printf '\033[1;32mOK\033[0m colour\n'
 printf 'a\033]0;pwned-title\007b\n'
 printf 'c\033]8;;http://evil.example/\033\\link\033]8;;\033\\\n'
@@ -55,7 +56,7 @@ for x in $p; do
 done
 printf '%s\n' '{"v":1,"t":"result","ok":true,"code":0,"child_exit":0,"skipped":[],"error":"\u001b[31mfine\u001b]0;pwned-err\u0007"}'
 `
-	for name, body := range map[string]string{"pkexec": pkexec, "topgrade": topgrade, "yay": "#!/bin/sh\necho yay cleaned\n"} {
+	for name, body := range map[string]string{"pkexec": pkexec, "yay": yay} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -85,14 +86,14 @@ func escapeIn(text string) string {
 	return ""
 }
 
-// TestHostileOutputNeverReachesALogOrAnEvent: Full Cleanup and topgrade on
+// TestHostileOutputNeverReachesALogOrAnEvent: Full Cleanup and Update system on
 // the GUI's real Driver, with the output above. Every output line of every
 // event keeps well-formed SGR only (the colour itself survives), and no
 // file under the scratch state dir (the logs, last-run.json) holds an ESC,
 // a BEL, a C1 control, their JSON-escaped forms (\u001b, \u009b, \u0007) or
 // the text hidden inside a string sequence.
 func TestHostileOutputNeverReachesALogOrAnEvent(t *testing.T) {
-	for _, action := range []string{actions.IDTopgrade, actions.IDFullCleanup} {
+	for _, action := range []string{actions.IDUpdate, actions.IDFullCleanup} {
 		t.Run(action, func(t *testing.T) {
 			hostileShims(t)
 			t.Setenv("NO_COLOR", "")

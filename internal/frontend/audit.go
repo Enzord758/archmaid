@@ -22,7 +22,7 @@ import (
 // and its atomic, locked save, the plain-text report — lives in
 // internal/audit. This file builds its Config from a front end's settings,
 // turns it into the menu action's discovery and the in-process step that
-// gates topgrade, and prefetches the step's lookup for the Driver. Drawing
+// gates the update, and prefetches the step's lookup for the Driver. Drawing
 // the report is the front end's (Render).
 
 // AuditOptions are a front end's audit settings. The zero value is the real
@@ -127,8 +127,8 @@ func MenuAudit(ctx context.Context, cfg audit.Config, now time.Time, render func
 	return r
 }
 
-// AuditStep is the first step of Full Cleanup and of Run topgrade: the
-// audit, run in-process. It sits directly in front of topgrade so that a
+// AuditStep is the first step of Full Cleanup and of Update system: the
+// audit, run in-process. It sits directly in front of the update so that a
 // high-severity finding (an adoption, a maintainer change or an added
 // co-maintainer) can put a confirm in front of the update — the one step
 // that would build a taken-over AUR package. Declining skips only the
@@ -195,7 +195,7 @@ func Prefetcher(cfg func() audit.Config) func(name string) driver.Prefetch {
 }
 
 // auditStepResult turns an audit into the step's result: the plain-text
-// report, a gate on topgrade for a high finding, and the snapshot commit.
+// report, a gate on the update for a high finding, and the snapshot commit.
 func auditStepResult(cfg audit.Config, res audit.Result, err error) steps.Result {
 	switch {
 	case errors.Is(err, audit.ErrNoForeign):

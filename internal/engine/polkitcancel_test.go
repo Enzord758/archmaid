@@ -76,7 +76,7 @@ func TestSessionPolkitCancelNothingRan(t *testing.T) {
 // the queue as a declined required step does: the steps behind it are
 // skipped and the run is aborted, still with nothing refused.
 func TestSessionPolkitCancelAfterSteps(t *testing.T) {
-	h := newHarness(t, Options{Auth: AuthPolkit}, queue("q", child("t", "topgrade"), helper("h", "v"), child("b", "true")))
+	h := newHarness(t, Options{Auth: AuthPolkit}, queue("q", child("t", "update"), helper("h", "v"), child("b", "true")))
 	h.start("q")
 	h.ok() // t
 	h.handle(FaillockRead{Deny: 3})

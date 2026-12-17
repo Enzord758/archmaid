@@ -49,7 +49,7 @@ func maintainer(t *testing.T, snap string) string {
 }
 
 // TestAURAcceptCommitsTheAuditSnapshot: with high findings the first step's
-// OnAccept is the topgrade accept's commit (highs advance); nothing is
+// OnAccept is the update accept's commit (highs advance); nothing is
 // written before it runs, and running it once is enough.
 func TestAURAcceptCommitsTheAuditSnapshot(t *testing.T) {
 	pv, snap := acceptFixture(t, true, true, false)

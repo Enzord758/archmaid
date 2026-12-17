@@ -2,7 +2,6 @@ package tui
 
 import (
 	"io"
-	"os"
 	"os/exec"
 	"time"
 
@@ -56,7 +55,7 @@ var repairScanWorkers = actions.DefaultRepairWorkers
 //     store the downloads delete records an abort in (both captured, so
 //     what uses them later never looks them up);
 //   - when the Session builds a queue, on the Driver's loop: the audit
-//     step's config, for Full Cleanup and Run topgrade;
+//     step's config, for Full Cleanup and Update system;
 //   - when a discovery runs, on a Driver worker: the menu audit (with the
 //     captured config), downloadsOptions — so --downloads,
 //     $ARCHMAID_DOWNLOADS, $HOME, dryRun and the downloads test seams are
@@ -113,39 +112,4 @@ func (c handedTerminal) SetStderr(w io.Writer) {
 	if c.Stderr == nil {
 		c.Stderr = w
 	}
-}
-
-// editConfig opens ~/.config/topgrade.toml in $EDITOR (creating it with sane
-// defaults first), handing over the terminal via tea.ExecProcess. In a dry run
-// it logs the intent instead.
-func editConfig() tea.Cmd {
-	path := configPath()
-	if dryRun {
-		store := logs() // the Cmd runs off the model's goroutine (see logs)
-		return func() tea.Msg {
-			_ = store.Append(logCategoryCleanup, "DRYRUN", "Edit topgrade config", "would open "+editorName()+" on "+path)
-			return editorDoneMsg{}
-		}
-	}
-	frontend.EnsureTopgradeConfig(path) // best effort: the editor shows what's there
-	return execProcess(exec.Command(editorName(), path), func(err error) tea.Msg {
-		return editorDoneMsg{err}
-	})
-}
-
-// configPath is the topgrade config (frontend.TopgradeConfigPath); "" when
-// the home directory is unknown, which creates nothing.
-func configPath() string {
-	path, _ := frontend.TopgradeConfigPath()
-	return path
-}
-
-func editorName() string {
-	if e := os.Getenv("VISUAL"); e != "" {
-		return e
-	}
-	if e := os.Getenv("EDITOR"); e != "" {
-		return e
-	}
-	return "nano"
 }

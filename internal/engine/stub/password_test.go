@@ -153,7 +153,7 @@ func TestUncachedThreeWrong(t *testing.T) {
 }
 
 func TestAskpassMidStep(t *testing.T) {
-	want := engine.NeedsPassword{ID: 2, Kind: engine.PasswordAskpass, Step: steps.IDTopgrade,
+	want := engine.NeedsPassword{ID: 2, Kind: engine.PasswordAskpass, Step: steps.IDUpdate,
 		Requester: "yay (pid 4242)", Prompt: "[sudo] password for user:", AttemptsLeft: 3}
 	for _, c := range []struct {
 		name string
@@ -174,12 +174,12 @@ func TestAskpassMidStep(t *testing.T) {
 			for _, ev := range evs {
 				switch ev := ev.(type) {
 				case engine.StepStarted:
-					running = ev.ID == steps.IDTopgrade
+					running = ev.ID == steps.IDUpdate
 				case engine.StepDone:
 					running = false
 				case engine.NeedsPassword:
 					if !running {
-						t.Error("the askpass prompt is not inside the topgrade step")
+						t.Error("the askpass prompt is not inside the update step")
 					}
 				case engine.AuthWaiting, engine.AuthResolved:
 					auth = append(auth, ev)
@@ -189,14 +189,14 @@ func TestAskpassMidStep(t *testing.T) {
 				t.Errorf("auth events %v, want %v", auth, c.auth)
 			}
 			// The step goes on to its own end and the run completes.
-			var topgrade steps.Status = -1
+			var update steps.Status = -1
 			for _, ev := range evs {
-				if sd, ok := ev.(engine.StepDone); ok && sd.ID == steps.IDTopgrade {
-					topgrade = sd.Status
+				if sd, ok := ev.(engine.StepDone); ok && sd.ID == steps.IDUpdate {
+					update = sd.Status
 				}
 			}
-			if topgrade != steps.OK {
-				t.Errorf("topgrade ended %v", topgrade)
+			if update != steps.OK {
+				t.Errorf("update ended %v", update)
 			}
 			if f := evs[len(evs)-2].(engine.Finished); f.Outcome != engine.OutcomeCompleted {
 				t.Errorf("ended %+v", f)

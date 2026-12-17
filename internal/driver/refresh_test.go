@@ -26,9 +26,9 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// The Driver calls Deps.RefreshUpdates once for a real run whose topgrade
+// The Driver calls Deps.RefreshUpdates once for a real run whose system update
 // step started (completed, failed), and never for a dry run or an action
-// without topgrade.
+// without update.
 func TestRefreshUpdatesPerRun(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -36,10 +36,10 @@ func TestRefreshUpdatesPerRun(t *testing.T) {
 		step steps.Step
 		want int32
 	}{
-		{"completed", engine.Options{}, shStep(steps.IDTopgrade, "true"), 1},
-		{"failed", engine.Options{}, shStep(steps.IDTopgrade, "exit 3"), 1},
-		{"dry run", engine.Options{DryRun: true}, shStep(steps.IDTopgrade, "true"), 0},
-		{"no topgrade", engine.Options{}, shStep("other", "true"), 0},
+		{"completed", engine.Options{}, shStep(steps.IDUpdate, "true"), 1},
+		{"failed", engine.Options{}, shStep(steps.IDUpdate, "exit 3"), 1},
+		{"dry run", engine.Options{DryRun: true}, shStep(steps.IDUpdate, "true"), 0},
+		{"no update", engine.Options{}, shStep("other", "true"), 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var n atomic.Int32
@@ -55,18 +55,18 @@ func TestRefreshUpdatesPerRun(t *testing.T) {
 	}
 }
 
-// A refresh that errors is one WARN line in the run's topgrade log: not a
+// A refresh that errors is one WARN line in the run's update log: not a
 // Report (the TUI prints those on the terminal after it quits), not the
 // run's failure.
 func TestRefreshUpdatesErrorIsALogLine(t *testing.T) {
 	r := newRig(t, engine.Options{}, Deps{RefreshUpdates: func(context.Context) error { return os.ErrNotExist }},
-		action("q", shStep(steps.IDTopgrade, "true")))
+		action("q", shStep(steps.IDUpdate, "true")))
 	evs := r.run("q", yes)
 	if fin := find[engine.Finished](t, evs); fin.Errs != 0 {
 		t.Errorf("Finished.Errs = %d, want 0", fin.Errs)
 	}
 	waitFor(t, "the log line", func() bool {
-		s, _ := r.log.Read(logstore.Topgrade)
+		s, _ := r.log.Read(logstore.Update)
 		return strings.Contains(s, "WARN: Widget update count not refreshed: file does not exist")
 	})
 	r.d.Close() // the worker is done once Close returns
@@ -92,7 +92,7 @@ func TestRefreshUpdatesNoSystemctlIsQuiet(t *testing.T) {
 	old := installed.UpdatesScript
 	installed.UpdatesScript = filepath.Join(t.TempDir(), "archmaid-updates-check") // not there
 	t.Cleanup(func() { installed.UpdatesScript = old })
-	r := newRig(t, engine.Options{}, Deps{RefreshUpdates: RefreshUpdates}, action("q", shStep(steps.IDTopgrade, "true")))
+	r := newRig(t, engine.Options{}, Deps{RefreshUpdates: RefreshUpdates}, action("q", shStep(steps.IDUpdate, "true")))
 	evs := r.run("q", yes)
 	if fin := find[engine.Finished](t, evs); fin.Errs != 0 || fin.Outcome != engine.OutcomeCompleted {
 		t.Errorf("Finished = %+v, want a completed run", fin)
@@ -101,10 +101,10 @@ func TestRefreshUpdatesNoSystemctlIsQuiet(t *testing.T) {
 	if s := r.reports.text(); s != "" {
 		t.Errorf("reported: %q", s)
 	}
-	s, _ := r.log.Read(logstore.Topgrade)
+	s, _ := r.log.Read(logstore.Update)
 	if strings.Count(s, "\n") != 1 || !strings.Contains(s, "WARN: Widget update count not refreshed: driver: updates check not started: systemctl:") ||
 		!strings.Contains(s, "executable file not found") {
-		t.Errorf("topgrade log = %q, want one WARN line saying systemctl isn't there", s)
+		t.Errorf("update log = %q, want one WARN line saying systemctl isn't there", s)
 	}
 }
 
@@ -114,10 +114,10 @@ func TestRefreshUpdatesUnloggableIsReported(t *testing.T) {
 	r := newRig(t, engine.Options{}, Deps{
 		Log:            logstore.New(logstore.Options{Dir: "relative"}), // no state dir: every write fails
 		RefreshUpdates: func(context.Context) error { return os.ErrNotExist },
-	}, action("q", shStep(steps.IDTopgrade, "true")))
+	}, action("q", shStep(steps.IDUpdate, "true")))
 	r.run("q", yes)
 	waitFor(t, "the report", func() bool {
-		return strings.Contains(r.reports.text(), "driver: writing the topgrade log") &&
+		return strings.Contains(r.reports.text(), "driver: writing the update log") &&
 			strings.Contains(r.reports.text(), "the update count refresh failed: file does not exist")
 	})
 }
@@ -198,7 +198,7 @@ func TestRefreshUpdatesHangingSystemctlIsBounded(t *testing.T) {
 // The Driver's Close ends a refresh still waiting on a hung systemctl.
 func TestRefreshUpdatesCloseEndsAHungOne(t *testing.T) {
 	shims(t, "exec sleep 30", "")
-	r := newRig(t, engine.Options{}, Deps{RefreshUpdates: RefreshUpdates}, action("q", shStep(steps.IDTopgrade, "true")))
+	r := newRig(t, engine.Options{}, Deps{RefreshUpdates: RefreshUpdates}, action("q", shStep(steps.IDUpdate, "true")))
 	r.run("q", yes)
 	start := time.Now()
 	r.d.Close()

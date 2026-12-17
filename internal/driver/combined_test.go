@@ -27,10 +27,11 @@ var fcPlan = steps.OrphanPlan{
 }
 
 // fullCleanupRig is a Driver running the real Full Cleanup action under
-// polkit, with shims for topgrade, yay, hyprpm and sudo, and a pkexec shim
+// polkit, with shims for yay, hyprpm and sudo, and a pkexec shim
 // that appends each call's argv to the returned file and then runs body.
-// The yay shim logs its argv to yay.log and, as yay -Sc does without
-// --aur, runs `sudo pacman -Sc`; the sudo shim logs to sudo.log.
+// The yay shim logs its argv to yay.log, prints "updated" for the
+// system update (-Syu) and, as yay -Sc does without --aur, runs
+// `sudo pacman -Sc`; the sudo shim logs to sudo.log.
 func fullCleanupRig(t *testing.T, body string) (*rig, string) {
 	t.Helper()
 	return fullCleanupRigDry(t, body, false)
@@ -47,10 +48,9 @@ func fullCleanupRigDry(t *testing.T, body string, dry bool) (*rig, string) {
 	dir := t.TempDir()
 	calls := filepath.Join(dir, "pkexec-calls")
 	for name, script := range map[string]string{
-		"pkexec":   "echo \"$*\" >> '" + calls + "'\n" + body,
-		"topgrade": "echo updated",
+		"pkexec": "echo \"$*\" >> '" + calls + "'\n" + body,
 		"yay": "echo \"$*\" >> '" + filepath.Join(dir, "yay.log") + "'\n" +
-			"case \" $* \" in *' --aur '*) ;; *) sudo pacman -Sc ;; esac\necho yay cleaned",
+			"case \" $* \" in *' -Syu '*) echo updated; exit 0 ;; *' --aur '*) ;; *) sudo pacman -Sc ;; esac\necho yay cleaned",
 		"sudo":   "echo \"$*\" >> '" + filepath.Join(dir, "sudo.log") + "'\nexit 1",
 		"hyprpm": "echo plugins updated",
 	} {
@@ -121,7 +121,7 @@ var rootRows = []string{steps.IDOrphansRemove, steps.IDPaccache, steps.IDPkgCach
 // the confirmed orphan plan's hash and pacman -Sc), after both
 // confirms; every root row still starts and ends on its own, in plan order;
 // and the user steps run after it, the AUR cache as yay -Sc --aur, which
-// runs no sudo: nothing but topgrade could need the askpass.
+// runs no sudo: nothing but the update could need the askpass.
 func TestFullCleanupPolkitOneDialog(t *testing.T) {
 	r, calls := fullCleanupRig(t, grantedStream(t))
 	confirms := 0
@@ -161,7 +161,7 @@ func TestFullCleanupPolkitOneDialog(t *testing.T) {
 			ok = append(ok, ev.ID)
 		}
 	}
-	wantRows := append(append([]string{steps.IDAURAudit, steps.IDTopgrade, steps.IDOrphansProbe}, rootRows...),
+	wantRows := append(append([]string{steps.IDAURAudit, steps.IDUpdate, steps.IDOrphansProbe}, rootRows...),
 		steps.IDYayCache, steps.IDHyprpm)
 	if !slices.Equal(started, wantRows) || !slices.Equal(ok, wantRows) {
 		t.Errorf("started %q\ndone    %q\nwant    %q", started, ok, wantRows)
@@ -183,11 +183,12 @@ func TestFullCleanupPolkitOneDialog(t *testing.T) {
 		t.Errorf("Finished = %+v", fin)
 	}
 	dir := filepath.Dir(calls)
-	if got := readFileLines(t, filepath.Join(dir, "yay.log")); !slices.Equal(got, []string{"-Sc --aur --noconfirm --color always"}) {
-		t.Errorf("yay ran %q, want once, -Sc --aur --noconfirm --color always", got)
+	wantYay := []string{"-Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --color always", "-Sc --aur --noconfirm --color always"}
+	if got := readFileLines(t, filepath.Join(dir, "yay.log")); !slices.Equal(got, wantYay) {
+		t.Errorf("yay ran %q, want the update, then -Sc --aur", got)
 	}
 	if got := readFileLines(t, filepath.Join(dir, "sudo.log")); got != nil {
-		t.Errorf("sudo ran %q: a step besides topgrade needed a password", got)
+		t.Errorf("sudo ran %q: a step besides the update needed a password", got)
 	}
 }
 
@@ -227,7 +228,7 @@ func TestFullCleanupPolkitRefused(t *testing.T) {
 			t.Errorf("%s: status %d, want AuthRefused", id, status[id])
 		}
 	}
-	for _, id := range []string{steps.IDAURAudit, steps.IDTopgrade, steps.IDOrphansProbe, steps.IDYayCache, steps.IDHyprpm} {
+	for _, id := range []string{steps.IDAURAudit, steps.IDUpdate, steps.IDOrphansProbe, steps.IDYayCache, steps.IDHyprpm} {
 		if status[id] != steps.OK {
 			t.Errorf("%s: status %d, want OK", id, status[id])
 		}
@@ -301,7 +302,7 @@ func TestFullCleanupPolkitDryRun(t *testing.T) {
 			started = append(started, s.ID)
 		}
 	}
-	wantRows := append(append([]string{steps.IDAURAudit, steps.IDTopgrade, steps.IDOrphansProbe}, rootRows...),
+	wantRows := append(append([]string{steps.IDAURAudit, steps.IDUpdate, steps.IDOrphansProbe}, rootRows...),
 		steps.IDYayCache, steps.IDHyprpm)
 	if !slices.Equal(started, wantRows) {
 		t.Errorf("rows %q\nwant %q (the polkit queue)", started, wantRows)

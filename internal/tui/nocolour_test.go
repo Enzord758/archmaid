@@ -7,12 +7,12 @@ import (
 	tt "github.com/Enzord758/archmaid/internal/testtranscript"
 )
 
-// alwaysBoldTopgrade is a topgrade shim whose line has bold SGR whatever
+// alwaysBoldYay is a yay shim whose line has bold SGR whatever
 // its environment says, as yay's ":: Searching AUR for updates..." does
-// inside topgrade (Dev 5's VM round b8).
-var alwaysBoldTopgrade = Shims{
-	"sudo":     sudoRules(true),
-	"topgrade": {{Prefix: "-y", Script: `printf ':: \033[1mSearching AUR for updates...\033[0m\n'`}},
+// inside the update (Dev 5's VM round b8).
+var alwaysBoldYay = Shims{
+	"sudo": sudoRules(true),
+	"yay":  {{Prefix: "-Syu", Script: `printf ':: \033[1mSearching AUR for updates...\033[0m\n'`}},
 }
 
 // TestNoColourStripsUserStepSGR: NO_COLOR means no SGR anywhere. A user
@@ -30,15 +30,15 @@ func TestNoColourStripsUserStepSGR(t *testing.T) {
 			t.Run(name+"/NO_COLOR="+noColour, func(t *testing.T) {
 				transcriptEnv(t, false)
 				t.Setenv("NO_COLOR", noColour)
-				shimLog := installShims(t, alwaysBoldTopgrade)
-				gate := Answer{"confirm", "Run a system update with topgrade", "yes"}
+				shimLog := installShims(t, alwaysBoldYay)
+				gate := Answer{"confirm", "Update the system", "yes"}
 				var pane string
 				if real {
 					var tg *realDriverTarget
 					r := record(t, func(t *testing.T, shimLog string) tt.Target {
 						tg = newRealDriverTarget(t, shimLog)
 						return tg
-					}, shimLog, "Run topgrade", gate)
+					}, shimLog, "Update system", gate)
 					tg.finish(t)
 					for _, l := range strings.Split(r.Transcript(), "\n") {
 						if s, ok := strings.CutPrefix(l, "out   2 "); ok {
@@ -46,7 +46,7 @@ func TestNoColourStripsUserStepSGR(t *testing.T) {
 						}
 					}
 				} else {
-					pane = run(t, shimLog, "Run topgrade", gate).m.tail.String()
+					pane = run(t, shimLog, "Update system", gate).m.tail.String()
 				}
 				want := bold
 				if noColour != "" {

@@ -709,7 +709,7 @@ func pkgGate(c *covEnv) {
 		func() {
 			// The stub has no topgrade script and says so: that the status
 			// names topgrade shows the existing action was started.
-			c.ok(w.current == actions.IDTopgrade, "current %q: Update system first must start topgrade", w.current)
+			c.ok(w.current == actions.IDUpdate, "current %q: Update system first must start topgrade", w.current)
 			c.ok(strings.Contains(w.statusText(), "topgrade"), "status %q", w.statusText())
 			c.ok(p.ctl.List.Len() == 1, "the list was dropped")
 		},

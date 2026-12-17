@@ -15,19 +15,19 @@ import (
 	tt "github.com/Enzord758/archmaid/internal/testtranscript"
 )
 
-// ── Full Cleanup's AUR audit step + topgrade alwaysLog ────────────────────────
+// ── Full Cleanup's AUR audit step + update alwaysLog ────────────────────────
 //
 // The audit runs in-process as Full Cleanup's first step. These tests drive it
 // with a shimmed pacman and a fake AUR (see audit_test.go helpers), and never
 // let a real command run: the step after the audit is a harmless stand-in
 // (`true`) wherever a gate failure would otherwise launch it.
 
-// harmlessTopgrade has topgrade's logging shape but runs `true`, so a test that
+// harmlessUpdate has update's logging shape but runs `true`, so a test that
 // gets the gating wrong can't start a real system update.
-func harmlessTopgrade() steps.Step {
+func harmlessUpdate() steps.Step {
 	return steps.Step{
-		ID: "topgrade", Title: "Updating system with topgrade…", LogLabel: "Topgrade completed",
-		Argv: []string{"true"}, Category: logCategoryTopgrade, AlwaysLog: true,
+		ID: "update", Title: "Updating system…", LogLabel: "System updated",
+		Argv: []string{"true"}, Category: logCategoryUpdate, AlwaysLog: true,
 	}
 }
 
@@ -115,13 +115,13 @@ func TestFullCleanupAuditStepShape(t *testing.T) {
 	}
 }
 
-func TestTopgradeStepsAlwaysLog(t *testing.T) {
+func TestUpdateStepsAlwaysLog(t *testing.T) {
 	shimPacman(t, "")
 	full := fullCleanupSteps()
-	i := findStep(full, "topgrade")
-	for name, s := range map[string]steps.Step{"standalone": standaloneTopgrade(), "Full Cleanup": full[i]} {
-		if !s.AlwaysLog || s.Category != logCategoryTopgrade {
-			t.Errorf("%s topgrade: alwaysLog=%v category=%q, want true/topgrade", name, s.AlwaysLog, s.Category)
+	i := findStep(full, "Updating system")
+	for name, s := range map[string]steps.Step{"standalone": standaloneUpdate(), "Full Cleanup": full[i]} {
+		if !s.AlwaysLog || s.Category != logCategoryUpdate {
+			t.Errorf("%s update: alwaysLog=%v category=%q, want true/update", name, s.AlwaysLog, s.Category)
 		}
 	}
 }
@@ -174,11 +174,11 @@ func TestRunAuditStepResults(t *testing.T) {
 	})
 }
 
-// TestAuditHighFindingGatesTopgrade: a maintainer change puts a confirm in
-// front of topgrade; the report is in the output pane and on record.
-func TestAuditHighFindingGatesTopgrade(t *testing.T) {
+// TestAuditHighFindingGatesUpdate: a maintainer change puts a confirm in
+// front of update; the report is in the output pane and on record.
+func TestAuditHighFindingGatesUpdate(t *testing.T) {
 	takeoverFixture(t)
-	got := startAudit(t, harmlessTopgrade(), steps.Step{ID: "after", Title: "after", LogLabel: "after", Argv: []string{"true"}}).m
+	got := startAudit(t, harmlessUpdate(), steps.Step{ID: "after", Title: "after", LogLabel: "after", Argv: []string{"true"}}).m
 
 	if got.queue[0].status != steps.OK {
 		t.Fatalf("audit status = %d, want steps.OK", got.queue[0].status)
@@ -190,10 +190,10 @@ func TestAuditHighFindingGatesTopgrade(t *testing.T) {
 		t.Fatalf("confirm = %q (yes=%v), want the maintainer warning defaulting to No", got.confirmMsg, got.confirmYes)
 	}
 	if next := got.queue[1].plan; !next.Optional || !next.Confirm {
-		t.Fatalf("topgrade should now be an optional, confirmed step, got %+v", next)
+		t.Fatalf("update should now be an optional, confirmed step, got %+v", next)
 	}
 	if got.queue[1].status != steps.Pending {
-		t.Fatal("topgrade must not have started before the confirm is answered")
+		t.Fatal("update must not have started before the confirm is answered")
 	}
 	if !strings.Contains(got.tail.String(), "[HIGH] victim") {
 		t.Fatalf("report missing from the output pane:\n%s", got.tail.String())
@@ -204,13 +204,13 @@ func TestAuditHighFindingGatesTopgrade(t *testing.T) {
 	}
 }
 
-// TestDecliningGatedTopgradeSkipsOnlyTheUpdate: "no" skips topgrade (logged,
+// TestDecliningGatedUpdateSkipsOnlyTheUpdate: "no" skips update (logged,
 // since it's alwaysLog) and the cleanup carries on.
-func TestDecliningGatedTopgradeSkipsOnlyTheUpdate(t *testing.T) {
+func TestDecliningGatedUpdateSkipsOnlyTheUpdate(t *testing.T) {
 	takeoverFixture(t)
-	got := startAudit(t, harmlessTopgrade()).answer("n").m
+	got := startAudit(t, harmlessUpdate()).answer("n").m
 	if got.queue[1].status != steps.Skipped {
-		t.Fatalf("topgrade status = %d, want steps.Skipped", got.queue[1].status)
+		t.Fatalf("update status = %d, want steps.Skipped", got.queue[1].status)
 	}
 	if got.aborted {
 		t.Fatal("declining the update must not abort the rest of the cleanup")
@@ -218,27 +218,27 @@ func TestDecliningGatedTopgradeSkipsOnlyTheUpdate(t *testing.T) {
 	if got.screen != screenSummary || got.skipped != 1 || got.errs != 0 {
 		t.Fatalf("screen=%d skipped=%d errs=%d, want summary/1/0", got.screen, got.skipped, got.errs)
 	}
-	log, _ := os.ReadFile(logPath(logCategoryTopgrade))
-	if !strings.Contains(string(log), "SKIP: Topgrade completed (declined)") {
-		t.Fatalf("topgrade.log should record the declined update:\n%s", log)
+	log, _ := os.ReadFile(logPath(logCategoryUpdate))
+	if !strings.Contains(string(log), "SKIP: System updated (declined)") {
+		t.Fatalf("update.log should record the declined update:\n%s", log)
 	}
 }
 
 // TestAuditFailureDoesNotGate: an unreachable AUR fails the audit step (on
-// record in audit.log) but doesn't put a confirm in front of topgrade.
+// record in audit.log) but doesn't put a confirm in front of update.
 func TestAuditFailureDoesNotGate(t *testing.T) {
 	auditEnv(t)
 	shimPacmanForeign(t, "something\n")
-	got := startAudit(t, harmlessTopgrade()).m
+	got := startAudit(t, harmlessUpdate()).m
 
 	if got.queue[0].status != steps.Failed || got.errs != 1 {
 		t.Fatalf("audit status=%d errs=%d, want failed/1", got.queue[0].status, got.errs)
 	}
 	if got.queue[1].plan.Confirm {
-		t.Fatal("a failed audit must not gate topgrade")
+		t.Fatal("a failed audit must not gate update")
 	}
 	if got.queue[1].status != steps.OK {
-		t.Fatalf("topgrade should have run, status=%d", got.queue[1].status)
+		t.Fatalf("update should have run, status=%d", got.queue[1].status)
 	}
 	log, _ := os.ReadFile(logPath(logCategoryAudit))
 	if !strings.Contains(string(log), "FAIL: AUR audit") {
@@ -288,7 +288,7 @@ func TestAuditStepDoesNotSaveByItself(t *testing.T) {
 	if _, state := loadBaseline(); state != audit.BaselineMissing {
 		t.Fatal("running the step alone must not save the snapshot")
 	}
-	startAudit(t, harmlessTopgrade())
+	startAudit(t, harmlessUpdate())
 	if snap, state := loadBaseline(); state != audit.BaselineOK || snap["steady"].Maintainer != "alice" {
 		t.Fatalf("with nothing high the snapshot is saved at once, state=%d snapshot=%v", state, snap)
 	}
@@ -298,24 +298,24 @@ func TestAuditStepDoesNotSaveByItself(t *testing.T) {
 // next Full Cleanup gates on the same change again.
 func TestDecliningGateKeepsTheAlarm(t *testing.T) {
 	takeoverFixture(t)
-	startAudit(t, harmlessTopgrade()).answer("n")
+	startAudit(t, harmlessUpdate()).answer("n")
 	if snap, _ := loadBaseline(); snap["victim"].Maintainer != "bob" {
 		t.Fatalf("declining must not record the new maintainer, snapshot = %v", snap)
 	}
 
-	again := startAudit(t, harmlessTopgrade()).m
+	again := startAudit(t, harmlessUpdate()).m
 	if again.screen != screenConfirm || !strings.Contains(again.confirmMsg, "victim changed maintainer") {
 		t.Fatalf("the next run should gate again, screen=%d confirm=%q", again.screen, again.confirmMsg)
 	}
 }
 
 // TestAcceptingGateRecordsTheChange: "yes" saves the snapshot (on record in
-// audit.log) as topgrade launches, and the next run doesn't gate.
+// audit.log) as update launches, and the next run doesn't gate.
 func TestAcceptingGateRecordsTheChange(t *testing.T) {
 	takeoverFixture(t)
-	got := startAudit(t, harmlessTopgrade()).answer("y").m
+	got := startAudit(t, harmlessUpdate()).answer("y").m
 	if got.queue[1].status != steps.OK {
-		t.Fatalf("topgrade should have run, status=%d", got.queue[1].status)
+		t.Fatalf("update should have run, status=%d", got.queue[1].status)
 	}
 	if snap, _ := loadBaseline(); snap["victim"].Maintainer != "mallory" {
 		t.Fatalf("accepting should record the new maintainer, snapshot = %v", snap)
@@ -324,7 +324,7 @@ func TestAcceptingGateRecordsTheChange(t *testing.T) {
 		t.Fatalf("audit.log:\n%s", log)
 	}
 
-	again := startAudit(t, harmlessTopgrade()).m
+	again := startAudit(t, harmlessUpdate()).m
 	if again.queue[1].plan.Confirm || again.queue[1].status != steps.OK {
 		t.Fatalf("an accepted change must not gate again, confirm=%v status=%d", again.queue[1].plan.Confirm, again.queue[1].status)
 	}
@@ -335,7 +335,7 @@ func TestAcceptingGateInDryRunSavesNothing(t *testing.T) {
 	takeoverFixture(t)
 	dryRun = true
 	defer func() { dryRun = false }()
-	startAudit(t, harmlessTopgrade()).answer("y")
+	startAudit(t, harmlessUpdate()).answer("y")
 	if snap, _ := loadBaseline(); snap["victim"].Maintainer != "bob" {
 		t.Fatalf("a dry run must not advance the snapshot, snapshot = %v", snap)
 	}

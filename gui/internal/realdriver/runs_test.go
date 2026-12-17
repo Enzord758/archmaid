@@ -15,15 +15,15 @@ import (
 	"github.com/Enzord758/archmaid/internal/logstore"
 )
 
-// shimTopgrade puts a topgrade shim first on PATH (testenv traps topgrade,
-// so without the shim a run would reach the trap and fail the package)
-// and returns the file it appends a line to per run.
-func shimTopgrade(t *testing.T) string {
+// shimUpdate puts a yay shim first on PATH (testenv traps yay, so without
+// the shim a run would reach the trap and fail the package) and returns the
+// file it appends a line to per run.
+func shimUpdate(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	log := filepath.Join(dir, "topgrade.log")
-	body := "#!/bin/sh\necho ran >> '" + log + "'\necho 'topgrade shim: updating'\n"
-	if err := os.WriteFile(filepath.Join(dir, "topgrade"), []byte(body), 0o700); err != nil {
+	log := filepath.Join(dir, "yay.log")
+	body := "#!/bin/sh\necho ran >> '" + log + "'\necho 'yay shim: updating'\n"
+	if err := os.WriteFile(filepath.Join(dir, "yay"), []byte(body), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -98,7 +98,7 @@ func runDirs(t *testing.T, root string) []string {
 // KeepRuns newest; last-run.json stays in the state dir's root; a dry run
 // writes to the dryrun slot and leaves the real history as it was.
 func TestRunDirs(t *testing.T) {
-	ran := shimTopgrade(t)
+	ran := shimUpdate(t)
 	start := time.Date(2026, 10, 4, 9, 0, 0, 0, time.Local)
 	w := Start(fakes(t, Config{NoAskpass: true, Now: minutes(start)}))
 	defer w.Close()
@@ -107,14 +107,14 @@ func TestRunDirs(t *testing.T) {
 
 	var stamps []string
 	for i := range logstore.KeepRuns + 1 {
-		if out := runOn(t, w, base, actions.IDTopgrade); out != engine.OutcomeCompleted {
+		if out := runOn(t, w, base, actions.IDUpdate); out != engine.OutcomeCompleted {
 			t.Fatalf("run %d: outcome %v", i, out)
 		}
 		stamps = append(stamps, start.Add(time.Duration(i+2)*time.Minute).Format("20060102-1504"))
 		if got := runDirs(t, root); i < logstore.KeepRuns && !slices.Equal(got, stamps) {
 			t.Fatalf("after run %d: run dirs %q, want %q", i, got, stamps)
 		}
-		for _, f := range []string{"audit.log", "topgrade.log"} {
+		for _, f := range []string{"audit.log", "update.log"} {
 			if _, err := os.Stat(filepath.Join(root, stamps[i], f)); err != nil {
 				t.Errorf("run %d: %v", i, err)
 			}
@@ -125,9 +125,9 @@ func TestRunDirs(t *testing.T) {
 		t.Errorf("after %d runs: run dirs %q, want the %d newest %q", len(stamps), got, logstore.KeepRuns, want)
 	}
 	if b, err := os.ReadFile(ran); err != nil || strings.Count(string(b), "ran\n") != len(stamps) {
-		t.Errorf("the topgrade shim ran %q (%v), want %d times", b, err, len(stamps))
+		t.Errorf("the yay shim ran %q (%v), want %d times", b, err, len(stamps))
 	}
-	if r, err := logstore.New(logstore.Options{Dir: root}).ReadLastRun(); err != nil || r.Action != actions.IDTopgrade || r.DryRun {
+	if r, err := logstore.New(logstore.Options{Dir: root}).ReadLastRun(); err != nil || r.Action != actions.IDUpdate || r.DryRun {
 		t.Errorf("last-run.json in the root: %+v, %v", r, err)
 	}
 	for _, s := range want {
@@ -138,7 +138,7 @@ func TestRunDirs(t *testing.T) {
 
 	dry := base
 	dry.DryRun = true
-	if out := runOn(t, w, dry, actions.IDTopgrade); out != engine.OutcomeCompleted {
+	if out := runOn(t, w, dry, actions.IDUpdate); out != engine.OutcomeCompleted {
 		t.Fatalf("dry run: outcome %v", out)
 	}
 	if got := runDirs(t, root); !slices.Equal(got, append(slices.Clone(want), "dryrun")) {
@@ -148,7 +148,7 @@ func TestRunDirs(t *testing.T) {
 		t.Errorf("the dry run's audit log: %v", err)
 	}
 	if b, _ := os.ReadFile(ran); strings.Count(string(b), "ran\n") != len(stamps) {
-		t.Errorf("a dry run ran the topgrade shim")
+		t.Errorf("a dry run ran the yay shim")
 	}
 }
 

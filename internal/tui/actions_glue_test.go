@@ -21,7 +21,7 @@ func actionSteps(id string) []steps.Step {
 }
 
 func fullCleanupSteps() []steps.Step { return actionSteps(actions.IDFullCleanup) }
-func topgradeSteps() []steps.Step    { return actionSteps(actions.IDTopgrade) }
+func updateSteps() []steps.Step      { return actionSteps(actions.IDUpdate) }
 
 // orphanProbeStep is Full Cleanup's orphan probe.
 func orphanProbeStep() steps.Step {

@@ -159,57 +159,6 @@ func TestExecProcessDefaultHandsTheTerminalOver(t *testing.T) {
 	}
 }
 
-// TestEditConfigDryRunOnlyLogsTheIntent: in a dry run "Edit config" opens no
-// editor and creates no config; it records what it would have opened.
-func TestEditConfigDryRunOnlyLogsTheIntent(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("VISUAL", "")
-	t.Setenv("EDITOR", "myeditor")
-	oldLogDir := logDir
-	logDir = t.TempDir()
-	defer func() { logDir = oldLogDir }()
-	dryRun = true
-	defer func() { dryRun = false }()
-	orig := execProcess
-	execProcess = func(*exec.Cmd, tea.ExecCallback) tea.Cmd {
-		t.Error("a dry run started the editor")
-		return nil
-	}
-	defer func() { execProcess = orig }()
-
-	if _, ok := editConfig()().(editorDoneMsg); !ok {
-		t.Fatal("a dry run's edit did not finish with editorDoneMsg")
-	}
-	if _, err := os.Stat(configPath()); !os.IsNotExist(err) {
-		t.Errorf("a dry run created the config: %v", err)
-	}
-	var log []byte
-	filepath.WalkDir(logDir, func(p string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			b, _ := os.ReadFile(p)
-			log = append(log, b...)
-		}
-		return nil
-	})
-	if !strings.Contains(string(log), "would open myeditor on "+configPath()) {
-		t.Errorf("the dry run logged %q", log)
-	}
-}
-
-// TestEditorName: $VISUAL wins over $EDITOR, which wins over nano.
-func TestEditorName(t *testing.T) {
-	for _, c := range []struct{ visual, editor, want string }{
-		{"vis", "ed", "vis"}, {"", "ed", "ed"}, {"", "", "nano"},
-	} {
-		t.Setenv("VISUAL", c.visual)
-		t.Setenv("EDITOR", c.editor)
-		if got := editorName(); got != c.want {
-			t.Errorf("VISUAL=%q EDITOR=%q: %q, want %q", c.visual, c.editor, got, c.want)
-		}
-	}
-}
-
 // shimSudo puts a sudo first on PATH that records its arguments and exits
 // with status.
 func shimSudo(t *testing.T, status string) (calls string) {

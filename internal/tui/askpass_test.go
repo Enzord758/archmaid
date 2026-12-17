@@ -85,7 +85,7 @@ func TestAskpassServerWiring(t *testing.T) {
 }
 
 // TestStepChildSeesAskpassEnv: the env reaches the real child — a shimmed
-// topgrade (a needsSudo step) sees the wrapper, a plain step sees nothing.
+// update (a needsSudo step) sees the wrapper, a plain step sees nothing.
 func TestStepChildSeesAskpassEnv(t *testing.T) {
 	t.Setenv("SUDO_ASKPASS", "/from/the/users/shell")
 	old := askpassWrapper
@@ -94,7 +94,7 @@ func TestStepChildSeesAskpassEnv(t *testing.T) {
 
 	dir := t.TempDir()
 	script := "#!/bin/sh\nprintf '[%s]\\n' \"$SUDO_ASKPASS\"\n"
-	for _, name := range []string{"topgrade", "yay"} {
+	for _, name := range []string{"update", "yay"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -105,7 +105,7 @@ func TestStepChildSeesAskpassEnv(t *testing.T) {
 		s    steps.Step
 		want string
 	}{
-		{steps.Step{Argv: []string{"topgrade"}, NeedsPriv: true}, "[/wrapper]"},
+		{steps.Step{Argv: []string{"update"}, NeedsPriv: true}, "[/wrapper]"},
 		{steps.Step{Argv: []string{"yay"}}, "[]"},
 	} {
 		ch := make(chan proc.Msg, 8)
@@ -146,7 +146,7 @@ func TestTUIServerWritesTheSudoWrapper(t *testing.T) {
 	pathOf := func(env []string) string {
 		return privilege.ChildPATH(env, nil)
 	}
-	if got := pathOf(privileged().Command([]string{"topgrade"}, true).Env); got != dir+":/x:/y" {
+	if got := pathOf(privileged().Command([]string{"update"}, true).Env); got != dir+":/x:/y" {
 		t.Fatalf("a NeedsPriv step's PATH = %q, want the sudo dir first", got)
 	}
 	if got := pathOf(privileged().Command([]string{"yay", "-Sc"}, false).Env); got != "/x:/y" {
@@ -164,7 +164,7 @@ func TestTUIServerWritesTheSudoWrapper(t *testing.T) {
 // TestFullCleanupSudoStepsGetTheWrapper (#194): the children of Full
 // Cleanup's AUR cache step (yay runs sudo pacman -Sc) and of hyprpm (which
 // elevates itself) get the askpass and the sudo wrapper's dir first on their
-// PATH in the TUI, the steps as the action builds them, like topgrade's; the
+// PATH in the TUI, the steps as the action builds them, like update's; the
 // steps that run no program of their own with sudo (the audit's in-process
 // step, the user cache's bash) get neither.
 func TestFullCleanupSudoStepsGetTheWrapper(t *testing.T) {

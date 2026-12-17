@@ -29,7 +29,7 @@ func askpassRun(t *testing.T, opts Options, ss ...steps.Step) *harness {
 }
 
 func ask(req uint64) AskpassRequest {
-	return AskpassRequest{Req: req, Prompt: "[sudo] password for \x1b]0;pwn\x07me: ", Requester: "/usr/bin/topgrade\x1b[2J (pid 42)"}
+	return AskpassRequest{Req: req, Prompt: "[sudo] password for \x1b]0;pwn\x07me: ", Requester: "/usr/bin/update\x1b[2J (pid 42)"}
 }
 
 func TestSessionAskpassRight(t *testing.T) {
@@ -40,7 +40,7 @@ func TestSessionAskpassRight(t *testing.T) {
 		t.Errorf("effects = %#v", o.Effects)
 	}
 	np := event[NeedsPassword](t, o)
-	want := NeedsPassword{ID: np.ID, Kind: PasswordAskpass, Step: "p", Requester: "/usr/bin/topgrade (pid 42)",
+	want := NeedsPassword{ID: np.ID, Kind: PasswordAskpass, Step: "p", Requester: "/usr/bin/update (pid 42)",
 		Prompt: "[sudo] password for me:", AttemptsLeft: 3}
 	if np != want {
 		t.Errorf("NeedsPassword = %+v,\nwant %+v", np, want)

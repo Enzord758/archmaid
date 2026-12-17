@@ -99,7 +99,7 @@ func TestAdapterQueueStartedIsRunStarted(t *testing.T) {
 	}
 	// Another action's queue is not a Packages run.
 	a.reset()
-	other := engine.QueueStarted{Action: actions.IDTopgrade}
+	other := engine.QueueStarted{Action: actions.IDUpdate}
 	if sp := a.split([]engine.Event{other}, true); len(sp.Page) != 0 || len(sp.Rest) != 1 {
 		t.Fatalf("%#v", sp)
 	}
@@ -135,7 +135,7 @@ func TestAdapterFinishedIsDone(t *testing.T) {
 	if sp := a.split([]engine.Event{ok}, false); sp.Ended || len(sp.Page) != 0 || len(sp.Rest) != 1 {
 		t.Errorf("no run: %#v", sp)
 	}
-	if sp := a.split([]engine.Event{engine.Finished{Action: actions.IDTopgrade}}, true); sp.Ended || len(sp.Rest) != 1 {
+	if sp := a.split([]engine.Event{engine.Finished{Action: actions.IDUpdate}}, true); sp.Ended || len(sp.Rest) != 1 {
 		t.Errorf("another action: %#v", sp)
 	}
 }

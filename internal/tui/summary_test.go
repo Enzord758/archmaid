@@ -310,7 +310,7 @@ func TestSummaryOutcomeLineSaysWhatTheActionDid(t *testing.T) {
 		{actions.IDClearCaches, "✔ Caches cleared"},
 		{actions.IDRepair, "✔ Broken packages repaired"},
 		{actions.IDFullCleanup, "✔ Cleanup completed successfully"},
-		{actions.IDTopgrade, "✔ Cleanup completed successfully"},
+		{actions.IDUpdate, "✔ Cleanup completed successfully"},
 		{"", "✔ Cleanup completed successfully"},
 	} {
 		m := sizedModel()

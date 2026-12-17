@@ -209,7 +209,7 @@ func TestSessionRunsAQueue(t *testing.T) {
 	a := child("a", "echo", "hi")
 	b := inproc("b")
 	c := child("c", "false")
-	c.Category, c.AlwaysLog = logstore.Topgrade, true
+	c.Category, c.AlwaysLog = logstore.Update, true
 	h := newHarness(t, Options{}, queue("q", a, b, c))
 
 	o := h.start("q")
@@ -217,7 +217,7 @@ func TestSessionRunsAQueue(t *testing.T) {
 	want := []PlanStep{
 		{ID: "a", Title: "a…", LogLabel: "a done", Argv: []string{"echo", "hi"}, Category: logstore.Cleanup},
 		{ID: "b", Title: "b…", LogLabel: "b done", InProc: true, Category: logstore.Cleanup},
-		{ID: "c", Title: "c…", LogLabel: "c done", Argv: []string{"false"}, AlwaysLog: true, Category: logstore.Topgrade},
+		{ID: "c", Title: "c…", LogLabel: "c done", Argv: []string{"false"}, AlwaysLog: true, Category: logstore.Update},
 	}
 	if qs.Action != "q" || !reflect.DeepEqual(qs.Steps, want) || !qs.Started.Equal(t0) || qs.DryRun {
 		t.Fatalf("QueueStarted = %+v", qs)
@@ -263,10 +263,10 @@ func TestSessionRunsAQueue(t *testing.T) {
 	if got := event[StepDone](t, o); got.Status != steps.Failed || got.Err != "exit status 1 and more" || got.Elapsed != 2*time.Second {
 		t.Errorf("failed StepDone = %+v", got)
 	}
-	if got := effect[WriteLog](t, o); got != (WriteLog{Category: logstore.Topgrade, Kind: "FAIL", Label: "c done", Body: "partial\n"}) {
+	if got := effect[WriteLog](t, o); got != (WriteLog{Category: logstore.Update, Kind: "FAIL", Label: "c done", Body: "partial\n"}) {
 		t.Errorf("WriteLog = %+v", got)
 	}
-	if got := event[LogWritten](t, o); got != (LogWritten{Category: logstore.Topgrade, Header: "FAIL: c done"}) {
+	if got := event[LogWritten](t, o); got != (LogWritten{Category: logstore.Update, Header: "FAIL: c done"}) {
 		t.Errorf("LogWritten = %+v", got)
 	}
 	fin := event[Finished](t, o)
@@ -726,7 +726,7 @@ func TestSessionYesLabel(t *testing.T) {
 		return s
 	}
 	gated := queue("q", step(steps.IDPaccacheWipe), step(steps.IDUserCache), step(steps.IDRepair),
-		step(steps.IDDownloads), step(steps.IDOrphansRemove), step("other"), inproc("audit"), child(steps.IDTopgrade, "topgrade"))
+		step(steps.IDDownloads), step(steps.IDOrphansRemove), step("other"), inproc("audit"), child(steps.IDUpdate, "update"))
 	gated.Gate = "Proceed?"
 	h := newHarness(t, Options{}, gated)
 	o := h.start("q")

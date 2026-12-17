@@ -45,15 +45,14 @@ var icons = map[string]string{
 	actions.IDClearCaches: "user-trash-symbolic",
 	actions.IDRepair:      "emblem-system-symbolic",
 	actions.IDDownloads:   "folder-download-symbolic",
-	actions.IDTopgrade:    "software-update-available-symbolic",
+	actions.IDUpdate:      "software-update-available-symbolic",
 	actions.IDServices:    "system-run-symbolic",
 	actions.IDAURAudit:    "security-medium-symbolic",
 	actions.IDViewLog:     "document-open-recent-symbolic",
 }
 
 // Entries is the menu as the GUI shows it, in actions.Menu's order. Exit
-// (the window closes) and Edit topgrade config (it opens $EDITOR in the
-// terminal) are the TUI's; View log opens the Logs page.
+// (the window closes) is the TUI's; View log opens the Logs page.
 func Entries() []Entry {
 	var out []Entry
 	for _, a := range actions.Menu {
@@ -62,7 +61,7 @@ func Entries() []Entry {
 			e.Icon = "system-run-symbolic"
 		}
 		switch a.ID {
-		case actions.IDExit, actions.IDEditConfig:
+		case actions.IDExit:
 			continue
 		case actions.IDViewLog:
 			e.Kind = KindLogs

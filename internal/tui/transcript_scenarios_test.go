@@ -24,7 +24,7 @@ import (
 //     `pacman -Qkq -- <chunk>`) and only probes sudo when that flags
 //     something, rechecking just those as root (repair_none has no sudo at
 //     all; repair_false_positive drops a package root finds intact).
-//   - Orphans are looked for after topgrade, by an in-process step that
+//   - Orphans are looked for after the update, by an in-process step that
 //     inserts the removal behind itself (pacman -Qdtq runs mid-queue, and the
 //     orphan confirm comes mid-run): orphans the update creates are caught
 //     (fullcleanup_orphans_from_update), and choosing the action runs no
@@ -79,11 +79,11 @@ var transcriptScenarios = []transcriptScenario{
 		)
 	}},
 	{"fullcleanup_orphans_from_update.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
-		// topgrade orphans two packages; before it, there are none. The
+		// the update orphans two packages; before it, there are none. The
 		// probe after it must find them, and the removal take exactly those.
 		transcriptEnv(t, false)
 		sh := fullCleanupShims(true, "", "libold\npython-oldthing\npython-olddep")
-		sh["topgrade"] = []Rule{{Prefix: "-y", Script: `: > "$HOME/upgraded"`, Out: topgradeOK}}
+		sh["yay"] = []Rule{{Prefix: "-Syu", Script: `: > "$HOME/upgraded"`, Out: updateOK}}
 		sh["pacman"] = append([]Rule{{Prefix: "-Qdtq", Script: `[ -e "$HOME/upgraded" ] || exit 1
 echo libold
 echo python-oldthing`}}, sh["pacman"]...)
@@ -105,7 +105,7 @@ echo python-oldthing`}}, sh["pacman"]...)
 	{"fullcleanup_yay_fails.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
 		transcriptEnv(t, false)
 		sh := fullCleanupShims(true, "libfoo\nlibbar", "libfoo\nlibbar\nlibbaz")
-		sh["yay"] = []Rule{{Prefix: "-Sc", Out: "error: could not access cache directory", Exit: 1}}
+		sh["yay"] = []Rule{{Prefix: "-Syu", Out: updateOK}, {Prefix: "-Sc", Out: "error: could not access cache directory", Exit: 1}}
 		shimLog := installShims(t, sh)
 		aurClean(t)
 		return record(t, mk, shimLog, "Full Cleanup",
@@ -157,29 +157,29 @@ echo python-oldthing`}}, sh["pacman"]...)
 			Answer{"password", "", "wrong"},
 		)
 	}},
-	{"fullcleanup_abort_topgrade.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
+	{"fullcleanup_abort_update.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
 		transcriptEnv(t, false)
 		sh := fullCleanupShims(true, "", "")
-		sh["topgrade"] = []Rule{{Prefix: "-y", Block: true}}
+		sh["yay"] = []Rule{{Prefix: "-Syu", Block: true}}
 		shimLog := installShims(t, sh)
 		aurClean(t)
 		return record(t, mk, shimLog, "Full Cleanup",
 			Answer{"confirm", "Proceed with full cleanup", "yes"},
-			Answer{"abort", "topgrade", ""},
+			Answer{"abort", "Updating system", ""},
 		)
 	}},
 	{"fullcleanup_abort_sigkill.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
-		// topgrade ignores SIGINT; only the SIGKILL after sigkillGrace ends
+		// the update ignores SIGINT; only the SIGKILL after sigkillGrace ends
 		// it, well before its sleep would
 		transcriptEnv(t, false)
 		sh := fullCleanupShims(true, "", "")
-		sh["topgrade"] = []Rule{{Prefix: "-y", Block: true, TrapINT: true}}
+		sh["yay"] = []Rule{{Prefix: "-Syu", Block: true, TrapINT: true}}
 		shimLog := installShims(t, sh)
 		aurClean(t)
 		start := time.Now()
 		d := record(t, mk, shimLog, "Full Cleanup",
 			Answer{"confirm", "Proceed with full cleanup", "yes"},
-			Answer{"abort", "topgrade", ""},
+			Answer{"abort", "Updating system", ""},
 		)
 		if el := time.Since(start); el > 10*time.Second {
 			t.Fatalf("abort took %v: the SIGINT-ignoring child wasn't SIGKILLed", el)
@@ -187,65 +187,64 @@ echo python-oldthing`}}, sh["pacman"]...)
 		return d
 	}},
 
-	// ── Run topgrade ─────────────────────────────────────────────────────────
+	// ── Update system ─────────────────────────────────────────────────────────
 
-	{"topgrade_ok.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
-		transcriptEnv(t, false)
-		shimLog := installShims(t, Shims{
-			"sudo":     sudoRules(true),
-			"topgrade": {{Prefix: "-y", Out: topgradeOK}},
-		})
-		return record(t, mk, shimLog, "Run topgrade",
-			Answer{"confirm", "Run a system update with topgrade", "yes"})
-	}},
-	{"topgrade_fail.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
+	{"update_ok.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
 		transcriptEnv(t, false)
 		shimLog := installShims(t, Shims{
 			"sudo": sudoRules(true),
-			"topgrade": {{Prefix: "-y", Exit: 1, Out: "error: failed to commit transaction (conflicting files)\n" +
-				"── Summary ──\nSystem update: FAILED"}},
+			"yay":  {{Prefix: "-Syu", Out: updateOK}},
 		})
-		return record(t, mk, shimLog, "Run topgrade",
-			Answer{"confirm", "Run a system update with topgrade", "yes"})
+		return record(t, mk, shimLog, "Update system",
+			Answer{"confirm", "Update the system", "yes"})
 	}},
-	{"topgrade_gate_declined.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
+	{"update_fail.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
+		transcriptEnv(t, false)
+		shimLog := installShims(t, Shims{
+			"sudo": sudoRules(true),
+			"yay":  {{Prefix: "-Syu", Exit: 1, Out: "error: failed to commit transaction (conflicting files)"}},
+		})
+		return record(t, mk, shimLog, "Update system",
+			Answer{"confirm", "Update the system", "yes"})
+	}},
+	{"update_gate_declined.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
 		// The gate (owner's decision on P8's Q13): "no" runs nothing,
 		// not even the AUR audit, and the run is cancelled.
 		transcriptEnv(t, false)
 		shimLog := installShims(t, Shims{
-			"sudo":     sudoRules(true),
-			"topgrade": {{Prefix: "-y", Out: topgradeOK}},
+			"sudo": sudoRules(true),
+			"yay":  {{Prefix: "-Syu", Out: updateOK}},
 		})
-		return record(t, mk, shimLog, "Run topgrade",
-			Answer{"confirm", "Run a system update with topgrade", "no"})
+		return record(t, mk, shimLog, "Update system",
+			Answer{"confirm", "Update the system", "no"})
 	}},
-	{"topgrade_uncached_password_ok.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
+	{"update_uncached_password_ok.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
 		// With no cached ticket the password prompt is the gate, as for
 		// Full Cleanup: no separate confirm.
 		transcriptEnv(t, false)
 		shimLog := installShims(t, Shims{
-			"sudo":     sudoRules(false),
-			"su":       suRules(),
-			"topgrade": {{Prefix: "-y", Out: topgradeOK}},
+			"sudo": sudoRules(false),
+			"su":   suRules(),
+			"yay":  {{Prefix: "-Syu", Out: updateOK}},
 		})
-		return record(t, mk, shimLog, "Run topgrade",
+		return record(t, mk, shimLog, "Update system",
 			Answer{"password", "", "correct"})
 	}},
 
-	{"topgrade_ticket_unusable.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
+	{"update_ticket_unusable.shim", func(t *testing.T, mk newTarget) *tt.Recorder {
 		// The password is right, but sudo keeps no ticket (timestamp_timeout=0).
-		// The sudo wrapper is wired (as in the binary), so topgrade's own sudo
+		// The sudo wrapper is wired (as in the binary), so the update's own sudo
 		// asks through the popup, not the terminal: the run goes on, with its
 		// note (#153; before, #149 refused it here). Without the wrapper it
 		// is still refused (privilege's TestAuthenticateNoTicketWithWrapper,
 		// the engine's TestSessionNoTicketRefusesTheRun).
 		transcriptEnv(t, false)
 		shimLog := installShims(t, Shims{
-			"sudo":     sudoRulesNoTicket(),
-			"su":       suRules(),
-			"topgrade": {{Prefix: "-y", Out: topgradeOK}},
+			"sudo": sudoRulesNoTicket(),
+			"su":   suRules(),
+			"yay":  {{Prefix: "-Syu", Out: updateOK}},
 		})
-		return record(t, mk, shimLog, "Run topgrade",
+		return record(t, mk, shimLog, "Update system",
 			Answer{"password", "", "correct"})
 	}},
 
@@ -551,19 +550,18 @@ var wipeDryRun = []Rule{{Prefix: "--nocolor -dk0", Out: "" +
 	"/var/cache/pacman/pkg/bar-2-1-x86_64.pkg.tar.zst\n" +
 	"==> finished dry run: 2 candidates (disk space saved: 412.50 MiB)"}}
 
-const topgradeOK = ":: Synchronizing package databases...\n── Summary ──\nSystem update: OK"
+const updateOK = ":: Synchronizing package databases...\n there is nothing to do"
 
 // fullCleanupShims is a healthy machine for a real Full Cleanup: sudo cached
-// or not, topgrade succeeds, hyprpm installed, pacman answering the orphan
+// or not, the update succeeds, hyprpm installed, pacman answering the orphan
 // queries as given and listing yay-bin as foreign.
 func fullCleanupShims(cached bool, orphans, cascade string) Shims {
 	return Shims{
-		"pacman":   pacmanRules(orphans, cascade, "yay-bin"),
-		"sudo":     sudoRules(cached, Rule{Prefix: "-A pacman -Qkq"}),
-		"su":       suRules(),
-		"topgrade": {{Prefix: "-y", Out: topgradeOK}},
-		"yay":      nil,
-		"hyprpm":   nil,
+		"pacman": pacmanRules(orphans, cascade, "yay-bin"),
+		"sudo":   sudoRules(cached, Rule{Prefix: "-A pacman -Qkq"}),
+		"su":     suRules(),
+		"yay":    {{Prefix: "-Syu", Out: updateOK}},
+		"hyprpm": nil,
 	}
 }
 

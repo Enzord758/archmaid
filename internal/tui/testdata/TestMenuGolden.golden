@@ -5,12 +5,11 @@ archmaid — Arch maintenance  [dry-run]
 ➤ 󰃨  Clear caches
   󰚰  Repair broken packages
   󰋊  Delete old downloads
-  󰏗  Run topgrade (system update)
+  󰏗  Update system
   󰒔  Disable unused services
   󰶚  Audit AUR packages
   󰗶  System health
   󰔟  Held updates
-  󰙪  Edit topgrade config
   󰑇  View log
   󰗼  Exit
 

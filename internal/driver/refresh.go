@@ -11,7 +11,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/installed"
 )
 
-// Refreshing the widget's update count. After a run whose topgrade step
+// Refreshing the widget's update count. After a run whose system update step
 // started, the engine emits engine.RefreshUpdates and the Driver calls
 // Deps.RefreshUpdates, so the DMS widget's UPDATES line is current within
 // seconds instead of up to 30 minutes (the timer's period). The check is
@@ -36,7 +36,7 @@ const refreshTimeout = 5 * time.Second
 // user manager) and installed.UpdatesScript exists, it starts the script
 // in the background, niced (19), and does not wait for it. Otherwise it
 // returns an error saying so, which the Driver writes as one WARN line in
-// the run's topgrade log: on a machine without either (the TUI over ssh
+// the run's update log: on a machine without either (the TUI over ssh
 // without a user manager, a build without the package) nothing shows. It
 // never waits for the check itself, and ctx (the Driver's) ends a hung
 // systemctl.

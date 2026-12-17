@@ -327,15 +327,12 @@ func narrowStates(c *covEnv) {
 		p.downloads.SetText(longPath)
 		p.showDownloadsError("Not a usable folder: " + longPath + " " + longText)
 		p.showProblem("Not saved (it applies until you close archmaid): open " + longPath + ": " + longWord)
-		p.showConfigError("Couldn't create it: " + longPath + ": " + longWord)
 	}, measure("settings-long"), func() {
 		w.set.showDownloadsError(longWord + longWord)
 		w.set.showProblem(longWord + longWord)
-		w.set.showConfigError(longWord + longWord)
 	}, measure("settings-one-word"), func() {
 		w.set.showDownloadsError("")
 		w.set.showProblem("")
-		w.set.showConfigError("")
 	})
 
 	// The last-run cell's longest issue, on the Overview.

@@ -272,8 +272,6 @@ func (m model) activate() (tea.Model, tea.Cmd) {
 	case actions.IDViewLog:
 		m.logReturn = screenMenu
 		return m.openLogPicker()
-	case actions.IDEditConfig:
-		return m, editConfig()
 	}
 	m.send(engine.Start{Action: a.ID})
 	return m, nil

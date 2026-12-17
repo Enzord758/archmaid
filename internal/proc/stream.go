@@ -32,7 +32,7 @@ type Batch struct {
 // Next blocks for the next message on ch, then takes whatever else is already
 // buffered behind it — up to max lines, stopping at the done — and returns it
 // all as one Batch. Delivering a batch instead of one message per line is
-// what keeps a fast producer (topgrade, pacman -Qk), which emits thousands of
+// what keeps a fast producer (an update, pacman -Qk), which emits thousands of
 // lines, from costing the UI a re-render per line. Call it again after every
 // batch without Done to keep pumping. A closed quit (abort) releases a Next
 // that is still waiting for the first message, with ok false; one that finds

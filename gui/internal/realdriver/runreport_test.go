@@ -44,25 +44,25 @@ func reportsOf(t *testing.T, w *Wiring, o engine.Options, action string) (reps [
 // sends engine.RunReport right before Finished; the default (nil, what
 // every test config has) sends none, and neither does a dry run.
 func TestRunReportWired(t *testing.T) {
-	shimTopgrade(t)
+	shimUpdate(t)
 	// A config made of nothing reads no log and runs no command
 	// (report.TestZeroConfig); the report says what it couldn't do.
 	w := Start(fakes(t, Config{NoAskpass: true, RunReport: &report.Config{}}))
 	defer w.Close()
-	reps, before := reportsOf(t, w, w.Options(), actions.IDTopgrade)
+	reps, before := reportsOf(t, w, w.Options(), actions.IDUpdate)
 	if len(reps) != 1 || !before {
 		t.Fatalf("real run: %d reports, right before Finished %v, want 1 and true", len(reps), before)
 	}
-	if reps[0].Report.Action != actions.IDTopgrade {
+	if reps[0].Report.Action != actions.IDUpdate {
 		t.Errorf("report for %q", reps[0].Report.Action)
 	}
-	if reps, _ := reportsOf(t, w, dryOptions(w), actions.IDTopgrade); len(reps) != 0 {
+	if reps, _ := reportsOf(t, w, dryOptions(w), actions.IDUpdate); len(reps) != 0 {
 		t.Errorf("a dry run sent %d reports", len(reps))
 	}
 
 	none := Start(fakes(t, Config{NoAskpass: true}))
 	defer none.Close()
-	if reps, _ := reportsOf(t, none, none.Options(), actions.IDTopgrade); len(reps) != 0 {
+	if reps, _ := reportsOf(t, none, none.Options(), actions.IDUpdate); len(reps) != 0 {
 		t.Errorf("a Wiring with no RunReport config sent %d reports", len(reps))
 	}
 }

@@ -100,7 +100,7 @@ func (w *Window) drawFailed(h *stepHeader, r runview.Row) {
 // other step starts the run's own action again ("Run Full Cleanup again").
 func (w *Window) againAction(r runview.Row) (string, string) {
 	if r.ID == steps.IDTopgrade {
-		return actions.IDTopgrade, "Run topgrade again"
+		return actions.IDUpdate, "Run topgrade again"
 	}
 	if w.current == actions.IDPackages {
 		// A Packages run needs its sheet: back to the page, with the list.
