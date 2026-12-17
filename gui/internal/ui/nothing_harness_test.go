@@ -26,14 +26,15 @@ func covNoCache(c *covEnv) {
 	c.quiet()
 	var seen []string
 	w.stack.NotifyProperty("visible-child-name", func() { seen = append(seen, w.stack.VisibleChildName()) })
-	c.seq(900,
-		func() {
+	c.seqWhen(150,
+		when{run: func() {
 			w.pickPage("overview")
 			seen = nil
 			c.ok(w.stack.VisibleChildName() == "overview", "not on the Overview to start with")
 			w.startAction(stub.IDClearCachesNone)
-		},
-		func() {
+		}},
+		// The measurement is on a goroutine: wait for its dialog, not 900 ms.
+		when{ready: func() bool { return w.nothingDialog != nil && !w.busy }, run: func() {
 			c.ok(w.stack.VisibleChildName() == "overview" && len(seen) == 0, "page %q after Clear caches found nothing, want overview, never another; visited %v", w.stack.VisibleChildName(), seen)
 			c.ok(!strings.Contains(cacheCell(w), "Measuring"), "cell with the nothing dialog open %q", cacheCell(w))
 			d := w.nothingDialog
@@ -50,12 +51,12 @@ func covNoCache(c *covEnv) {
 			if d != nil {
 				c.press(d, "ok")
 			}
-		},
-		func() {
+		}},
+		when{run: func() {
 			c.ok(w.nothingDialog == nil, "the dialog stayed after OK")
 			c.ok(!strings.Contains(cacheCell(w), "Measuring"), "cell after OK %q", cacheCell(w))
 			c.ok(w.stack.VisibleChildName() == "overview", "page %q after OK", w.stack.VisibleChildName())
-		},
+		}},
 	)
 }
 
@@ -98,7 +99,11 @@ func covCachesStay(c *covEnv) {
 				c.press(d, "cancel")
 			}
 		}},
-		when{run: func() {
+		// Cancel is answered to the Driver, whose session ends on its own
+		// goroutine and reaches the window as an event: busy clears
+		// asynchronously, by design, so wait for it (a fixed 150 ms tick
+		// failed on a loaded machine).
+		when{ready: func() bool { return !w.busy && w.dialogs[1] == nil }, run: func() {
 			c.ok(!w.busy && w.stack.VisibleChildName() == "overview" && !ranPage(), "after Cancel: busy %v page %q, visited %v", w.busy, w.stack.VisibleChildName(), seen)
 			c.ok(!strings.Contains(cacheCell(w), "Measuring"), "cell after Cancel %q", cacheCell(w))
 			w.startAction(actions.IDClearCaches)
