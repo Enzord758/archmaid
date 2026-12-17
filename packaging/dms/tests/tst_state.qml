@@ -314,6 +314,9 @@ TestCase {
         // Records from before Clear caches replaced the two cache actions.
         compare(State.actionLabel("usercache"), "Clear user cache");
         compare(State.actionLabel("wipecache"), "Delete entire package cache");
+        compare(State.actionLabel("update"), "Update system");
+        // An old last-run.json (before Update system) says "topgrade".
+        compare(State.actionLabel("topgrade"), "Update system (topgrade)");
         compare(State.actionLabel("brand-new"), "brand-new");
         compare(State.actionLabel(""), "Unknown action");
         compare(State.actionLabel("toString"), "toString");
