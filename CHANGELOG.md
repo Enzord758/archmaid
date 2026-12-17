@@ -37,6 +37,19 @@ If you have an old number, this is its new name:
 
 ## [Unreleased]
 
+### Added
+
+- Update system and Full Cleanup run the user's updaters after the system update: Flatpak (user and system), Oh My Zsh, DMS plugins, git repositories, GitHub CLI extensions and custom entries from `~/.config/archmaid/updaters.json`. They run as the user, after one `sudo -k` drops root, and only when the system update was OK; a failing one does not stop the next; a broken `updaters.json` is a visible skipped step. The TUI's new Updaters screen switches them on and off, lists the git repositories to pull and rescans the machine (#327).
+- `aur_helper` ("paru" or "yay") in `updaters.json` picks the AUR helper; the update-check script reads it too (#327).
+
+### Changed
+
+- The AUR helper's system update pins its programs (`--sudo`, `--pacman`, `--makepkg`, `--git`, `--gpg`) to `/usr/bin` and the sudo wrapper (#326, #327).
+
+### Removed
+
+- topgrade is no longer used or read by the core: its config no longer picks the AUR helper (#327).
+
 ## [1.0.3] - 2026-12-08
 
 A fix release for topgrade 18: its one-time "Breaking Changes … Continue?" notice no longer ends Full Cleanup and Run topgrade.
