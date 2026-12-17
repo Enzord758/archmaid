@@ -76,3 +76,17 @@ func TestGlueEnvDownloads(t *testing.T) {
 		t.Fatalf("Glue.Downloads read %d times, want 2", reads)
 	}
 }
+
+// TestGlueEnvUpdaters: a front end gets the real updater source from Env
+// (both front ends then run updaters after the update), and a source it set
+// itself is kept.
+func TestGlueEnvUpdaters(t *testing.T) {
+	g := Glue{AuditConfig: func() audit.Config { return audit.Config{} }, Downloads: func() downloads.Options { return downloads.Options{} }, Deletions: &Deletions{}}
+	if e := g.Env(actions.Env{}); e.Updaters == nil {
+		t.Error("Env.Updaters not set")
+	}
+	own := &actions.UpdaterSource{}
+	if e := g.Env(actions.Env{Updaters: own}); e.Updaters != own {
+		t.Error("Env.Updaters replaced")
+	}
+}

@@ -80,6 +80,8 @@ func fullCleanupSteps(env Env) []steps.Step {
 		queue = polkitFullCleanup(queue, aur)
 	}
 
+	queue = placeUpdaters(queue, UpdaterSteps(env))
+
 	// Hyprland plugins go last: hyprpm drops the sudo ticket on exit, so after
 	// this step nothing must need sudo anymore (see the hyprpm note above).
 	if _, err := env.lookPath("hyprpm"); err == nil {
@@ -177,7 +179,7 @@ func polkitFullCleanup(queue []steps.Step, aur aurhelper.Helper) []steps.Step {
 // change must be able to stop the update; see Env.AuditStep), then the
 // update.
 func updateSteps(env Env) []steps.Step {
-	return []steps.Step{env.AuditStep(), updateStep(env)}
+	return placeUpdaters([]steps.Step{env.AuditStep(), updateStep(env)}, UpdaterSteps(env))
 }
 
 // updateStep is the system update: with an AUR helper, its -Syu, which

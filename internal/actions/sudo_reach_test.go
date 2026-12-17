@@ -68,6 +68,17 @@ func TestEveryStepThatCanReachSudoGetsTheWrapper(t *testing.T) {
 			}
 			seen++
 			where := fset.Position(lit.Pos()).String()
+			if sel, ok := argv.(*ast.CallExpr); ok && len(sel.Args) == 1 {
+				if se, ok := sel.Args[0].(*ast.SelectorExpr); ok && se.Sel.Name == "Argv" {
+					// an updater's step (updaters.go): its argv comes from the
+					// registry, and it must NOT ask for privilege (no askpass,
+					// no sudo wrapper: docs/design/update-privilege.md)
+					if set(keys["NeedsPriv"]) || set(keys["SudoByName"]) {
+						t.Errorf("%s: an updater step must not set NeedsPriv or SudoByName", where)
+					}
+					return true
+				}
+			}
 			prog := firstString(argv)
 			if call, ok := argv.(*ast.CallExpr); ok {
 				if fn, ok := call.Fun.(*ast.Ident); ok && fn.Name == "updateArgv" {

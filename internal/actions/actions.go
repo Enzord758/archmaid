@@ -82,6 +82,9 @@ type Env struct {
 	// system update and Full Cleanup's AUR cache step run it, or say there
 	// is none.
 	AURHelper func() aurhelper.Helper
+	// Updaters is where the updater steps after the system update come
+	// from (updaters.go); nil means none. The front ends set RealUpdaters.
+	Updaters *UpdaterSource
 	// RepairWorkers is how many `pacman -Qkq` Repair's user scan runs side by
 	// side; 0 means DefaultRepairWorkers.
 	RepairWorkers int

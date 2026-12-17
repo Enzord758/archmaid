@@ -45,6 +45,7 @@ type Glue struct {
 
 // Env completes base with g: AuditStep, AuditReport and DeleteDownloads,
 // and Downloads unless base sets one (the delete step then reads base's).
+// Updaters is the real source unless base sets one (a front end's tests).
 // Everything else in base (DryRun, LookPath, Polkit, PlanOrphans,
 // RepairWorkers) is the front end's and stays as given.
 //
@@ -53,6 +54,9 @@ type Glue struct {
 // when the delete step runs, its Downloads options.
 func (g Glue) Env(base actions.Env) actions.Env {
 	e := base
+	if e.Updaters == nil {
+		e.Updaters = actions.RealUpdaters()
+	}
 	menuCfg, render := g.AuditConfig(), g.Render
 	e.AuditStep = func() steps.Step { return AuditStep(g.AuditConfig()) }
 	e.AuditReport = func(ctx context.Context) actions.Discovery {
