@@ -475,6 +475,16 @@ Two things the owner should decide, not archmaid:
   `dotfiles-autopush.sh` also writes, so an unattended sync dirties it;
 - whether the dotfiles `git pull` matters (only with a second machine pushing).
 
+Update 2026-12-17 (#322): the owner then decided that archmaid replaces
+topgrade entirely, so the question is no longer only these 11 steps.
+`docs/design/topgrade-catalog.md` lists all 188 topgrade v18.0.0 steps (22
+cannot run on Arch, 166 can, 11 would run on this machine), proposes a
+data-driven registry with stat-only discovery and a per-updater switch in
+Settings, and sorts the Arch-capable steps into tiers: 18 for v1.1.0/v1.2.0,
+the rest later or excluded. Its recommendations supersede the "drop" calls
+above where the catalog's registry makes a step a one-line entry (flatpak,
+gh extensions); the "leave to the owner" calls (Neovim, Claude plugins) stand.
+
 ## What archmaid loses with topgrade
 
 Read from `T/src/main.rs` and `T/src/step.rs`; none of it is used by the owner's
