@@ -40,7 +40,7 @@ v2.2.1, read through `gh api`, never run).
 | `askpass.go` `keptCallers` | `/usr/bin/topgrade` removed; `/usr/bin/paru` and `/usr/bin/yay` stay. |
 | `configguard.go` | topgrade.toml scan removed; yay/paru keys extended (below). |
 | `driver/pathguard.go` | topgrade.toml case removed from `configTool`. |
-| `sysbin.Topgrade` | **kept, and kept in `All()`**, until integration: `internal/testenv`'s `TestSysbinDefaultsAbsolute` requires the declarations and `All()` to match, and `actions/topgradeflag.go` (Dev 1) still execs it. The lead deletes the variable, its `All()` entry, run.sh's `-X Topgrade=` and testenv's expectation together. |
+| `sysbin.Topgrade` | **deleted at integration** (lead, with #324 and #325 together): the variable, its `All()` entry and run.sh's `-X Topgrade=` are gone; nothing execs topgrade any more. |
 
 Integration order matters: with only this round merged, the old topgrade step
 would run from PATH and the GUI's kept password would not answer it (topgrade is

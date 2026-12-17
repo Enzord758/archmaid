@@ -4,7 +4,7 @@
 // only reads the file; it never runs it.
 //
 // The e2e harness (cmd/archmaid/e2e/run.sh) uses it to refuse a binary
-// whose su, sudo, pkexec, pkttyagent or topgrade is not the bare name its
+// whose su, sudo, pkexec, pkttyagent, paru or yay is not the bare name its
 // shims on PATH catch: such a binary would run the real /usr/bin program.
 // (-trimpath leaves -ldflags out of the build info, so `go version -m`
 // can't tell.)

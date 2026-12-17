@@ -41,11 +41,6 @@ var (
 	// Pkttyagent is polkit's text agent, the GUI's own
 	// (gui/internal/polkitagent).
 	Pkttyagent = "/usr/bin/pkttyagent"
-	// Topgrade is the update step's program (privilege.Sudo.Command runs a
-	// step's "topgrade" from here). The kept password's allowlist
-	// (privilege.Requester.KeptMayAnswer) trusts /usr/bin/topgrade, and the AUR helpers
-	// /usr/bin/paru and /usr/bin/yay it runs.
-	Topgrade = "/usr/bin/topgrade"
 	// Paru and Yay are the AUR helper archmaid itself starts: Full Cleanup's
 	// AUR cache step (internal/actions aurCacheStep, run from here by
 	// privilege.Sudo.Command), and the helper internal/aurhelper.Detect
@@ -56,4 +51,4 @@ var (
 )
 
 // All is every path above, in order.
-func All() []*string { return []*string{&Su, &Sudo, &Pkexec, &Pkttyagent, &Topgrade, &Paru, &Yay} }
+func All() []*string { return []*string{&Su, &Sudo, &Pkexec, &Pkttyagent, &Paru, &Yay} }

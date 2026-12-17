@@ -97,7 +97,7 @@ func TestCheckPasswordRunsSysbinSu(t *testing.T) {
 // keeps its name.
 func TestCommandRunsSysbin(t *testing.T) {
 	dir := t.TempDir()
-	for p, name := range map[*string]string{&sysbin.Sudo: "sudo", &sysbin.Topgrade: "topgrade", &sysbin.Paru: "paru", &sysbin.Yay: "yay"} {
+	for p, name := range map[*string]string{&sysbin.Sudo: "sudo", &sysbin.Paru: "paru", &sysbin.Yay: "yay"} {
 		old := *p
 		*p = filepath.Join(dir, "abs", name)
 		t.Cleanup(func() { *p = old })
