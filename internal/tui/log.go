@@ -22,7 +22,8 @@ var logDir string
 type logCategory = logstore.Category
 
 const (
-	logCategoryTopgrade = logstore.Topgrade
+	logCategoryUpdate   = logstore.Update   // the system update (Update system)
+	logCategoryTopgrade = logstore.Topgrade // old runs' topgrade log: readable, no longer written
 	logCategoryOrphans  = logstore.Orphans
 	logCategoryCleanup  = logstore.Cleanup // default: everything else
 	logCategoryAudit    = logstore.Audit   // AUR audit results (see audit.go)

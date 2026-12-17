@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/engine"
+	"github.com/Enzord758/archmaid/internal/logstore"
 	"github.com/Enzord758/archmaid/internal/proc"
 	"github.com/Enzord758/archmaid/internal/steps"
 )
@@ -214,9 +216,9 @@ func TestLogPickerEnterOpensChosenCategory(t *testing.T) {
 
 	m := fixedModel()
 	m.screen = screenLogPicker
-	m.logCursor = 1 // orphans, per logCategoryLabels' order
-	if logCategoryLabels[1].ID != logCategoryOrphans {
-		t.Fatalf("test index drifted: logCategoryLabels[1] = %+v", logCategoryLabels[1])
+	m.logCursor = slices.IndexFunc(logCategoryLabels, func(c logstore.CategoryInfo) bool { return c.ID == logCategoryOrphans })
+	if m.logCursor < 0 {
+		t.Fatalf("no orphans category in logCategoryLabels = %+v", logCategoryLabels)
 	}
 
 	got := update(m, key("enter"))

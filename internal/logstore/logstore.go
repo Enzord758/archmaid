@@ -27,6 +27,12 @@ var ErrEmpty = errors.New("log is empty")
 type Category string
 
 const (
+	// Update is the system update's log (the "Update system" step). It
+	// replaces Topgrade, which archmaid no longer writes.
+	Update Category = "update"
+	// Topgrade is the log of the topgrade runs of archmaid before it did its
+	// own system update. It stays valid and readable so those runs still
+	// show; nothing new goes to it.
 	Topgrade Category = "topgrade"
 	Orphans  Category = "orphans"
 	Cleanup  Category = "cleanup"  // default: everything else
@@ -57,7 +63,8 @@ type CategoryInfo struct {
 
 // Categories is every category in display order (the "View log" picker).
 var Categories = []CategoryInfo{
-	{Topgrade, "Topgrade"},
+	{Update, "Update"},
+	{Topgrade, "Topgrade (old runs)"},
 	{Orphans, "Orphan removal"},
 	{Cleanup, "Cleanup"},
 	{Packages, "Packages"},
@@ -80,12 +87,12 @@ func (c Category) Label() string {
 	return string(c)
 }
 
-// Valid reports whether c is one of the ten categories. The set is fixed
+// Valid reports whether c is one of the eleven categories. The set is fixed
 // here, not read from Categories (an exported var a caller could append to):
 // a category names a file, so "../x" must never become one.
 func (c Category) Valid() bool {
 	switch c {
-	case Topgrade, Orphans, Cleanup, Packages, Audit:
+	case Update, Topgrade, Orphans, Cleanup, Packages, Audit:
 		return true
 	}
 	return c.Discovery()

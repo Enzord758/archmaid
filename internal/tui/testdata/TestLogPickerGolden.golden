@@ -3,8 +3,9 @@ archmaid — Arch maintenance
 
 View log — choose a category:
 
-  Topgrade
-➤ Orphan removal
+  Update
+➤ Topgrade (old runs)
+  Orphan removal
   Cleanup
   Packages
   AUR audit

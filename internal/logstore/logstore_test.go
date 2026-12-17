@@ -45,6 +45,29 @@ func TestLabels(t *testing.T) {
 	}
 }
 
+// TestUpdateAndTopgradeCategories: the system update has its own log, and
+// the old topgrade log stays valid and readable, labelled as old runs.
+func TestUpdateAndTopgradeCategories(t *testing.T) {
+	if Update.Label() != "Update" || Topgrade.Label() != "Topgrade (old runs)" || Update != "update" {
+		t.Fatalf("labels: %q %q", Update.Label(), Topgrade.Label())
+	}
+	s := newStore(t, t.TempDir())
+	for _, c := range []Category{Update, Topgrade} {
+		if !c.Valid() || c.Discovery() {
+			t.Fatalf("%q: Valid %v, Discovery %v", c, c.Valid(), c.Discovery())
+		}
+		if err := s.Append(c, "OK", "entry for "+string(c), "body"); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.Read(c); err != nil || !strings.Contains(got, "OK: entry for "+string(c)) {
+			t.Fatalf("Read(%q) = %q (%v)", c, got, err)
+		}
+	}
+	if filepath.Base(s.Path(Update)) != "update.log" || filepath.Base(s.Path(Topgrade)) != "topgrade.log" {
+		t.Fatalf("paths %q %q", s.Path(Update), s.Path(Topgrade))
+	}
+}
+
 // TestReadCreatesNothing: reading is read-only. A run directory made by a mere
 // read would take one of Prune's KeepRuns slots from a real run.
 func TestReadCreatesNothing(t *testing.T) {
