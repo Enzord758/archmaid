@@ -2,7 +2,6 @@ package ui
 
 import (
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -34,7 +33,7 @@ func TestGUIRunColour(t *testing.T) {
 		return ""
 	}
 
-	t.Run("topgrade", func(t *testing.T) {
+	t.Run("update", func(t *testing.T) {
 		_, env := installShims(t, shimOpts{colour: true})
 		rep, _ := child(t, "real-colour", env...)
 		if rep.Outcome != "completed" {
@@ -46,7 +45,7 @@ func TestGUIRunColour(t *testing.T) {
 			}
 		}
 		if a := drawn(rep, "System update: OK"); !strings.Contains(a, "foreground #") {
-			t.Errorf("topgrade's OK drawn with %q, want a foreground colour", a)
+			t.Errorf("the update's OK drawn with %q, want a foreground colour", a)
 		}
 		if a := drawn(rep, ":: Synchronizing package databases..."); a != "" {
 			t.Errorf("a plain line drawn with %q", a)
@@ -75,8 +74,8 @@ func TestGUIRunColour(t *testing.T) {
 		if rep.Outcome != "completed" {
 			t.Fatalf("outcome %q rows %q", rep.Outcome, rep.Rows)
 		}
-		if got := readLines(t, filepath.Join(dir, "yay.log")); !slices.Equal(got, []string{"-Sc --aur --noconfirm --color always"}) {
-			t.Errorf("yay ran %q, want -Sc --aur --noconfirm --color always", got)
+		if got := readLines(t, filepath.Join(dir, "yay.log")); len(got) != 2 || !strings.HasPrefix(got[0], "-Syu --noconfirm ") || got[1] != "-Sc --aur --noconfirm --color always" {
+			t.Errorf("yay ran %q, want the -Syu then -Sc --aur --noconfirm --color always", got)
 		}
 		if a := drawn(rep, ":: Cleaning AUR cache..."); !strings.Contains(a, "0 2 foreground #") {
 			t.Errorf("yay's :: drawn with %q, want a foreground colour; coloured rows %q", a, rep.LineAttrs)

@@ -703,14 +703,14 @@ func pkgGate(c *covEnv) {
 			e.be.mu.Lock()
 			c.ok(len(e.be.started) == 0, "a blocked install reached the engine")
 			e.be.mu.Unlock()
-			// Update system first starts the existing topgrade action.
+			// Update system first starts the existing update action.
 			p.banner.Emit("button-clicked")
 		},
 		func() {
-			// The stub has no topgrade script and says so: that the status
-			// names topgrade shows the existing action was started.
-			c.ok(w.current == actions.IDUpdate, "current %q: Update system first must start topgrade", w.current)
-			c.ok(strings.Contains(w.statusText(), "topgrade"), "status %q", w.statusText())
+			// The stub has no update script and says so: that the status
+			// names the action shows the existing action was started.
+			c.ok(w.current == actions.IDUpdate, "current %q: Update system first must start the update", w.current)
+			c.ok(strings.Contains(w.statusText(), actions.IDUpdate), "status %q", w.statusText())
 			c.ok(p.ctl.List.Len() == 1, "the list was dropped")
 		},
 		func() {

@@ -314,11 +314,11 @@ func flowRefused(c *covEnv) {
 			shoot(w, "cov-pkg-flow-refused", "2-updates-pending")
 			// Update system first starts topgrade on the window's Driver.
 			c.press(d, "update")
-		}, func() bool { return w.busy && w.current == "topgrade" }),
+		}, func() bool { return w.busy && w.current == "update" }),
 		// The stub's topgrade runs by itself to its end.
 		until(runEnded(c)),
 		once(func() {
-			c.ok(w.stack.VisibleChildName() == "run", "topgrade's Run page did not come up: %q", w.stack.VisibleChildName())
+			c.ok(w.stack.VisibleChildName() == "run", "the update's Run page did not come up: %q", w.stack.VisibleChildName())
 		}, nil),
 	)
 }

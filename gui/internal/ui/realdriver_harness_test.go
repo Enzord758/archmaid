@@ -199,7 +199,7 @@ func pkexecWaiting() bool {
 }
 
 // shimOpts: refuse are the helper verbs pkexec refuses (exit 127, as for a
-// dismissed dialog); topgrade is what the topgrade shim does after its
+// dismissed dialog); topgrade is what the yay shim's -Syu branch does after its
 // first line: "" exits 0, "sudo" runs sudo, "hang" sleeps, "slow" exits 0
 // a second later; yay "sudo" has the yay shim run `sudo pacman -Sc` as yay
 // -Sc does, unless it is given --aur (yay's AUR mode runs no pacman); pkexecWait has pkexec write its pid and then wait without a
@@ -232,7 +232,8 @@ type shimOpts struct {
 // of the end's screenshot.
 const (
 	colourTopgrade = `sleep 0.5
-if [ "${CLICOLOR_FORCE:-0}" != 0 ]; then b=$(printf '\033[1m') g=$(printf '\033[32m') y=$(printf '\033[33m') o=$(printf '\033[0m'); else b= g= y= o=; fi
+case " $* " in *' --color always '*) c=1;; *) c=0;; esac
+if [ "$c" != 0 ]; then b=$(printf '\033[1m') g=$(printf '\033[32m') y=$(printf '\033[33m') o=$(printf '\033[0m'); else b= g= y= o=; fi
 printf '%s\n' "${b}―― 09:00:01 - System update ――${o}" ':: Synchronizing package databases...' ' core is up to date' ':: Starting full system upgrade...' ' there is nothing to do'
 printf '%s\n' "${b}―― 09:00:04 - Flatpak ――${o}" 'Nothing to do.' "${b}―― 09:00:05 - Summary ――${o}"
 printf '%s\n' "System update: ${b}${g}OK${o}" "Flatpak: ${b}${g}OK${o}" "Rustup: ${b}${y}SKIPPED${o}"
@@ -344,7 +345,10 @@ else
 fi
 `
 	su := "#!/bin/sh\nread pw\n[ \"$pw\" = " + shimPw + " ]\n"
-	topgrade := "#!/bin/sh\necho $$ > " + q(dir+"/topgrade.pid") + "\necho 'topgrade shim: updating'\n"
+	// The update step runs `yay -Syu ...`: the yay shim's -Syu branch is
+	// what the topgrade shim was (topgrade.pid and topgrade.bg keep their
+	// names), and it exits by itself; any other call is the cache clean.
+	topgrade := "echo $$ > " + q(dir+"/topgrade.pid") + "\necho 'yay shim: updating'\n"
 	switch o.topgrade {
 	case "sudo":
 		topgrade += "sudo pacman -Syu || exit 1\n"
@@ -367,8 +371,10 @@ fi
 		topgrade += colourTopgrade
 		yay += colourYay
 	}
+	yay = "#!/bin/sh\necho $$ > " + q(dir+"/yay.pid") + "\nprintf '%s\\n' \"$*\" >> " + q(dir+"/yay.log") + "\n" +
+		"case \" $* \" in *' -Syu '*)\n" + topgrade + "exit 0 ;;\nesac\n" + strings.SplitN(yay, "\n", 4)[3]
 	yay += "echo 'yay shim: cache cleaned'\n"
-	shims := map[string]string{"pkexec": pkexec, "sudo": sudo, "su": su, "topgrade": topgrade, "yay": yay, "pkttyagent": agenttest.Shim}
+	shims := map[string]string{"pkexec": pkexec, "sudo": sudo, "su": su, "yay": yay, "pkttyagent": agenttest.Shim}
 	if o.systemctl != "" {
 		shims["systemctl"] = systemctlShim(t, o.systemctl, q(dir+"/systemctl.log"))
 	}
@@ -616,7 +622,7 @@ func TestGUIRealDriver(t *testing.T) {
 		if len(rep.Outcomes) != 2 || !slices.Contains(rep.Rows, steps.IDTopgrade+"=failed") {
 			t.Fatalf("outcomes %q rows %q: want topgrade failed, twice", rep.Outcomes, rep.Rows)
 		}
-		if want := []string{"Run topgrade again [primary]", "Open topgrade.log", "Copy error"}; !slices.Equal(rep.FailedActs, want) {
+		if want := []string{"Run topgrade again [primary]", "Open update.log", "Copy error"}; !slices.Equal(rep.FailedActs, want) {
 			t.Errorf("failed step's actions %q, want %q", rep.FailedActs, want)
 		}
 		if rep.FailedBusy != nil {
@@ -641,7 +647,7 @@ func TestGUIRealDriver(t *testing.T) {
 				runs = append(runs, e.Name())
 			}
 		}
-		if len(runs) == 0 || rep.FailedLog != "logs "+runs[0]+" topgrade" {
+		if len(runs) == 0 || rep.FailedLog != "logs "+runs[0]+" update" {
 			t.Errorf("Open log showed %q; run folders %q", rep.FailedLog, runs)
 		}
 		// Run topgrade started the action again, as a click on it does: a
@@ -723,12 +729,12 @@ func TestGUIRealDriver(t *testing.T) {
 			t.Errorf("run dirs %q, want %q: one per real run, the %d newest kept, and the dryrun slot", got, want, logstore.KeepRuns)
 		}
 		for _, d := range want {
-			if _, err := os.Stat(filepath.Join(state, d, "topgrade.log")); err != nil {
+			if _, err := os.Stat(filepath.Join(state, d, "update.log")); err != nil {
 				t.Errorf("run dir %s: %v", d, err)
 			}
 		}
 		r, err := logstore.New(logstore.Options{Dir: state}).ReadLastRun()
-		if err != nil || r.Action != "topgrade" || r.DryRun {
+		if err != nil || r.Action != actions.IDUpdate || r.DryRun {
 			t.Errorf("the root's last-run.json: %+v, %v; want the last real run's", r, err)
 		}
 		if l := readLines(t, filepath.Join(dir, "pkexec.log")); l != nil {
@@ -775,7 +781,7 @@ func TestGUIRealDriver(t *testing.T) {
 		if got := readLines(t, filepath.Join(dir, "sudo.got")); !slices.Equal(got, []string{shimPw}) {
 			t.Errorf("sudo got %q, want the password once (topgrade's)", got)
 		}
-		if got := readLines(t, filepath.Join(dir, "yay.log")); !slices.Equal(got, []string{"-Sc --aur --noconfirm --color always"}) {
+		if got := readLines(t, filepath.Join(dir, "yay.log")); len(got) != 2 || got[1] != "-Sc --aur --noconfirm --color always" {
 			t.Errorf("yay ran %q, want once with -Sc --aur --noconfirm --color always", got)
 		}
 		calls := readLines(t, filepath.Join(dir, "pkexec.log"))
