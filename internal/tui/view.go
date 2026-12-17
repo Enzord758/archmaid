@@ -86,6 +86,8 @@ func (m model) viewOf(s screen) string {
 		return m.viewHealth()
 	case screenHeld:
 		return m.viewHeld()
+	case screenUpdaters:
+		return m.viewUpdaters()
 	case screenDiscovering:
 		return m.viewDiscovering()
 	case screenServices:

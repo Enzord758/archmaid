@@ -1,0 +1,11 @@
+archmaid — Arch maintenance
+ Free: 100G   RAM avail: 8G   Cache: 512M
+
+Updaters  run after Update system and Full Cleanup
+
+updaters.json is invalid: updaters.json: unexpected EOF                       
+
+The updaters are skipped until it is fixed, and nothing here is written over  
+it. Fix the file, then press r.                                               
+
+r reload · esc back

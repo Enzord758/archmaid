@@ -1,0 +1,21 @@
+archmaid — Arch maintenance
+ Free: 100G   RAM avail: 8G   Cache: 512M
+
+Updaters  run after Update system and Full Cleanup
+
+Packages
+➤ [x] Flatpak user apps  [low]
+  [x] Flatpak system apps  [low] asks polkit
+Desktop
+  [x] DMS plugins  [medium]
+Shell
+  [x] Git repositories  [medium]
+Custom
+  [x] My tool  [medium] custom
+
+  Repositories to pull  a add · x remove
+      ~/src/a
+
+  ▸ Not installed (2)
+
+↑/↓ move · space on/off · a add repo · x remove repo · r rescan · s save · esc back

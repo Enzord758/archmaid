@@ -24,7 +24,7 @@ func lookReport(n int) health.Report {
 func TestMenuLabelSaysWhatNeedsAttention(t *testing.T) {
 	heldSeams(t, held.Set{}, "paru")
 	m := fixedModel()
-	var health0 = menu()[len(menu())-4]
+	var health0 = menu()[len(menu())-5]
 	if health0.ID != idHealth {
 		t.Fatalf("menu index drifted: %q", health0.ID)
 	}
@@ -40,7 +40,7 @@ func TestMenuLabelSaysWhatNeedsAttention(t *testing.T) {
 			t.Errorf("%d look: %q, want %q", c.n, got, c.want)
 		}
 	}
-	heldEntry := menu()[len(menu())-3]
+	heldEntry := menu()[len(menu())-4]
 	if got := m.menuLabel(heldEntry); got != "Held updates" {
 		t.Errorf("nothing held: %q", got)
 	}
@@ -104,7 +104,7 @@ func TestStartupResultIsDroppedWhenTheScreenRanItsOwn(t *testing.T) {
 	if len(m.held.set.Audit) != 1 {
 		t.Fatal("the held lists were not taken")
 	}
-	if !strings.Contains(m.menuLabel(menu()[len(menu())-3]), "3 held") && heldCount(m.held.set, time.Now()) != 1 {
+	if !strings.Contains(m.menuLabel(menu()[len(menu())-4]), "3 held") && heldCount(m.held.set, time.Now()) != 1 {
 		t.Fatal("count")
 	}
 }

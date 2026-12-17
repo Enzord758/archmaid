@@ -133,7 +133,7 @@ func TestHeldHostileTextIsCleaned(t *testing.T) {
 func TestHeldMenuEntryOpens(t *testing.T) {
 	heldSeams(t, heldFixture(), "yay")
 	m := sizedModel()
-	m.cursor = len(menu()) - 3
+	m.cursor = len(menu()) - 4
 	if menu()[m.cursor].ID != idHeld {
 		t.Fatalf("menu index drifted: %q", menu()[m.cursor].ID)
 	}

@@ -222,6 +222,9 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case screenHeld:
 		return m.heldKey(msg)
 
+	case screenUpdaters:
+		return m.updatersKey(msg)
+
 	case screenNotice:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
@@ -263,6 +266,8 @@ func (m model) activate() (tea.Model, tea.Cmd) {
 		return m.openHealth()
 	case idHeld:
 		return m.openHeld()
+	case idUpdaters:
+		return m.openUpdaters()
 	case actions.IDExit:
 		return m, tea.Quit
 	case actions.IDViewLog:

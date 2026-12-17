@@ -34,6 +34,7 @@ const (
 	screenAudit        // scrollable AUR-audit report (see audit.go)
 	screenHealth       // the System health checks (health.go)
 	screenHeld         // the held updates (held.go)
+	screenUpdaters     // the updaters that run after the system update (updaters_screen.go)
 )
 
 // ── model ────────────────────────────────────────────────────────────────────
@@ -124,6 +125,8 @@ type model struct {
 	health healthState
 	// held is the Held updates screen's state (held.go).
 	held heldState
+	// updaters is the Updaters screen's state (updaters_screen.go).
+	updaters updatersState
 
 	// startAction is the action Init starts as if the user had picked it
 	// (-fc, --full-cleanup); "" for none.
