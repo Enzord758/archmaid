@@ -502,3 +502,36 @@ func TestPolkitUpdaterNeedsTheHeldTerminal(t *testing.T) {
 		t.Errorf("GUI: %v", ids(gui))
 	}
 }
+
+// TestEveryRegistrySpecIsAUserStep: over the whole registry, with and without
+// the TUI's terminal gate, whatever Build gives: no step needs privilege or
+// may start sudo by name, every step is user-level and needs the system
+// update, and none is argv[0] sudo (the refusing dir and the root launcher
+// check catch the rest at run time).
+func TestEveryRegistrySpecIsAUserStep(t *testing.T) {
+	cfg := updaters.Config{GitRepos: []string{"/a", "/b"}}
+	for _, s := range updaters.Registry {
+		cmds := s.Commands(updaters.DetectEnv{Home: "/home/x", Getenv: func(string) string { return "" }}, cfg)
+		for _, src := range []*UpdaterSource{{}, {TTYHeld: func() bool { return true }}} {
+			q := specSteps(s, cmds, src)
+			for i := 0; i < len(q); i++ {
+				st := q[i]
+				if st.Run != nil && strings.HasSuffix(st.ID, "-gate") {
+					if res := st.Run(context.Background(), steps.Env{DryRun: true}); res.InsertNext != nil {
+						q = append(q, *res.InsertNext)
+					}
+					continue
+				}
+				if st.ID == IDUpdatersConfig || st.Run != nil {
+					continue // a skipped explanation row
+				}
+				if st.NeedsPriv || st.SudoByName || st.Verb != "" || !st.UserLevel || st.RequiresOK != steps.IDUpdate {
+					t.Errorf("%s: %+v", s.ID, st)
+				}
+				if filepath.Base(st.Argv[0]) == "sudo" || s.SudoByName {
+					t.Errorf("%s runs sudo: %q", s.ID, st.Argv)
+				}
+			}
+		}
+	}
+}
