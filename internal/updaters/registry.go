@@ -77,6 +77,7 @@ var Registry = []Spec{
 					Argv:    []string{"git", "-C", e.Expand(r), "pull", "--ff-only", "--recurse-submodules"},
 					Env:     []string{"GIT_TERMINAL_PROMPT=0"},
 					Timeout: DefaultTimeout,
+					Label:   r,
 				})
 			}
 			return out

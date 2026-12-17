@@ -8,7 +8,7 @@ import (
 )
 
 // The updates script picks its AUR helper as archmaid does (internal/aurhelper):
-// topgrade's [linux] arch_package_manager when it is paru or yay and installed,
+// "aur_helper" in archmaid's updaters.json when it is paru or yay and installed,
 // else the first installed of paru, yay. These run the real script with fake
 // helpers; the real checkupdates, paru and yay can never be reached (PATH holds
 // only the shims).
@@ -35,9 +35,7 @@ func TestUpdatesScriptAURHelperChoice(t *testing.T) {
 	yayOut := &yayShim{out: yayListing}
 	paruOut := &yayShim{out: paruListing}
 	three := "a 1-1 -> 1-2\nb 1 -> 2\nc 3 -> 4\n"
-	conf := func(v string) string {
-		return "[misc]\nassume_yes = true\n[linux]\narch_package_manager = \"" + v + "\"\n"
-	}
+	conf := func(v string) string { return "{\n  \"aur_helper\": \"" + v + "\"\n}\n" }
 	for _, c := range []struct {
 		name    string
 		helpers map[string]*yayShim
@@ -48,13 +46,14 @@ func TestUpdatesScriptAURHelperChoice(t *testing.T) {
 	}{
 		{"only paru", map[string]*yayShim{"paru": paruOut}, "", []string{"paru"}, 3, 0},
 		{"only yay", map[string]*yayShim{"yay": yayOut}, "", []string{"yay"}, 2, 2},
-		{"both installed: paru first, as topgrade", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, "", []string{"paru"}, 3, 0},
-		{"the topgrade config says yay", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, conf("yay"), []string{"yay"}, 2, 2},
-		{"the topgrade config says paru", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, conf("paru"), []string{"paru"}, 3, 0},
+		{"both installed: paru first", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, "", []string{"paru"}, 3, 0},
+		{"updaters.json says yay", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, conf("yay"), []string{"yay"}, 2, 2},
+		{"updaters.json says paru", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, conf("paru"), []string{"paru"}, 3, 0},
 		{"the config says paru, only yay installed", map[string]*yayShim{"yay": yayOut}, conf("paru"), []string{"yay"}, 2, 2},
 		{"the config names an unsupported helper", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, conf("pikaur"), []string{"paru"}, 3, 0},
-		{"the key outside [linux] is ignored", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, "[misc]\narch_package_manager = \"yay\"\n", []string{"paru"}, 3, 0},
-		{"a commented key is ignored", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, "[linux]\n# arch_package_manager = \"yay\"\n", []string{"paru"}, 3, 0},
+		{"compact JSON works", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, `{"disabled":["x"],"aur_helper":"yay"}`, []string{"yay"}, 2, 2},
+		{"no aur_helper key", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, `{"disabled":["x"]}`, []string{"paru"}, 3, 0},
+		{"a topgrade-style value is ignored", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, "[linux]\narch_package_manager = \"yay\"\n", []string{"paru"}, 3, 0},
 		{"a hostile value is ignored", map[string]*yayShim{"paru": paruOut, "yay": yayOut}, conf("yay; touch /tmp/x"), []string{"paru"}, 3, 0},
 		{"neither installed", nil, "", nil, -1, 0},
 		{"paru: no updates", map[string]*yayShim{"paru": {rc: 1}}, "", []string{"paru"}, 0, 0},

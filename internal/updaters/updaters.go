@@ -61,6 +61,9 @@ type Cmd struct {
 	// OKExit lists the exit codes that count as success. Empty means {0}.
 	OKExit  []int
 	Timeout time.Duration
+	// Label tells the Cmds of one Spec apart in the checklist (git-repos:
+	// the repository's path). Empty for a Spec with one Cmd.
+	Label string
 }
 
 // OK reports whether exit code c counts as success.

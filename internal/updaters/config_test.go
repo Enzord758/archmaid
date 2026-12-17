@@ -138,3 +138,34 @@ func TestLoadErrors(t *testing.T) {
 		t.Error("Save under a file")
 	}
 }
+
+// TestAURHelperValidate: aur_helper is paru, yay or absent; anything else is
+// refused by Validate, Load and Save, and a good one round-trips.
+func TestAURHelperValidate(t *testing.T) {
+	for _, v := range []string{"", "paru", "yay"} {
+		if err := (Config{AURHelper: v}).Validate(); err != nil {
+			t.Errorf("aur_helper %q: %v", v, err)
+		}
+	}
+	for _, v := range []string{"pikaur", "Yay", "yay; rm", "/usr/bin/yay", " paru"} {
+		if err := (Config{AURHelper: v}).Validate(); err == nil {
+			t.Errorf("aur_helper %q accepted", v)
+		}
+	}
+	p := filepath.Join(t.TempDir(), "updaters.json")
+	if err := Save(p, Config{AURHelper: "yay"}); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := Load(p); err != nil || c.AURHelper != "yay" {
+		t.Errorf("round trip: %+v %v", c, err)
+	}
+	if err := Save(p, Config{AURHelper: "pikaur"}); err == nil {
+		t.Error("Save accepted pikaur")
+	}
+	if err := os.WriteFile(p, []byte(`{"aur_helper":"pikaur"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := Load(p); err == nil || c.AURHelper != "" {
+		t.Errorf("Load of a bad aur_helper: %+v %v", c, err)
+	}
+}

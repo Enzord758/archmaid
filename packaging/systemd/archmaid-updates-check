@@ -6,10 +6,10 @@
 # `-Qua` only queries, so the system's pacman db is not touched.
 #
 # The AUR helper is the one archmaid works with (internal/aurhelper, the same
-# choice): [linux] arch_package_manager in the user's topgrade config
-# (~/.config/topgrade.toml, or topgrade/topgrade.toml there; $XDG_CONFIG_HOME
-# honoured) when it says paru or yay and that program is installed, else the
-# first installed of paru, yay (topgrade's autodetect order), else none.
+# choice): "aur_helper" in archmaid's updaters.json
+# (~/.config/archmaid/updaters.json; $XDG_CONFIG_HOME honoured) when it says
+# paru or yay and that program is installed, else the first installed of
+# paru, yay, else none.
 #
 # After the check (also when it failed) it runs `archmaid --health-report`, which
 # writes ~/.local/state/archmaid/health.json for the widget's Health row (best effort).
@@ -109,26 +109,18 @@ case "$rc" in
 	;;
 esac
 
-# The AUR helper (see the header): the topgrade config's choice when it is
-# paru or yay and installed, else the first installed of paru, yay.
+# The AUR helper (see the header): updaters.json's "aur_helper" when it is paru
+# or yay and installed, else the first installed of paru, yay. Read with sed
+# only (no new dependency): the first `"aur_helper": "<paru|yay>"` pair; any
+# other value, no key, no file or a file that is not JSON read as "unset".
 helper=""
 cfgdir="$HOME/.config"
 case "${XDG_CONFIG_HOME:-}" in /*) cfgdir="$XDG_CONFIG_HOME" ;; esac
 want=""
-for f in "$cfgdir/topgrade.toml" "$cfgdir/topgrade/topgrade.toml"; do
-	[ -r "$f" ] || continue
-	want="$(awk '
-		/^[ \t]*\[/ { s = $0; sub(/[ \t]*#.*$/, "", s); sub(/^[ \t]+/, "", s); inlinux = (s == "[linux]"); next }
-		inlinux && /^[ \t]*arch_package_manager[ \t]*=/ {
-			v = $0; sub(/^[^=]*=[ \t]*/, "", v)
-			q = substr(v, 1, 1)
-			if (q != "\"" && q != "\047") exit
-			v = substr(v, 2); e = index(v, q)
-			if (e > 0) print substr(v, 1, e - 1)
-			exit
-		}' "$f" 2>/dev/null)" || want=""
-	break
-done
+f="$cfgdir/archmaid/updaters.json"
+if [ -r "$f" ]; then
+	want="$(sed -n 's/.*"aur_helper"[[:space:]]*:[[:space:]]*"\(paru\|yay\)".*/\1/p' "$f" 2>/dev/null | sed -n 1p)" || want=""
+fi
 case "$want" in
 paru | yay) [ -x "/usr/bin/$want" ] && helper="$want" ;;
 esac

@@ -1,5 +1,4 @@
-// Package aurhelper decides which AUR helper archmaid works with: paru or yay,
-// as topgrade does. archmaid runs the helper for the AUR cache step of Full
+// Package aurhelper decides which AUR helper archmaid works with: paru or yay. archmaid runs the helper for the AUR cache step of Full
 // Cleanup, reads its build folder for the run report, and lets it hold the
 // kept password for sudo (internal/privilege, keptCallers); the updates check
 // script (packaging/systemd/archmaid-updates-check) makes the same choice in
@@ -10,12 +9,10 @@
 //
 //  1. ARCHMAID_AUR_HELPER (paru, yay or none): the override the test and e2e
 //     harnesses set so they never meet a helper the machine happens to have.
-//  2. The user's topgrade config: [linux] arch_package_manager = "paru" or
-//     "yay", when that program is installed. (topgrade's key; it has no
-//     "aur_command", which its parser rejects.) Any other value, a missing key
+//  2. The user's choice: "aur_helper" in archmaid's updaters.json ("paru" or
+//     "yay"), when that program is installed. Any other value, a missing key
 //     or file, or a helper that is not installed, falls through.
-//  3. The first installed of paru, yay: topgrade's own autodetect order
-//     (src/steps/os/archlinux.rs, get_arch_package_manager: paru before yay).
+//  3. The first installed of paru, yay (paru first).
 //  4. None: Helper.Name is "" and the AUR cache step says so and does nothing.
 //
 // The cleaning argv is the same for both helpers (CleanArgv). What differs is
@@ -42,8 +39,8 @@ const (
 	Yay  = "yay"
 )
 
-// Supported are the helpers in topgrade's autodetect order: the first
-// installed one wins when the topgrade config doesn't choose.
+// Supported are the helpers in autodetect order: the first installed one
+// wins when updaters.json doesn't choose.
 var Supported = []string{Paru, Yay}
 
 // EnvOverride names the variable that forces the choice: "paru", "yay" or
@@ -151,71 +148,36 @@ func (d Deps) CacheDir() string {
 	return ""
 }
 
-// TopgradeConfigPaths are the places topgrade looks for its config, in its
-// order (src/config.rs, ConfigFile::ensure): topgrade.toml, then
-// topgrade/topgrade.toml, in the config folder.
-func (d Deps) TopgradeConfigPaths() []string {
+// ConfigPath is archmaid's own updater config, which may name the helper:
+// archmaid/updaters.json in the config folder ("" when there is none).
+func (d Deps) ConfigPath() string {
 	c := d.ConfigDir()
 	if c == "" {
-		return nil
+		return ""
 	}
-	return []string{filepath.Join(c, "topgrade.toml"), filepath.Join(c, "topgrade/topgrade.toml")}
+	return filepath.Join(c, "archmaid", "updaters.json")
 }
 
-// ConfiguredManager is the value of [linux] arch_package_manager in the user's
-// topgrade config ("" when there is none). topgrade reads the first of
-// TopgradeConfigPaths that exists, so does this.
+// ConfiguredManager is the "aur_helper" value of archmaid's updaters.json
+// ("" when the file or the key is missing, unreadable or not JSON, or the
+// value is not paru or yay: all of those mean autodetection. The run reports
+// a malformed file itself, internal/actions).
 func ConfiguredManager(d Deps) string {
-	for _, p := range d.TopgradeConfigPaths() {
-		b, err := d.readFile(p)
-		if err != nil {
-			continue
-		}
-		return ParseArchPackageManager(b)
+	p := d.ConfigPath()
+	if p == "" {
+		return ""
 	}
-	return ""
-}
-
-// ParseArchPackageManager reads arch_package_manager out of the [linux] table
-// of a topgrade TOML file: a quoted value on a plain `key = "value"` line, a
-// trailing comment allowed. It is not a TOML parser; anything it doesn't
-// recognise (dotted keys, inline tables, a value that isn't a simple string)
-// reads as "no value", which only means falling back to autodetection.
-func ParseArchPackageManager(b []byte) string {
-	inLinux := false
-	sc := bufio.NewScanner(bytes.NewReader(b))
-	sc.Buffer(make([]byte, 0, 4096), 64<<10)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || line[0] == '#' {
-			continue
-		}
-		if line[0] == '[' {
-			name := line
-			if i := strings.Index(name, "#"); i >= 0 {
-				name = strings.TrimSpace(name[:i])
-			}
-			inLinux = name == "[linux]"
-			continue
-		}
-		if !inLinux {
-			continue
-		}
-		k, v, ok := strings.Cut(line, "=")
-		if !ok || strings.TrimSpace(k) != "arch_package_manager" {
-			continue
-		}
-		v = strings.TrimSpace(v)
-		if len(v) < 2 || (v[0] != '"' && v[0] != '\'') {
-			return ""
-		}
-		end := strings.IndexByte(v[1:], v[0])
-		if end < 0 {
-			return ""
-		}
-		return v[1 : 1+end]
+	b, err := d.readFile(p)
+	if err != nil {
+		return ""
 	}
-	return ""
+	var c struct {
+		AURHelper string `json:"aur_helper"`
+	}
+	if json.Unmarshal(b, &c) != nil || (c.AURHelper != Paru && c.AURHelper != Yay) {
+		return ""
+	}
+	return c.AURHelper
 }
 
 // Detect decides the helper (see the package comment). "Installed" means the

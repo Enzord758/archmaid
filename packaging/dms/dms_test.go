@@ -250,9 +250,9 @@ func updatesRunTools(t *testing.T, out string, rc int, yay *yayShim, old, skip s
 }
 
 // updatesRunHelpers is the general form: fake AUR helpers by name (paru, yay),
-// and topgradeConf, the content of ~/.config/topgrade.toml ("" = none). It also
+// and cfg, the content of ~/.config/archmaid/updaters.json ("" = none). It also
 // returns the names of the helpers the script ran, sorted.
-func updatesRunHelpers(t *testing.T, out string, rc int, helpers map[string]*yayShim, topgradeConf, old, skip string) (string, []string, error) {
+func updatesRunHelpers(t *testing.T, out string, rc int, helpers map[string]*yayShim, cfg, old, skip string) (string, []string, error) {
 	t.Helper()
 	bin := t.TempDir()
 	for _, tool := range []string{"sh", "mktemp", "date", "grep", "chmod", "mkdir", "rm", "mv", "cat", "timeout", "sed", "awk"} {
@@ -301,11 +301,11 @@ func updatesRunHelpers(t *testing.T, out string, rc int, helpers map[string]*yay
 	// logstore and the widget use, whatever XDG_STATE_HOME says: that
 	// variable points at a different scratch dir, which must stay empty.
 	home, other := t.TempDir(), t.TempDir()
-	if topgradeConf != "" {
-		if err := os.MkdirAll(filepath.Join(home, ".config"), 0o755); err != nil {
+	if cfg != "" {
+		if err := os.MkdirAll(filepath.Join(home, ".config", "archmaid"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(home, ".config", "topgrade.toml"), []byte(topgradeConf), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(home, ".config", "archmaid", "updaters.json"), []byte(cfg), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

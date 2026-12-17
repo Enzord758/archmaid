@@ -18,6 +18,10 @@ type Config struct {
 	Enabled  []string        `json:"enabled,omitempty"`   // ids switched on (opt-in entries)
 	GitRepos []string        `json:"git_repos,omitempty"` // repos git-repos pulls (absolute or ~/...)
 	Custom   []CustomUpdater `json:"custom,omitempty"`
+	// AURHelper is the AUR helper archmaid uses, "paru" or "yay"; empty
+	// means autodetect (paru, then yay). internal/aurhelper and
+	// packaging/systemd/archmaid-updates-check read it.
+	AURHelper string `json:"aur_helper,omitempty"`
 }
 
 // CustomUpdater is a user-defined updater: argv, never a shell string, never
@@ -55,6 +59,9 @@ func (c Config) Validate() error {
 		if !(filepath.IsAbs(r) || strings.HasPrefix(r, "~/")) {
 			return fmt.Errorf("git_repos: %q must be an absolute path or start with ~/", r)
 		}
+	}
+	if c.AURHelper != "" && c.AURHelper != "paru" && c.AURHelper != "yay" {
+		return fmt.Errorf("aur_helper: %q must be \"paru\" or \"yay\" (or left out to autodetect)", c.AURHelper)
 	}
 	seen := map[string]bool{}
 	for i, u := range c.Custom {

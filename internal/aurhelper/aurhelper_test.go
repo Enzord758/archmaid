@@ -32,11 +32,9 @@ func deps(installed map[string]string, files map[string]string, env map[string]s
 	}
 }
 
-const tgConf = "/home/u/.config/topgrade.toml"
+const cfgFile = "/home/u/.config/archmaid/updaters.json"
 
-func linuxConf(v string) string {
-	return "[misc]\nassume_yes = true\n\n[linux]\narch_package_manager = \"" + v + "\"\n"
-}
+func helperConf(v string) string { return "{\n  \"aur_helper\": \"" + v + "\"\n}\n" }
 
 func TestDetect(t *testing.T) {
 	both := map[string]string{"paru": "/usr/bin/paru", "yay": "/usr/bin/yay"}
@@ -50,25 +48,23 @@ func TestDetect(t *testing.T) {
 		{"neither installed", nil, nil, nil, Helper{}},
 		{"only yay", map[string]string{"yay": "/usr/bin/yay"}, nil, nil, Helper{Yay, "/usr/bin/yay"}},
 		{"only paru", map[string]string{"paru": "/usr/bin/paru"}, nil, nil, Helper{Paru, "/usr/bin/paru"}},
-		{"both: paru first, as topgrade's autodetect", both, nil, nil, Helper{Paru, "/usr/bin/paru"}},
-		{"the topgrade config says yay, both installed", both, map[string]string{tgConf: linuxConf("yay")}, nil, Helper{Yay, "/usr/bin/yay"}},
-		{"the topgrade config says paru, both installed", both, map[string]string{tgConf: linuxConf("paru")}, nil, Helper{Paru, "/usr/bin/paru"}},
-		{"the config says paru, only yay installed: falls through", map[string]string{"yay": "/usr/bin/yay"}, map[string]string{tgConf: linuxConf("paru")}, nil, Helper{Yay, "/usr/bin/yay"}},
-		{"the config says paru, neither installed", nil, map[string]string{tgConf: linuxConf("paru")}, nil, Helper{}},
-		{"the config names something unsupported", both, map[string]string{tgConf: linuxConf("pikaur")}, nil, Helper{Paru, "/usr/bin/paru"}},
-		{"the config says autodetect", both, map[string]string{tgConf: linuxConf("autodetect")}, nil, Helper{Paru, "/usr/bin/paru"}},
-		{"the config says pacman, only yay installed", map[string]string{"yay": "/usr/bin/yay"}, map[string]string{tgConf: linuxConf("pacman")}, nil, Helper{Yay, "/usr/bin/yay"}},
-		{"a hostile value", both, map[string]string{tgConf: linuxConf("yay; rm -rf ~")}, nil, Helper{Paru, "/usr/bin/paru"}},
-		{"the key outside [linux] is ignored", both, map[string]string{tgConf: "[misc]\narch_package_manager = \"yay\"\n"}, nil, Helper{Paru, "/usr/bin/paru"}},
-		{"the second config location", both, map[string]string{"/home/u/.config/topgrade/topgrade.toml": linuxConf("yay")}, nil, Helper{Yay, "/usr/bin/yay"}},
-		{"the first location wins", both, map[string]string{tgConf: linuxConf("paru"), "/home/u/.config/topgrade/topgrade.toml": linuxConf("yay")}, nil, Helper{Paru, "/usr/bin/paru"}},
-		{"XDG_CONFIG_HOME is honoured", both, map[string]string{"/x/cfg/topgrade.toml": linuxConf("yay"), tgConf: linuxConf("paru")}, map[string]string{"XDG_CONFIG_HOME": "/x/cfg"}, Helper{Yay, "/usr/bin/yay"}},
-		{"a relative XDG_CONFIG_HOME is not", both, map[string]string{tgConf: linuxConf("yay")}, map[string]string{"XDG_CONFIG_HOME": "rel"}, Helper{Yay, "/usr/bin/yay"}},
+		{"both: paru first", both, nil, nil, Helper{Paru, "/usr/bin/paru"}},
+		{"updaters.json says yay, both installed", both, map[string]string{cfgFile: helperConf("yay")}, nil, Helper{Yay, "/usr/bin/yay"}},
+		{"updaters.json says paru, both installed", both, map[string]string{cfgFile: helperConf("paru")}, nil, Helper{Paru, "/usr/bin/paru"}},
+		{"updaters.json says paru, only yay installed: falls through", map[string]string{"yay": "/usr/bin/yay"}, map[string]string{cfgFile: helperConf("paru")}, nil, Helper{Yay, "/usr/bin/yay"}},
+		{"updaters.json says paru, neither installed", nil, map[string]string{cfgFile: helperConf("paru")}, nil, Helper{}},
+		{"updaters.json names something unsupported", both, map[string]string{cfgFile: helperConf("pikaur")}, nil, Helper{Paru, "/usr/bin/paru"}},
+		{"a hostile value", both, map[string]string{cfgFile: helperConf("yay; rm -rf ~")}, nil, Helper{Paru, "/usr/bin/paru"}},
+		{"no aur_helper key", both, map[string]string{cfgFile: `{"disabled":["x"]}`}, nil, Helper{Paru, "/usr/bin/paru"}},
+		{"updaters.json is not JSON", both, map[string]string{cfgFile: "[linux]\narch_package_manager = \"yay\"\n"}, nil, Helper{Paru, "/usr/bin/paru"}},
+		{"an old topgrade.toml is ignored", both, map[string]string{"/home/u/.config/topgrade.toml": "[linux]\narch_package_manager = \"yay\"\n"}, nil, Helper{Paru, "/usr/bin/paru"}},
+		{"XDG_CONFIG_HOME is honoured", both, map[string]string{"/x/cfg/archmaid/updaters.json": helperConf("yay"), cfgFile: helperConf("paru")}, map[string]string{"XDG_CONFIG_HOME": "/x/cfg"}, Helper{Yay, "/usr/bin/yay"}},
+		{"a relative XDG_CONFIG_HOME is not", both, map[string]string{cfgFile: helperConf("yay")}, map[string]string{"XDG_CONFIG_HOME": "rel"}, Helper{Yay, "/usr/bin/yay"}},
 		{"override yay", both, nil, map[string]string{EnvOverride: "yay"}, Helper{Name: Yay}},
 		{"override paru, nothing installed", nil, nil, map[string]string{EnvOverride: "paru"}, Helper{Name: Paru}},
 		{"override none", both, nil, map[string]string{EnvOverride: "none"}, Helper{}},
 		{"an unknown override is ignored", both, nil, map[string]string{EnvOverride: "pikaur"}, Helper{Paru, "/usr/bin/paru"}},
-		{"the override beats the config", both, map[string]string{tgConf: linuxConf("yay")}, map[string]string{EnvOverride: "paru"}, Helper{Name: Paru}},
+		{"the override beats the config", both, map[string]string{cfgFile: helperConf("yay")}, map[string]string{EnvOverride: "paru"}, Helper{Name: Paru}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := Detect(deps(c.installed, c.files, c.env)); got != c.want {
@@ -81,29 +77,6 @@ func TestDetect(t *testing.T) {
 	}
 	if (Helper{}).Label() != "AUR helper" || (Helper{Name: Paru}).Label() != "paru" {
 		t.Error("Label")
-	}
-}
-
-func TestParseArchPackageManager(t *testing.T) {
-	for in, want := range map[string]string{
-		"[linux]\narch_package_manager = \"paru\"\n":                                                    "paru",
-		"[linux]\narch_package_manager='yay' # mine\n":                                                  "yay",
-		"[linux] # arch\n  arch_package_manager  =  \"yay\"  # x\n":                                     "yay",
-		"[misc]\nx=1\n[linux]\nyay_arguments = \"--nodevel\"\narch_package_manager = \"paru\"\n[git]\n": "paru",
-		"# [linux]\narch_package_manager = \"paru\"\n":                                                  "",
-		"[linux]\n# arch_package_manager = \"paru\"\n":                                                  "",
-		"[linux]\narch_package_manager = paru\n":                                                        "",
-		"[linux]\narch_package_manager = \"paru\n":                                                      "",
-		"[linux]\narch_package_manager = 3\n":                                                           "",
-		"[linux]\naur_command = \"yay\"\n":                                                              "",
-		"[linux.x]\narch_package_manager = \"paru\"\n":                                                  "",
-		"[[linux]]\narch_package_manager = \"paru\"\n":                                                  "",
-		"":                 "",
-		"\x00\x01[linux\n": "",
-	} {
-		if got := ParseArchPackageManager([]byte(in)); got != want {
-			t.Errorf("Parse(%q) = %q, want %q", in, got, want)
-		}
 	}
 }
 
