@@ -56,6 +56,11 @@ expect yay-confirm 97 'must not be given'
 run yay-syyu -- yay -Syyu --noconfirm;                                 expect yay-syyu 97
 grep -q '^SHIM_FAIL yay: ' "$LOG" || failed+=(fail-line-in-log)
 grep -q '^yay -Syyu --noconfirm$' "$LOG" || failed+=(argv-logged)
+# SHIM_SYSUPGRADE_REQUIRE: a flag archmaid does not give must fail the run.
+run yay-require SHIM_SYSUPGRADE_REQUIRE=--extra-flag -- yay -Syu "${YAY[@]}"
+expect yay-require 97 'missing: --extra-flag'
+run yay-require-met SHIM_SYSUPGRADE_REQUIRE=--extra-flag -- yay -Syu "${YAY[@]}" --extra-flag
+expect yay-require-met 0
 # Other yay and paru calls are not the system update: unchecked, exit 0.
 run yay-cache -- yay -Sc --aur;                                         expect yay-cache 0
 run paru-query -- paru -Qua;                                            expect paru-query 0
@@ -94,6 +99,12 @@ run upd-unlisted SHIM_UPDATERS=rustup SHIM_OUT_flatpak=never SHIM_EXIT_flatpak=9
 expect upd-unlisted 0 '^$'
 # An updater's argv is not checked for menus.
 run upd-no-menu-check SHIM_UPDATERS=yay -- yay -Syu;                    expect upd-no-menu-check 0
+
+# SHIM_SLEEP_<name>: the updater hangs that long (the process is the sleep).
+run upd-sleep SHIM_UPDATERS=rustup SHIM_SLEEP_rustup=0.2 SHIM_EXIT_rustup=4 -- rustup update
+expect upd-sleep 0 '^$'
+run upd-nosleep SHIM_UPDATERS=rustup SHIM_EXIT_rustup=4 -- rustup update
+expect upd-nosleep 4 '^$'
 
 # SHIM_ASKS=<name>: data on stdin (or the controlling terminal) fails the run.
 run asks-eof SHIM_UPDATERS=rustup SHIM_ASKS=rustup -- rustup update;    expect asks-eof 0

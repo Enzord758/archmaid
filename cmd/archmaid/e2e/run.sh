@@ -23,7 +23,7 @@ E2E="$PWD/e2e"
 # copied to DIR afterwards; merge DIR with scripts/cover-merge.sh. The tapes
 # and their assertions are the same either way.
 #
-# The product runs su, sudo, pkexec, pkttyagent and topgrade by absolute
+# The product runs su, sudo, pkexec, pkttyagent, paru and yay by absolute
 # path (internal/sysbin), which the shim dir on PATH can't shadow. This
 # build sets each back to its bare name, so the tapes' sudo probe and
 # Repair's root recheck reach the shims and never the real /usr/bin/sudo.
@@ -57,8 +57,13 @@ fi
 
 # The privileged binaries match internal/testenv's traps (su, sudo, pkexec,
 # runuser, faillock): none may run for real, and calling any is a failure.
-SHIMMED=(sudo pacman systemctl topgrade yay paru paccache journalctl hyprpm systemd-tmpfiles su pkexec runuser faillock timedatectl busctl coredumpctl pacman-conf)
-MUTATING=(sudo topgrade yay paru paccache journalctl hyprpm systemd-tmpfiles su pkexec runuser faillock)
+SHIMMED=(sudo pacman systemctl yay paru paccache journalctl hyprpm systemd-tmpfiles su pkexec runuser faillock timedatectl busctl coredumpctl pacman-conf)
+MUTATING=(sudo yay paru paccache journalctl hyprpm systemd-tmpfiles su pkexec runuser faillock)
+# Every program the updater registry runs or looks for (internal/updaters,
+# updaters.Binaries): a tape's run must never reach the machine's own, so each
+# is shimmed too (generic updater branch of shim.sh). cmd/archmaid's
+# TestE2EUpdaterShimsMatchRegistry keeps this list in step with the registry.
+UPDATER_SHIMS=(dms flatpak gh git zsh)
 
 fail() { echo "FAIL: $*"; exit 1; }
 
@@ -100,6 +105,18 @@ cover_collect() {
 
 # run_tape NAME [VAR=VALUE...]: runs e2e/NAME.tape with a fresh HOME + shim dir,
 # leaving HOME_DIR, SHIM_LOG, TXT and CLEANUP_LOG for the caller's assertions.
+#
+# The updaters (internal/updaters) are off by default (ARCHMAID_UPDATERS=none:
+# no PATH to find them on, so the tapes are the same on every machine). A tape
+# about them passes ARCHMAID_UPDATERS=on, SHIM_UPDATERS=name,name (the shims
+# its updaters.json's customs run) and sets, as variables of the calling shell:
+#   UPDATERS_JSON  the content of ~/.config/archmaid/updaters.json
+#   REAL_RUN=1     the tape runs archmaid WITHOUT --dryrun: only for the
+#                  system-update shims (yay/paru -Syu, sudo -n -v, sudo -k, the
+#                  widget refresh) and the updaters' own shims, all of which
+#                  only log; every other mutating command still fails the tape.
+# The tape types the scratch XDG_CONFIG_HOME and XDG_RUNTIME_DIR itself
+# ($HOME/.config, $HOME/run): VHS's browser fails with them set.
 run_tape() {
 	local name="$1"; shift
 	local dir="$SCRATCH_ROOT/$name"
@@ -107,11 +124,16 @@ run_tape() {
 	HOME_DIR="$dir/home"; SHIM_LOG="$dir/shim.log"; TXT="$E2E/$name.txt"
 	mkdir -p "$HOME_DIR" "$shims"; : >"$SHIM_LOG"
 	# SEED_USER_CACHE=1: a ~/.cache with something in it (a row to tick).
+	mkdir -p "$HOME_DIR/run"; chmod 700 "$HOME_DIR/run"
+	if [[ -n "${UPDATERS_JSON:-}" ]]; then
+		mkdir -p "$HOME_DIR/.config/archmaid"
+		printf '%s\n' "$UPDATERS_JSON" >"$HOME_DIR/.config/archmaid/updaters.json"
+	fi
 	if [[ -n "${SEED_USER_CACHE:-}" ]]; then
 		mkdir -p "$HOME_DIR/.cache/app"
 		head -c 1048576 /dev/urandom >"$HOME_DIR/.cache/app/blob"
 	fi
-	for c in "${SHIMMED[@]}"; do ln -s "$E2E/shim.sh" "$shims/$c"; done
+	for c in "${SHIMMED[@]}" "${UPDATER_SHIMS[@]}"; do ln -s "$E2E/shim.sh" "$shims/$c"; done
 	# SHIM_UPDATERS=name,name (a VAR=VALUE the tape passes): one more shim
 	# link per updater, so the shim's generic updater branch answers it
 	# (shim.sh). Names are checked: they become file names in the shim dir.
@@ -123,7 +145,7 @@ run_tape() {
 			[[ -e "$shims/$u" ]] || ln -s "$E2E/shim.sh" "$shims/$u"
 		done
 	done
-	for c in "${SHIMMED[@]}"; do
+	for c in "${SHIMMED[@]}" "${UPDATER_SHIMS[@]}"; do
 		[[ "$(PATH="$shims:$PATH" command -v "$c")" == "$shims/$c" ]] ||
 			fail "shim for $c does not shadow the real binary"
 	done
@@ -136,7 +158,7 @@ run_tape() {
 	# browser-retry.sh runs it once more only if VHS's headless browser
 	# never started (a runner flake, before the tape typed anything).
 	"$E2E/browser-retry.sh" env HOME="$HOME_DIR" XDG_STATE_HOME="$HOME_DIR/.local/state" \
-		PATH="$shims:$PATH" SHIM_LOG="$SHIM_LOG" ARCHMAID_AUR_HELPER=yay \
+		PATH="$shims:$PATH" SHIM_LOG="$SHIM_LOG" ARCHMAID_AUR_HELPER=yay ARCHMAID_UPDATERS=none ZSH= \
 		HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
 		ALL_PROXY=http://127.0.0.1:9 $(cover_env "$dir/cover") "$@" \
 		vhs "e2e/$name.tape"
@@ -145,20 +167,6 @@ run_tape() {
 	# read-only questions are split off into HEALTH_LOG, so every tape's
 	# assertions about the shim log are about its own action.
 	HEALTH_LOG="$dir/shim.health"
-	# The one topgrade call a tape may make: the version question that picks
-	# the no-retry flag (shim.sh). Split off like the health checks; any other
-	# topgrade call stays in SHIM_LOG for the MUTATING check below.
-	TOPGRADE_LOG="$dir/shim.topgrade"
-	grep -E '^topgrade --version$' "$SHIM_LOG" >"$TOPGRADE_LOG" || true
-	grep -vE '^topgrade --version$' "$SHIM_LOG" >"$SHIM_LOG.rest" || true
-	mv "$SHIM_LOG.rest" "$SHIM_LOG"
-	# A dry run prints the argv it would run: it must carry the flag the shim's
-	# topgrade version accepts (the shim itself refuses the wrong one when run).
-	if [[ -f "$TXT" ]] && grep -q 'would run: topgrade' "$TXT"; then
-		local tv="${SHIM_TOPGRADE_VERSION:-18.0.0}"
-		if ((${tv%%.*} >= 18)); then refuse "$TXT" 'topgrade.* --no-retry' "$name: the dry run names --no-retry, which topgrade $tv rejects"
-		elif ((${tv%%.*} < 17)); then refuse "$TXT" 'topgrade.* --no-ask-retry' "$name: the dry run names --no-ask-retry, which topgrade $tv rejects"; fi
-	fi
 	grep -E '^(timedatectl|busctl|coredumpctl|pacman-conf) |^systemctl (--user )?--failed ' "$SHIM_LOG" >"$HEALTH_LOG" || true
 	grep -vE '^(timedatectl|busctl|coredumpctl|pacman-conf) |^systemctl (--user )?--failed ' "$SHIM_LOG" >"$SHIM_LOG.rest" || true
 	mv "$SHIM_LOG.rest" "$SHIM_LOG"
@@ -166,7 +174,8 @@ run_tape() {
 		# sudo is allowed only in its two read-only forms: the ticket probe and
 		# Repair's root recheck (the shim only logs them and prints canned output).
 		if [[ $c == sudo ]]; then
-			if grep '^sudo ' "$SHIM_LOG" | grep -qvE '^sudo -n (-v|pacman -Qkq --color never -- )'; then
+			# A real run (REAL_RUN) also drops its ticket at exit: sudo -k.
+			if grep '^sudo ' "$SHIM_LOG" | grep -qvE "^sudo -n (-v|pacman -Qkq --color never -- )${REAL_RUN:+|^sudo -k\$}"; then
 				echo "--- shim log ---"; cat "$SHIM_LOG"
 				fail "$name: sudo was invoked for more than the ticket probe and the Qkq recheck"
 			fi
@@ -180,6 +189,15 @@ run_tape() {
 			fi
 			continue
 		fi
+		# A real run (REAL_RUN) starts the system update, the one yay or paru
+		# call there is: -Syu (the shim checks its menu flags).
+		if [[ -n "${REAL_RUN:-}" && ( $c == yay || $c == paru ) ]]; then
+			if grep "^$c " "$SHIM_LOG" | grep -qv "^$c -Syu "; then
+				echo "--- shim log ---"; cat "$SHIM_LOG"
+				fail "$name: $c was invoked for more than the system update"
+			fi
+			continue
+		fi
 		if grep -q "^$c " "$SHIM_LOG"; then
 			echo "--- shim log ---"; cat "$SHIM_LOG"
 			fail "$name: mutating command $c was invoked"
@@ -188,7 +206,14 @@ run_tape() {
 	# Every tape is a dry run, which never refreshes the widget's update
 	# count. The real refresh starts the user unit and, if that fails, runs
 	# the installed check by absolute path, which no shim here can catch.
-	refuse "$SHIM_LOG" '^systemctl --user ' "$name: the widget's update check was started"
+	# (A real run does refresh it, through the shim: the one systemctl call.)
+	if [[ -n "${REAL_RUN:-}" ]]; then
+		if grep '^systemctl --user ' "$SHIM_LOG" | grep -qv '^systemctl --user restart --no-block archmaid-updates-check.service$'; then
+			cat "$SHIM_LOG"; fail "$name: systemctl --user was used for more than the widget refresh"
+		fi
+	else
+		refuse "$SHIM_LOG" '^systemctl --user ' "$name: the widget's update check was started"
+	fi
 	# A shim that caught the run asking or answerable (shim.sh's SHIM_FAIL:
 	# a system update without --noconfirm or a menu-closing flag, a SHIM_ASKS
 	# step that read stdin or /dev/tty) fails the tape, whatever the tape saw.

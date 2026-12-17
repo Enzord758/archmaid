@@ -13,7 +13,7 @@ line="$name"
 for a in "$@"; do line+=" $a"; done
 printf '%s\n' "$line" >>"${SHIM_LOG:?SHIM_LOG unset}"
 
-# --- The update shims (#325: archmaid's own updater; topgrade is on its way out) ---
+# --- The update shims (#325): archmaid's own system update and its updaters ---
 #
 # key is the name as an environment-variable suffix (a name like cargo-update
 # has no valid variable name): non-alphanumerics become _.
@@ -31,10 +31,13 @@ shim_fail() {
 }
 
 # canned: print SHIM_OUT_<key> and exit SHIM_EXIT_<key> (default 0): what an
-# updater run does in a tape.
+# updater run does in a tape. SHIM_SLEEP_<key>=SECONDS makes it hang that long
+# first (a step's Timeout tape): the process IS the sleep, so the SIGINT that
+# stops a timed-out step ends it at once and nothing is left behind.
 canned() {
-	local o="SHIM_OUT_$key" e="SHIM_EXIT_$key"
+	local o="SHIM_OUT_$key" e="SHIM_EXIT_$key" z="SHIM_SLEEP_$key"
 	[[ -n "${!o:-}" ]] && printf '%s\n' "${!o}"
+	[[ -n "${!z:-}" ]] && exec sleep "${!z}"
 	exit "${!e:-0}"
 }
 
@@ -98,6 +101,9 @@ sysupgrade_check() { # helper ARGS...
 	local helper="$1" miss=() m; shift
 	has_arg --noconfirm "$@" || miss+=(--noconfirm)
 	has_arg --confirm "$@" && miss+=("(--confirm must not be given)")
+	# SHIM_SYSUPGRADE_REQUIRE=FLAG: one more flag the update must carry. A tape
+	# sets one archmaid does not give, to prove a missing flag fails the tape.
+	[[ -z "${SHIM_SYSUPGRADE_REQUIRE:-}" ]] || has_arg "$SHIM_SYSUPGRADE_REQUIRE" "$@" || miss+=("$SHIM_SYSUPGRADE_REQUIRE")
 	case "$helper" in
 	yay)
 		for m in clean diff edit; do
@@ -160,33 +166,6 @@ paccache)
 				"==> finished dry run: 2 candidates (disk space saved: 412.50 MiB)"
 		fi
 	fi
-	;;
-topgrade)
-	# Behaves as the topgrade version in SHIM_TOPGRADE_VERSION (default 18.0.0,
-	# what the owner has) and, like its clap parser, refuses a flag that version
-	# lacks: --no-retry from 18 on, --no-ask-retry before 17. archmaid asks
-	# `--version` once when it builds a queue; run.sh allows that and nothing else.
-	v="${SHIM_TOPGRADE_VERSION:-18.0.0}"
-	major="${v%%.*}"
-	# SHIM_TOPGRADE_NOTICE=1: the first run after a major upgrade (#317). Like
-	# topgrade 17.1+, it shows its breaking changes and asks on the terminal,
-	# which a run without one answers with os error 6, unless
-	# TOPGRADE_SKIP_BRKC_NOTIFY=true. (--version never gets that far.)
-	if [[ -n "${SHIM_TOPGRADE_NOTICE:-}" && "${TOPGRADE_SKIP_BRKC_NOTIFY:-}" != true && " $* " != *" --version "* ]]; then
-		echo "Topgrade v$major Breaking Changes"
-		echo "Continue? (Y)es/(N)oError:"
-		echo "   0: No such device or address (os error 6)"
-		exit 1
-	fi
-	for a in "$@"; do
-		case "$a" in
-		--version) echo "topgrade $v"; exit 0 ;;
-		--no-retry)
-			if ((major >= 18)); then echo "error: unexpected argument '--no-retry' found" >&2; exit 2; fi ;;
-		--no-ask-retry)
-			if ((major < 17)); then echo "error: unexpected argument '--no-ask-retry' found" >&2; exit 2; fi ;;
-		esac
-	done
 	;;
 pacman)
 	case "$*" in
