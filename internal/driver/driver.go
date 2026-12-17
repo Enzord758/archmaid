@@ -200,6 +200,9 @@ type Driver struct {
 	// goroutine while the loop owns children.
 	detachedMu sync.Mutex
 	detached   []*proc.Child
+	// timedOut: the children Step.Timeout stopped, whose group teardown
+	// waits for like the ones an abort stopped (under detachedMu).
+	timedOut []*proc.Child
 
 	root   context.Context // every worker's; cancelled at teardown
 	cancel context.CancelFunc
@@ -738,6 +741,12 @@ func (d *Driver) teardown(asked bool) {
 	// A detached child's group outlives the child until its Stop has
 	// SIGKILLed what is left of it, at most KillGrace after the Stop.
 	for _, c := range d.stopped {
+		<-c.GroupStopped()
+	}
+	d.detachedMu.Lock()
+	timedOut := slices.Clone(d.timedOut)
+	d.detachedMu.Unlock()
+	for _, c := range timedOut {
 		<-c.GroupStopped()
 	}
 	// Every poster has returned; what they queued and the loop never took

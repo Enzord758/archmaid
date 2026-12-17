@@ -224,6 +224,9 @@ func (m *model) applyEvent(ev engine.Event) tea.Cmd {
 		}
 	case engine.StepDone:
 		m.queue[ev.Index].status = ev.Status
+		if ev.Status == steps.Skipped {
+			m.queue[ev.Index].reason = ev.Err
+		}
 		switch ev.Status {
 		case steps.Failed:
 			m.errs++

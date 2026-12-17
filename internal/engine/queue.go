@@ -621,7 +621,15 @@ func (s *Session) stepResult(o *Output, in StepResult) {
 		// a newline swallows it rather than leaving its tail on a line (L7).
 		s.output(o, strings.Split(sanitize.String(strings.TrimRight(res.Output, "\n"), s.outMode), "\n"))
 	}
-	s.settle(o, outcome(res.Err), errText(res.Err))
+	skip := ""
+	if res.Err == nil {
+		skip = sanitize.OneLine(res.Skip)
+	}
+	if skip != "" {
+		s.settle(o, steps.Skipped, skip)
+	} else {
+		s.settle(o, outcome(res.Err), errText(res.Err))
+	}
 	if res.Err == nil && res.InsertNext != nil {
 		next := *res.InsertNext
 		r.plan = slices.Insert(r.plan, r.cur+1, slot{step: next})
@@ -636,7 +644,11 @@ func (s *Session) stepResult(o *Output, in StepResult) {
 	case res.ConfirmNext == "" && res.Commit != nil:
 		o.effect(RunHook{Seq: s.seq(), Step: st.step.ID, Fn: res.Commit})
 	}
-	s.logDone(o, res.Err)
+	if skip != "" {
+		s.logSkipped(o, skip)
+	} else {
+		s.logDone(o, res.Err)
+	}
 	s.advance(o)
 }
 
@@ -688,6 +700,20 @@ func (s *Session) logDone(o *Output, err error) {
 	case st.AlwaysLog:
 		s.log(o, st.LogCategory(), "OK", st.LogLabel, body.String())
 	}
+}
+
+// logSkipped writes the SKIP entry of the step that just ended Skipped at
+// run time (steps.Result.Skip), with its reason in the label and its output
+// as the body; every run logs it, a dry run's into the dry-run log.
+func (s *Session) logSkipped(o *Output, reason string) {
+	r := s.run
+	st := r.plan[r.cur].step
+	body := strings.Join(r.out, "\n")
+	if len(r.out) > 0 {
+		body += "\n"
+	}
+	r.out, r.childRun = nil, 0
+	s.log(o, st.LogCategory(), "SKIP", st.LogLabel+" ("+reason+")", body)
 }
 
 // settle gives the current step its final status, counted in the run's

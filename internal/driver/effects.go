@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/Enzord758/archmaid/internal/engine"
@@ -165,9 +167,19 @@ func (d *Driver) startStep(e engine.StartStep) {
 			run = func(ctx context.Context, _ steps.Env) steps.Result { return p.Run(ctx) }
 		}
 		d.goRun(func() {
-			res, failed := runStep(run, ctx, e.Env)
+			// Step.Timeout is the step's deadline: its ctx expires, and a
+			// step that failed with it has run out of time.
+			runCtx := ctx
+			if st.Timeout > 0 {
+				var stop context.CancelFunc
+				runCtx, stop = context.WithTimeout(ctx, st.Timeout)
+				defer stop()
+			}
+			res, failed := runStep(run, runCtx, e.Env)
 			if failed != nil {
 				d.report(failed)
+			} else if res.Err != nil && st.Timeout > 0 && ctx.Err() == nil && errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+				res.Err = &TimeoutError{After: st.Timeout}
 			}
 			d.post(msg{in: engine.StepResult{Seq: e.Seq, Result: res}})
 		})
@@ -208,7 +220,7 @@ func (d *Driver) startStep(e engine.StartStep) {
 			d.detachedMu.Unlock()
 		}
 	}
-	d.goRun(func() { d.pump(e.Seq, ch) })
+	d.goRun(func() { d.pump(e.Seq, ch, c, st) })
 }
 
 // stopChild stops c (proc.Child.Stop); a detached one is kept so teardown
@@ -231,20 +243,70 @@ func runStep(run func(context.Context, steps.Env) steps.Result, ctx context.Cont
 	return run(ctx, env), nil
 }
 
+// TimeoutError is the Err of a step that ran past its Step.Timeout and was
+// stopped for it.
+type TimeoutError struct{ After time.Duration }
+
+func (e *TimeoutError) Error() string { return "timed out after " + e.After.String() }
+
 // pump streams a child's output to the loop, sanitized, up to its done
 // (StepExited). It always runs to the done, after a Stop too: that is how
-// the child is known to be reaped.
-func (d *Driver) pump(seq uint64, ch <-chan proc.Msg) {
+// the child is known to be reaped. It also applies the step's own exit
+// rules to the done: an exit code in Step.OKExit is no error, and a child
+// stopped by Step.Timeout fails with a *TimeoutError, whatever it exited
+// with.
+func (d *Driver) pump(seq uint64, ch <-chan proc.Msg, c *proc.Child, st steps.Step) {
+	var timedOut atomic.Bool
+	if c != nil && st.Timeout > 0 {
+		done := make(chan struct{})
+		defer close(done)
+		d.goRun(func() {
+			t := time.NewTimer(st.Timeout)
+			defer t.Stop()
+			select {
+			case <-t.C:
+				timedOut.Store(true)
+				// The same stop an abort gives: SIGINT, SIGKILL after the
+				// grace (the whole group for a detached child). Teardown
+				// waits for that group (d.timedOut).
+				d.detachedMu.Lock()
+				if d.cfg.Detach {
+					d.timedOut = append(d.timedOut, c)
+				}
+				d.detachedMu.Unlock()
+				c.Stop()
+			case <-done:
+			case <-d.stop:
+			}
+		})
+	}
 	for {
 		b, _ := proc.Next(ch, nil, proc.BatchMax) // no quit channel: Next waits for the done
 		if len(b.Lines) > 0 {
 			d.post(msg{in: engine.StepOutput{Seq: seq, Lines: clean(b.Lines), Replace: b.Replace}})
 		}
 		if b.Done {
-			d.post(msg{in: engine.StepExited{Seq: seq, Err: b.Err}})
+			d.post(msg{in: engine.StepExited{Seq: seq, Err: exitErr(b.Err, st, timedOut.Load())}})
 			return
 		}
 	}
+}
+
+// exitErr is a child's exit error err as its step sees it: nil for an exit
+// code the step accepts (Step.OKExit), a *TimeoutError for a child that was
+// stopped for running past Step.Timeout, else err itself.
+func exitErr(err error, st steps.Step, timedOut bool) error {
+	if err == nil {
+		return nil
+	}
+	if timedOut {
+		return &TimeoutError{After: st.Timeout}
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() > 0 && slices.Contains(st.OKExit, exit.ExitCode()) {
+		return nil
+	}
+	return err
 }
 
 // clean sanitizes raw output lines, keeping SGR colour (StepOutput's

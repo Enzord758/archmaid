@@ -124,6 +124,22 @@ func TestChecklistRendersAllStatuses(t *testing.T) {
 	}
 }
 
+// TestChecklistShowsTheSkipReason: a step that ended Skipped at run time
+// (steps.Result.Skip) shows why after "skipped"; a declined one has no reason.
+func TestChecklistShowsTheSkipReason(t *testing.T) {
+	m := fixedModel()
+	m.queue = []stepState{
+		{step: steps.Step{Title: "flatpak", LogLabel: "flatpak"}, status: steps.Skipped, reason: "flatpak is not installed"},
+		{step: steps.Step{Title: "declined", LogLabel: "declined"}, status: steps.Skipped},
+	}
+	out := m.checklist()
+	for _, want := range []string{"– flatpak (skipped: flatpak is not installed)", "– declined (skipped)"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("checklist missing %q, got:\n%s", want, out)
+		}
+	}
+}
+
 // ── system status / refresh wiring ──────────────────────────────────────────────
 
 // TestSystemStatusFormat: the status line always carries its three labels,

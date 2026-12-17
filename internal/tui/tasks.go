@@ -20,6 +20,9 @@ type stepState struct {
 	step   steps.Step // the plan as the checklist and confirms read it (planned)
 	status steps.Status
 	plan   engine.PlanStep
+	// reason is why a step that ran ended Skipped (steps.Result.Skip), shown
+	// after "skipped" in the checklist; "" for every other step.
+	reason string
 }
 
 // stepWaitDelay is how long a step's output pipe is still read after its

@@ -76,7 +76,9 @@ type StepStarted struct {
 // StepDone: the step finished, or was settled without running. Status is
 // steps.OK, Failed, Skipped or AuthRefused (never Aborted: an abort ends a
 // step with the Aborted event instead). Err is the failure, sanitized and
-// one line, or "".
+// one line, or "". For a Skipped step that was skipped at run time
+// (steps.Result.Skip) Err is the reason instead, and for an AuthRefused one
+// the refusal's detail, if any.
 type StepDone struct {
 	ID      string
 	Index   int

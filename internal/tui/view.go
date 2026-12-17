@@ -229,7 +229,11 @@ func (m model) checklistWhere(keep func(stepState) bool) string {
 		case steps.Failed:
 			glyph, text = stepFailStyle.Render("✖"), stepFailStyle.Render(st.step.Title+" failed")
 		case steps.Skipped, steps.AuthRefused, steps.Aborted:
-			glyph, text = stepSkipStyle.Render("–"), stepSkipStyle.Render(st.step.Title+" (skipped)")
+			why := "skipped"
+			if st.reason != "" {
+				why += ": " + st.reason
+			}
+			glyph, text = stepSkipStyle.Render("–"), stepSkipStyle.Render(st.step.Title+" ("+why+")")
 		}
 		b.WriteString(glyph + " " + text + "\n")
 	}

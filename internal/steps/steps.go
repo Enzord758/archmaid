@@ -8,6 +8,7 @@ package steps
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/Enzord758/archmaid/internal/logstore"
 )
@@ -31,6 +32,20 @@ type Step struct {
 	// output into the pipe. A sudo resets it for the command it runs as
 	// root. Nil for most steps.
 	Env []string
+
+	// OKExit are exit codes, besides 0, that count as success for a child
+	// step (an updater that exits 2 for "nothing to do", say): the step ends
+	// OK and its log entry is an OK one. Any other nonzero exit, and a
+	// signal, still fails it. Unused by in-process steps (they return a
+	// Result) and by steps run through the root helper.
+	OKExit []int
+	// Timeout, if positive, bounds how long the step may run: when it has
+	// run that long it is stopped the way an abort stops it (SIGINT, then
+	// SIGKILL after the grace; a detached child's whole group), and the step
+	// ends Failed with a "timed out after ..." error. An in-process step's
+	// ctx gets the deadline. Zero means no bound. A step that exits OK at
+	// the very moment the timer fires stays OK.
+	Timeout time.Duration
 
 	// Confirm, if set, is asked before the step runs. Optional decides what a
 	// "no" means: skip just this step (Optional) vs. abort the whole queue.
@@ -177,6 +192,13 @@ type Result struct {
 	// into the queue when the result is taken (the orphan probe's removal);
 	// it carries its own Confirm.
 	InsertNext *Step
+	// Skip, if set on a result without Err, ends the step Skipped instead
+	// of OK, with this text as the reason: the checklist shows it and a
+	// SKIP entry with it goes to the step's log (for an updater whose
+	// program is not installed, say). Output is still shown. Like any step
+	// that did not end OK, it stops a Packages run's later steps and keeps
+	// later steps' Env.PriorOK false. Ignored when Err is set.
+	Skip string
 	// Audit, set only by the AUR audit step, is what its run report keeps
 	// of the outcome (internal/report). The engine ignores it.
 	Audit *AuditNote
