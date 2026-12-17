@@ -81,11 +81,11 @@ answers_none() {
 #  reads its answer with Logger.GetInput(defaultValue, noConfirm), which
 #  reads stdin unless a predetermined answer is set or --noconfirm is on; a
 #  configured answer_diff/answerclean/answeredit (config.json, init.lua) wins
-#  over the empty one --noconfirm gives, and "All" opens the pager. So a run
-#  names its answers itself: --answerclean None --answerdiff None
-#  --answeredit None (doc/yay.8; the CLI wins over init.lua, doc/lua.md), or
-#  turns a menu off with --cleanmenu=false / --diffmenu=false /
-#  --editmenu=false (doc/yay.8).
+#  over the empty one --noconfirm gives, and "All" opens the pager. A run
+#  therefore turns the three menus off: --cleanmenu=false --diffmenu=false
+#  --editmenu=false (doc/yay.8, "--cleanmenu=false"; the CLI wins over
+#  init.lua, doc/lua.md). The shim is strict on exactly these (lead decision
+#  #325): the --answer* forms are not accepted.
 #
 #  paru v2.2.1 (Morganamilo/paru, src/install.rs review(), src/upgrade.rs,
 #  man/paru.8): --noconfirm skips "Accept changes?" only in file-manager
@@ -101,7 +101,7 @@ sysupgrade_check() { # helper ARGS...
 	case "$helper" in
 	yay)
 		for m in clean diff edit; do
-			answers_none "--answer$m" "$@" || has_arg "--${m}menu=false" "$@" || miss+=("--answer$m None")
+			has_arg "--${m}menu=false" "$@" || miss+=("--${m}menu=false")
 		done ;;
 	paru)
 		has_arg --skipreview "$@" || miss+=(--skipreview)

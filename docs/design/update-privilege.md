@@ -131,9 +131,10 @@ a hang or an error. `--noconfirm` is necessary but not sufficient:
 - **yay v13.1.0** (`pkg/text/input.go` `GetInput`, `pkg/menus/menu.go`): a menu
   reads stdin unless a predetermined answer is set or `--noconfirm`; a configured
   `answerdiff`/`answerclean`/`answeredit` beats the empty answer `--noconfirm`
-  gives, and `All` opens the pager. So the argv names the answers itself:
-  `--answerclean None --answerdiff None --answeredit None` (doc/yay.8; menu
-  switches `--cleanmenu=false` etc. also work). `--noconfirm` is also a flag of its own.
+  gives, and `All` opens the pager. So the argv closes the menus itself:
+  `--cleanmenu=false --diffmenu=false --editmenu=false` (doc/yay.8; the CLI wins
+  over init.lua, doc/lua.md), plus `--noconfirm`. The shim is strict on exactly
+  these (the `--answer*` forms are not accepted).
 - **paru v2.2.1** (`src/install.rs` `review()`, `src/upgrade.rs`, man/paru.8):
   `--noconfirm` skips only the file-manager review's "Accept changes?"; the
   default review still pipes PKGBUILD diffs through a pager, so `--skipreview`;

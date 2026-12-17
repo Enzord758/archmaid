@@ -36,20 +36,21 @@ expect() {
 	fi
 }
 
-YAY=(--noconfirm --answerclean None --answerdiff None --answeredit None)
+YAY=(--noconfirm --cleanmenu=false --diffmenu=false --editmenu=false)
 PARU=(--noconfirm --skipreview --noupgrademenu)
 
-# yay -Syu: --noconfirm and an answer (or a closed menu) for each of its menus.
+# yay -Syu: --noconfirm and each of its three menus closed.
 run yay-ok -- yay -Syu "${YAY[@]}";                                    expect yay-ok 0
-run yay-forms -- yay -Syu --noconfirm --answerclean=none --diffmenu=false --answeredit None; expect yay-forms 0
-run yay-noconfirm -- yay -Syu --answerclean None --answerdiff None --answeredit None
+run yay-noconfirm -- yay -Syu --cleanmenu=false --diffmenu=false --editmenu=false
 expect yay-noconfirm 97 'missing: --noconfirm'
 run yay-menus -- yay -Syu --noconfirm
-expect yay-menus 97 'missing: --answerclean None --answerdiff None --answeredit None'
-run yay-one-menu -- yay -Syu --noconfirm --answerclean None --answerdiff None
-expect yay-one-menu 97 'missing: --answeredit None$'
-run yay-answer-all -- yay -Syu --noconfirm --answerclean None --answerdiff All --answeredit None
-expect yay-answer-all 97 'missing: --answerdiff None$'
+expect yay-menus 97 'missing: --cleanmenu=false --diffmenu=false --editmenu=false'
+run yay-one-menu -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false
+expect yay-one-menu 97 'missing: --editmenu=false$'
+run yay-answer-forms -- yay -Syu --noconfirm --answerclean None --answerdiff None --answeredit None
+expect yay-answer-forms 97 'missing: --cleanmenu=false'
+run yay-menu-true -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=true --editmenu=false
+expect yay-menu-true 97 'missing: --diffmenu=false$'
 run yay-confirm -- yay -Syu "${YAY[@]}" --confirm
 expect yay-confirm 97 'must not be given'
 run yay-syyu -- yay -Syyu --noconfirm;                                 expect yay-syyu 97
