@@ -147,8 +147,9 @@ type Config struct {
 // Wiring makes the GUI's real Drivers. It owns the askpass Server; Close
 // it after the last Driver is closed.
 type Wiring struct {
-	cfg Config
-	srv *privilege.Server
+	cfg  Config
+	srv  *privilege.Server
+	deny *privilege.DenyDir
 
 	// deleting counts downloads deletions (and their pending abort
 	// records) still in flight; Close waits for them.
@@ -163,6 +164,14 @@ type Wiring struct {
 // and fails cleanly instead of prompting on a terminal there isn't.
 func Start(cfg Config) *Wiring {
 	w := &Wiring{cfg: cfg}
+	// The refusing sudo/su/pkexec directory of the user-level (updater)
+	// steps: one per session, with askpass off too. nil on failure; the
+	// ticket drop and the root-launcher refusal are the other layers.
+	runtimeDir := cfg.RuntimeDir
+	if runtimeDir == "" {
+		runtimeDir = os.Getenv("XDG_RUNTIME_DIR")
+	}
+	w.deny, _ = privilege.NewDenyDir(runtimeDir)
 	if cfg.NoAskpass {
 		return w
 	}
@@ -192,13 +201,14 @@ func (w *Wiring) Askpass() bool { return w.srv != nil }
 func (w *Wiring) Close() {
 	w.deleting.Wait()
 	w.srv.Close()
+	w.deny.Close()
 }
 
 // CloseAskpass closes the askpass Server at once (its socket and wrapper
 // go with its private directory), without waiting for anything: for a
 // forced exit, which skips Close. Close may still follow; it is a no-op
 // for the Server then.
-func (w *Wiring) CloseAskpass() { w.srv.Close() }
+func (w *Wiring) CloseAskpass() { w.srv.Close(); w.deny.Close() }
 
 // Options is the base of every run's engine.Options: the polkit flow and a
 // complete actions.Env (Validate passes). The Settings page applies dry
@@ -219,7 +229,7 @@ func (w *Wiring) New(o engine.Options) engine.Driver {
 	store := w.store(o.DryRun)
 	o.Env = w.env(o.Env, o.DryRun, store)
 	deps := driver.Deps{
-		Priv: privilege.Sudo{},
+		Priv: privilege.Sudo{DenyDir: w.deny.Path()},
 		Log:  store,
 		// The run's own store: the prefetched audit logs where the rest
 		// of the run does.
@@ -252,7 +262,7 @@ func (w *Wiring) New(o engine.Options) engine.Driver {
 	agents := make(chan driver.AgentPrompt)
 	deps.Agent, deps.Helper = agents, w.helper(agents)
 	if w.srv != nil {
-		deps.Priv = privilege.Sudo{Wrapper: w.srv.Wrapper()}
+		deps.Priv = privilege.Sudo{Wrapper: w.srv.Wrapper(), DenyDir: w.deny.Path()}
 		deps.Askpass = w.srv.Requests()
 	}
 	return driver.New(engine.New(o), deps)
