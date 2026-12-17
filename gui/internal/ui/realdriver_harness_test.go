@@ -97,7 +97,9 @@ func startRealWiring(fail func(string, ...any)) *realdriver.Wiring {
 			case "sudo":
 				in.Exe = "/usr/bin/sudo"
 			case "topgrade":
-				in.Exe = "/usr/bin/topgrade"
+				// topgrade is no kept caller since #325: the shim that
+				// stands for the update step's program is yay's stand-in.
+				in.Exe = "/usr/bin/yay"
 			case "yay":
 				in.Exe = "/usr/bin/yay"
 			}

@@ -217,7 +217,7 @@ func TestSudoCommandFlag(t *testing.T) {
 		{"/w", []string{"sudo", "paccache", "-r"}, true, []string{"-A", "paccache", "-r"}},
 		{"", []string{"sudo", "paccache", "-r"}, true, []string{"-n", "paccache", "-r"}},
 		{"/w", []string{"sudo", "pacman", "-Qkq"}, false, []string{"-n", "pacman", "-Qkq"}},
-		{"/w", []string{"topgrade", "-y", "--no-ask-retry"}, true, []string{"-y", "--no-ask-retry"}},
+		{"/w", []string{"yay", "-Syu", "--noconfirm"}, true, []string{"-Syu", "--noconfirm"}},
 		{"/w", []string{"yay", "-n"}, false, []string{"-n"}},
 	} {
 		spec := Sudo{Wrapper: c.wrapper}.Command(c.argv, c.needsPriv)
@@ -261,7 +261,7 @@ func TestSudoCommandEnvCarriesAskpassOnlyWhenPrivileged(t *testing.T) {
 
 	wrapper := "/run/user/1000/archmaid-askpass-x/askpass.sh"
 	s := Sudo{Wrapper: wrapper}
-	if got := askpassVals(s.Command([]string{"topgrade"}, true).Env); len(got) != 1 || got[0] != wrapper {
+	if got := askpassVals(s.Command([]string{"yay", "-Syu"}, true).Env); len(got) != 1 || got[0] != wrapper {
 		t.Fatalf("privileged command SUDO_ASKPASS = %v, want [%s]", got, wrapper)
 	}
 	if got := askpassVals(s.Command([]string{"yay"}, false).Env); len(got) != 0 {

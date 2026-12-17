@@ -8,17 +8,13 @@ import (
 
 // TestPeerVerifyAURHelpers: paru is vetted exactly as yay is. The same tree
 // with paru as sudo's caller passes every Verify check, and the chain it
-// reports is the one the kept password answers (topgrade and the helper's
-// package path); a paru that is not /usr/bin/paru is verified like any other
+// reports is the one the kept password answers (the helper's
+// package path, the step's child itself); a paru that is not /usr/bin/paru is verified like any other
 // caller (it is in the step's tree) but never gets the kept password; a
 // process outside the step's tree is refused whatever it is called.
 func TestPeerVerifyAURHelpers(t *testing.T) {
 	treeWith := func(comm, exe string) map[int]proc.Info {
-		tree := fakeTree()
-		c := tree[fakeCallerPid]
-		c.Comm, c.Exe = comm, exe
-		tree[fakeCallerPid] = c
-		return tree
+		return directTree(comm, exe)
 	}
 	for _, c := range []struct {
 		name, comm, exe string
@@ -43,9 +39,9 @@ func TestPeerVerifyAURHelpers(t *testing.T) {
 	}
 	// paru outside the step's tree gets nothing, as yay would not.
 	tree := treeWith("paru", "/usr/bin/paru")
-	c := tree[fakeCallerPid]
+	c := tree[fakeSudoPid]
 	c.PPid = 1
-	tree[fakeCallerPid] = c
+	tree[fakeSudoPid] = c
 	if _, err := verifyPeer(helperPeer(), fakeStepPid, 100, fakeOptions(tree)); err == nil {
 		t.Error("a paru outside the step's process tree was verified")
 	}

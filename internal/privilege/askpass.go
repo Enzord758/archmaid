@@ -29,7 +29,7 @@ import (
 // stored.
 //
 // The wrapper's path reaches only the steps that use sudo (Sudo.Env). Those
-// still include topgrade, and with it every AUR build script, so a request is
+// still include the AUR helper, and with it every AUR build script, so a request is
 // answered only from archmaid's own helper, run by sudo, inside the running
 // step's process tree (Request.Verify), and only once su has accepted the
 // password (Request.Answer). Answer enforces the first itself: it refuses a
@@ -486,8 +486,8 @@ type Requester struct {
 }
 
 // keptCallers are the programs the GUI's kept password (KeptPassword) may
-// answer a sudo for: topgrade, the step, and the AUR helper it runs, paru or
-// yay (internal/aurhelper: the two it supports, topgrade's own pair). Only
+// answer a sudo for: the step's program, which is the AUR helper, paru or
+// yay (internal/aurhelper: the two it supports). Only
 // these absolute paths, as the kernel reports a process's real binary
 // (/proc/<pid>/exe): a paru or yay found elsewhere on PATH, whatever it is
 // called, is not one. pacman never runs sudo (it runs as root under it), and
@@ -496,9 +496,8 @@ type Requester struct {
 // password. Adding a helper here is a security decision: it can ask for the
 // password and is trusted to ask only for what it is running.
 var keptCallers = map[string]bool{
-	"/usr/bin/topgrade": true,
-	"/usr/bin/paru":     true,
-	"/usr/bin/yay":      true,
+	"/usr/bin/paru": true,
+	"/usr/bin/yay":  true,
 }
 
 // KeptMayAnswer reports whether the kept password may answer this request:
@@ -518,7 +517,7 @@ func (r Requester) KeptMayAnswer() bool {
 
 // verifyPeer decides whether a request from peer may have the password
 // (Request.Verify). Anything that inherited SUDO_ASKPASS can connect — under
-// topgrade that includes every AUR build script — so the peer must be:
+// the AUR helper that includes every AUR build script — so the peer must be:
 //
 //   - running as our uid;
 //   - still the process that connected (same start time as at accept: its pid

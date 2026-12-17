@@ -45,7 +45,7 @@ const (
 )
 
 // keepRig is a run of one long NeedsPriv step (a real child, which the
-// fake process table calls /usr/bin/topgrade) under a Driver that keeps
+// fake process table calls /usr/bin/yay) under a Driver that keeps
 // the run's password, with the fake process table around it: helperPid
 // under sudoPid and helperPid2 under sudoPid2 in the child's session, both
 // sudos run by the step itself; helperPid3 under sudoPid again; foreignPid
@@ -121,7 +121,7 @@ func newKeepRig(t *testing.T, deps Deps) *keepRig {
 		case sudoPid2:
 			return proc.Info{PPid: pid, Start: s + 11, Exe: "/usr/bin/sudo"}, nil
 		case pid:
-			return proc.Info{PPid: 1, Start: s, Exe: "/usr/bin/topgrade", Session: pid}, nil
+			return proc.Info{PPid: 1, Start: s, Exe: "/usr/bin/yay", Session: pid}, nil
 		}
 		return proc.Info{}, errors.New("no such process")
 	})
@@ -242,19 +242,19 @@ func TestKeepAnswersTheRunsSudo(t *testing.T) {
 	}
 }
 
-// Only topgrade and the yay it runs may stand between the step and a sudo
-// the kept password answers: step (topgrade) → yay → sudo is answered
+// Only the update helper (yay or paru) may stand between the step and a sudo
+// the kept password answers: step (yay) → yay → sudo is answered
 // without asking; step → yay → makepkg → a PKGBUILD's bash → sudo gets the
 // user's dialog naming that bash, never the kept password, and keeps it
-// for topgrade's own sudo.
-func TestKeepOnlyTopgradeAndYay(t *testing.T) {
+// for the step's own sudo.
+func TestKeepOnlyTheUpdateHelper(t *testing.T) {
 	k := newKeepRig(t, Deps{})
 	k.capture()
 	viaYay := k.ask(helperYay)
 	if line := got(t, viaYay); line != "good\n" {
-		t.Fatalf("topgrade → yay → sudo got %q, want the kept password", line)
+		t.Fatalf("yay → yay → sudo got %q, want the kept password", line)
 	}
-	k.noPrompt("topgrade → yay → sudo")
+	k.noPrompt("yay → yay → sudo")
 	deep := k.ask(helperDeep)
 	p := k.prompt()
 	if p.Requester != "/usr/bin/bash (pid "+strconv.Itoa(bashPid)+")" {
@@ -267,9 +267,9 @@ func TestKeepOnlyTopgradeAndYay(t *testing.T) {
 	if !k.d.keep.Has() {
 		t.Fatal("a refused-to-answer chain dropped the kept password")
 	}
-	own := k.ask(helperPid2) // topgrade's own sudo
+	own := k.ask(helperPid2) // the step's own sudo
 	if line := got(t, own); line != "good\n" {
-		t.Fatalf("topgrade's own sudo got %q", line)
+		t.Fatalf("the step's own sudo got %q", line)
 	}
 }
 

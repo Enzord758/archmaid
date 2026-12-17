@@ -91,7 +91,8 @@ func TestCheckPasswordRunsSysbinSu(t *testing.T) {
 	}
 }
 
-// TestCommandRunsSysbin: a step's sudo and topgrade run from internal/sysbin;
+// TestCommandRunsSysbin: a step's sudo, yay and paru run from internal/sysbin;
+// topgrade does not (#325: it is no step's program, so no path is trusted for it);
 // the step still shows the names it gave (Display), and any other program
 // keeps its name.
 func TestCommandRunsSysbin(t *testing.T) {
@@ -109,7 +110,10 @@ func TestCommandRunsSysbin(t *testing.T) {
 	}{
 		{[]string{"sudo", "paccache", "-r"}, true, sysbin.Sudo, "sudo paccache -r", []string{"-A", "paccache", "-r"}},
 		{[]string{"sudo", "pacman", "-Qkq"}, false, sysbin.Sudo, "sudo pacman -Qkq", []string{"-n", "pacman", "-Qkq"}},
-		{[]string{"topgrade", "-y", "--no-ask-retry", "--disable", "hyprpm"}, true, sysbin.Topgrade, "topgrade -y --no-ask-retry --disable hyprpm", []string{"-y", "--no-ask-retry", "--disable", "hyprpm"}},
+		{[]string{"yay", "-Syu", "--noconfirm"}, true, sysbin.Yay, "yay -Syu --noconfirm", []string{"-Syu", "--noconfirm"}},
+		{[]string{"paru", "-Syu", "--noconfirm"}, true, sysbin.Paru, "paru -Syu --noconfirm", []string{"-Syu", "--noconfirm"}},
+		// topgrade is no longer mapped to sysbin.Topgrade: it keeps its name.
+		{[]string{"topgrade", "-y"}, true, "topgrade", "topgrade -y", []string{"-y"}},
 		{[]string{"yay", "-Sc", "--aur"}, false, sysbin.Yay, "yay -Sc --aur", []string{"-Sc", "--aur"}},
 		{[]string{"paru", "-Sc", "--noconfirm"}, true, sysbin.Paru, "paru -Sc --noconfirm", []string{"-Sc", "--noconfirm"}},
 		{[]string{"pikaur", "-Sc"}, false, "pikaur", "pikaur -Sc", []string{"-Sc"}},

@@ -256,8 +256,8 @@ func TestSudoEnvSudoDir(t *testing.T) {
 			t.Errorf("%+v.Env(%v): PATH %q, want %q", c.s, c.needsPriv, got, c.want)
 		}
 	}
-	if got := ChildPATH(both.Command([]string{"topgrade", "-y"}, true).Env, nil); got != "/w/bin:/a:/b" {
-		t.Errorf("topgrade's PATH = %q", got)
+	if got := ChildPATH(both.Command([]string{"yay", "-Syu"}, true).Env, nil); got != "/w/bin:/a:/b" {
+		t.Errorf("yay's PATH = %q", got)
 	}
 	os.Unsetenv("PATH")
 	if got := pathOf(both.Env(true)); !slices.Equal(got, []string{"/w/bin:/bin:/usr/bin"}) {

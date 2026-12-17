@@ -10,7 +10,7 @@ import (
 )
 
 // Who may have the password. Anything that inherited SUDO_ASKPASS can connect
-// to the socket — under topgrade that includes every AUR build script — so a
+// to the socket — under the AUR helper that includes every AUR build script — so a
 // request is answered only when it comes from archmaid's own helper, run by
 // sudo, inside the running step's process tree. Verify reads /proc through
 // sys.readProc, so these tests stand in a fake process table: wrong uid,
@@ -20,7 +20,7 @@ import (
 // Fake pids sit above the kernel's PID_MAX_LIMIT (2^22), so none can name a
 // real process.
 const (
-	fakeStepPid   = 5_000_100 // the running step: topgrade
+	fakeStepPid   = 5_000_100 // the running step (fakeTree: a wrapper; directTree: the AUR helper itself)
 	fakeCallerPid = 5_000_150 // yay, which runs sudo
 	fakeSudoPid   = 5_000_200
 	fakeHelperPid = 5_000_300 // archmaid --askpass, exec'd by the wrapper
@@ -34,14 +34,25 @@ const fakeUID = 1000
 // fakeExe is archmaid's binary in the fake process table.
 const fakeExe = "/usr/bin/archmaid"
 
-// fakeTree is the happy path, topgrade → yay → sudo → archmaid --askpass, as
-// a user sees it: sudo's exe link is unreadable (setuid root), but it runs
+// fakeTree is a two-level path, a step script → yay → sudo → archmaid --askpass,
+// as a user sees it (the kept password is not for this one: the script is no
+// kept caller; directTree is the update step's own): sudo's exe link is unreadable (setuid root), but it runs
 // with euid 0 under the name "sudo".
 func fakeTree() map[int]proc.Info {
 	return map[int]proc.Info{
-		fakeStepPid:   {PPid: 4_999_999, Start: 100, Comm: "topgrade", EUID: fakeUID, Exe: "/usr/bin/topgrade"},
+		fakeStepPid:   {PPid: 4_999_999, Start: 100, Comm: "sh", EUID: fakeUID, Exe: "/usr/bin/sh"},
 		fakeCallerPid: {PPid: fakeStepPid, Start: 200, Comm: "yay", EUID: fakeUID, Exe: "/usr/bin/yay"},
 		fakeSudoPid:   {PPid: fakeCallerPid, Start: 300, Comm: "sudo", EUID: 0},
+		fakeHelperPid: {PPid: fakeSudoPid, Start: 400, Comm: "askpass.sh", EUID: fakeUID, Exe: fakeExe},
+	}
+}
+
+// directTree is the update step as it runs now: the step's child is the AUR
+// helper itself (comm, exe), which runs sudo: yay → sudo → archmaid --askpass.
+func directTree(comm, exe string) map[int]proc.Info {
+	return map[int]proc.Info{
+		fakeStepPid:   {PPid: 4_999_999, Start: 100, Comm: comm, EUID: fakeUID, Exe: exe},
+		fakeSudoPid:   {PPid: fakeStepPid, Start: 300, Comm: "sudo", EUID: 0},
 		fakeHelperPid: {PPid: fakeSudoPid, Start: 400, Comm: "askpass.sh", EUID: fakeUID, Exe: fakeExe},
 	}
 }

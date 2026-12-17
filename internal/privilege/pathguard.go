@@ -10,7 +10,7 @@ import (
 
 // The kept password's PATH guard (docs/HANDOVER.md, "archmaid doesn't trust
 // PATH for privilege"). archmaid runs su, sudo and pkexec by absolute path
-// (internal/sysbin), but topgrade, paru, yay and makepkg start sudo by name, on
+// (internal/sysbin), but paru, yay and makepkg start sudo by name, on
 // the PATH archmaid hands the step. A program called sudo in a directory
 // that comes first (~/.local/bin, a relative entry, a dir an installer
 // added) runs instead of /usr/bin/sudo. A script there that execs the real
@@ -89,7 +89,8 @@ func ChildPATH(env, extra []string) string {
 // execvp finds the real one first. A name the system doesn't have there
 // (doas, please and sudo-rs on most Arch machines) has no boundary: it is
 // searched on the whole path, since a program that looks for it (topgrade
-// tries doas and please before sudo) finds whichever comes first. A
+// did, before archmaid dropped it; yay and paru can be set to one) finds
+// whichever comes first. Kept as defence in depth. A
 // relative entry (searched from whatever directory the program that looks
 // runs in) is a shadow by itself while any name's boundary is still to
 // come, and so is an empty entry, the current directory (an empty path is

@@ -30,7 +30,7 @@ import (
 // before or after the real sudo's decide.
 
 // guardRig is one run of a NeedsPriv step (the fake process table calls it
-// /usr/bin/topgrade) whose PATH is before + the real sudo's dir + after +
+// /usr/bin/yay) whose PATH is before + the real sudo's dir + after +
 // the test's own PATH.
 type guardRig struct {
 	*rig
@@ -116,7 +116,7 @@ func startGuardRig(t *testing.T, deps Deps) *guardRig {
 		case sudoPid2:
 			return proc.Info{PPid: pid, Start: s + 11, Exe: "/usr/bin/" + "sudo"}, nil
 		case pid:
-			return proc.Info{PPid: 1, Start: s, Exe: "/usr/bin/topgrade", Session: pid}, nil
+			return proc.Info{PPid: 1, Start: s, Exe: "/usr/bin/yay", Session: pid}, nil
 		}
 		return proc.Info{}, errors.New("no such process")
 	})
@@ -441,17 +441,18 @@ func TestPathGuardNamesOf(t *testing.T) {
 	}
 }
 
-// The update step's topgrade runs from sysbin.Topgrade through the real
-// privilege.Sudo, never a topgrade on PATH. (Not NeedsPriv here, so the
-// run needs no sudo ticket: Sudo.Command maps the name either way.)
-func TestTopgradeRunsSysbin(t *testing.T) {
-	testenv.UseSysbin(t, &sysbin.Topgrade, `printf '%s\n' "sysbin topgrade $*"`)
-	decoys := testenv.Decoys(t, "topgrade", "sudo", "su")
-	st := steps.Step{ID: steps.IDTopgrade, Title: "t", LogLabel: "t", Argv: []string{"topgrade", "-y"}, AlwaysLog: true}
+// The update step's yay runs from sysbin.Yay through the real
+// privilege.Sudo, never a yay on PATH (topgrade is no step's program since
+// #325, and Sudo.Command no longer maps it). (Not NeedsPriv here, so the run
+// needs no sudo ticket: Sudo.Command maps the name either way.)
+func TestUpdateHelperRunsSysbin(t *testing.T) {
+	testenv.UseSysbin(t, &sysbin.Yay, `printf '%s\n' "sysbin yay $*"`)
+	decoys := testenv.Decoys(t, "yay", "sudo", "su")
+	st := steps.Step{ID: steps.IDTopgrade, Title: "t", LogLabel: "t", Argv: []string{"yay", "-Syu", "--noconfirm"}, AlwaysLog: true}
 	r := newRig(t, engine.Options{}, Deps{Priv: privilege.Sudo{}}, action("q", st))
 	evs := r.run("q", yes)
-	if out, _ := lines(evs); strings.Join(out, "\n") != "sysbin topgrade -y" {
-		t.Errorf("output %q, want the sysbin topgrade's line", out)
+	if out, _ := lines(evs); strings.Join(out, "\n") != "sysbin yay -Syu --noconfirm" {
+		t.Errorf("output %q, want the sysbin yay's line", out)
 	}
 	if b, _ := os.ReadFile(decoys); len(b) > 0 {
 		t.Errorf("ran from PATH instead of internal/sysbin:\n%s", b)

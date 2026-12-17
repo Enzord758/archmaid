@@ -138,34 +138,40 @@ func TestBytesRefuseALineBreak(t *testing.T) {
 }
 
 // The chain Verify reports runs from sudo's caller up to the step, and the
-// kept password may answer only when it is all topgrade and an AUR helper
-// (paru or yay, at their package paths).
+// kept password may answer only when it is all an AUR helper (paru or yay, at
+// their package paths): the step's child that runs sudo itself. topgrade is no
+// kept caller any more (#325): it is not the update step's program.
 func TestRequesterChain(t *testing.T) {
 	req, _ := unverifiedPipeRequest(t)
-	from, err := verifyAgainst(t, req, fakeTree())
+	from, err := verifyAgainst(t, req, directTree("yay", "/usr/bin/yay"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"/usr/bin/yay", "/usr/bin/topgrade"}; !slices.Equal(from.Chain, want) || !from.KeptMayAnswer() {
+	if want := []string{"/usr/bin/yay"}; !slices.Equal(from.Chain, want) || !from.KeptMayAnswer() {
 		t.Fatalf("chain %q (may answer: %v), want %q", from.Chain, from.KeptMayAnswer(), want)
 	}
 	for _, chain := range [][]string{
 		nil,
-		{"/usr/bin/bash", "/usr/bin/yay", "/usr/bin/topgrade"},
-		{"/usr/bin/yay", "", "/usr/bin/topgrade"},
+		{"/usr/bin/bash", "/usr/bin/yay"},
+		{"/usr/bin/yay", "", "/usr/bin/yay"},
 		{"/usr/bin/makepkg"},
+		// topgrade: dropped from the allowlist with the step (#325), alone or
+		// as the step above the helper.
+		{"/usr/bin/topgrade"},
+		{"/usr/bin/yay", "/usr/bin/topgrade"},
+		{"/usr/bin/paru", "/usr/bin/topgrade"},
 		{"/home/me/topgrade"},
 		// A paru or yay that is not the package's: found earlier on PATH, or
 		// just named alike.
-		{"/home/me/.local/bin/paru", "/usr/bin/topgrade"},
-		{"/usr/local/bin/paru", "/usr/bin/topgrade"},
-		{"/usr/local/bin/yay", "/usr/bin/topgrade"},
-		{"paru", "/usr/bin/topgrade"},
-		{"/usr/bin/paru-bin", "/usr/bin/topgrade"},
-		{"/usr/bin/paruu", "/usr/bin/topgrade"},
-		{"/usr/bin/pikaur", "/usr/bin/topgrade"},
-		{"/usr/bin/trizen", "/usr/bin/topgrade"},
-		{"/usr/bin/paru", "/usr/bin/makepkg", "/usr/bin/topgrade"},
+		{"/home/me/.local/bin/paru", "/usr/bin/yay"},
+		{"/usr/local/bin/paru", "/usr/bin/yay"},
+		{"/usr/local/bin/yay", "/usr/bin/yay"},
+		{"paru", "/usr/bin/yay"},
+		{"/usr/bin/paru-bin", "/usr/bin/yay"},
+		{"/usr/bin/paruu", "/usr/bin/yay"},
+		{"/usr/bin/pikaur", "/usr/bin/yay"},
+		{"/usr/bin/trizen", "/usr/bin/yay"},
+		{"/usr/bin/paru", "/usr/bin/makepkg", "/usr/bin/yay"},
 	} {
 		if (Requester{Chain: chain}).KeptMayAnswer() {
 			t.Errorf("chain %q may have the kept password", chain)
