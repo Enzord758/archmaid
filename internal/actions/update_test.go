@@ -7,7 +7,9 @@ import (
 
 	"github.com/Enzord758/archmaid/internal/aurhelper"
 	"github.com/Enzord758/archmaid/internal/logstore"
+	"github.com/Enzord758/archmaid/internal/privilege"
 	"github.com/Enzord758/archmaid/internal/steps"
+	"github.com/Enzord758/archmaid/internal/sysbin"
 )
 
 func updateStepOf(t *testing.T, id string, env Env) steps.Step {
@@ -33,8 +35,13 @@ func updateStepOf(t *testing.T, id string, env Env) steps.Step {
 // without a helper; the same in Full Cleanup and in Update system, under
 // sudo and under polkit, with the colour switch last (none under NO_COLOR).
 func TestUpdateArgvPerHelper(t *testing.T) {
-	yay := []string{"yay", "-Syu", "--noconfirm", "--cleanmenu=false", "--diffmenu=false", "--editmenu=false"}
-	paru := []string{"paru", "-Syu", "--noconfirm", "--skipreview", "--noupgrademenu"}
+	// The helpers' programs are pinned on the command line, after the menu
+	// flags (privilege.HelperPins, with the sudo given by Env.HelperSudo).
+	const sudo = "/run/user/1000/archmaid/wrap/wrapper"
+	yayPins, _ := privilege.HelperPins("yay", sudo)
+	paruPins, _ := privilege.HelperPins("paru", sudo)
+	yay := append([]string{"yay", "-Syu", "--noconfirm", "--cleanmenu=false", "--diffmenu=false", "--editmenu=false"}, yayPins...)
+	paru := append([]string{"paru", "-Syu", "--noconfirm", "--skipreview", "--noupgrademenu"}, paruPins...)
 	pacman := []string{"sudo", "pacman", "-Syu", "--noconfirm"}
 	for _, c := range []struct {
 		name   string
@@ -57,6 +64,7 @@ func TestUpdateArgvPerHelper(t *testing.T) {
 					env.Polkit = polkit
 					env.PlanOrphans = func(context.Context) (steps.OrphanPlan, error) { return testPlan, nil }
 					env.AURHelper = func() aurhelper.Helper { return c.helper }
+					env.HelperSudo = func() string { return sudo }
 					s := updateStepOf(t, id, env)
 					if !slices.Equal(s.Argv, want) {
 						t.Errorf("%s/%s polkit=%v NO_COLOR=%q: argv %q, want %q", c.name, id, polkit, noColour, s.Argv, want)
@@ -117,5 +125,29 @@ func TestTopgradeIsAnAliasOfUpdate(t *testing.T) {
 		if a.ID == IDTopgrade {
 			t.Errorf("the alias is a menu entry: %+v", a)
 		}
+	}
+}
+
+// TestUpdatePinsAndDefaultSudo: the pins carry exactly the given sudo; without
+// Env.HelperSudo it is sysbin's (made absolute for a test or e2e build's bare
+// name); no helper, no pins.
+func TestUpdatePinsAndDefaultSudo(t *testing.T) {
+	env := testEnv(true)
+	env.AURHelper = func() aurhelper.Helper { return aurhelper.Helper{Name: aurhelper.Yay} }
+	got := updateStepOf(t, IDUpdate, env).Argv
+	if i := slices.Index(got, "--sudo"); i < 0 || got[i+1] != "/usr/bin/"+sysbin.Sudo || got[i+2] != "--sudoflags" || got[i+3] != "-A" {
+		t.Errorf("default pins: %q", got)
+	}
+	env.HelperSudo = func() string { return "" } // asks for nothing: the default
+	if got2 := updateStepOf(t, IDUpdate, env).Argv; !slices.Equal(got, got2) {
+		t.Errorf("empty HelperSudo: %q vs %q", got2, got)
+	}
+	env.HelperSudo = func() string { return "/x/sudo" }
+	if got := updateStepOf(t, IDUpdate, env).Argv; got[slices.Index(got, "--sudo")+1] != "/x/sudo" {
+		t.Errorf("given sudo: %q", got)
+	}
+	env.AURHelper = func() aurhelper.Helper { return aurhelper.Helper{} }
+	if got := updateStepOf(t, IDUpdate, env).Argv; slices.Contains(got, "--sudo") {
+		t.Errorf("no helper, yet pins: %q", got)
 	}
 }

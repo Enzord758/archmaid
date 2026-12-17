@@ -16,6 +16,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/proc"
 	"github.com/Enzord758/archmaid/internal/sanitize"
 	"github.com/Enzord758/archmaid/internal/steps"
+	"github.com/Enzord758/archmaid/internal/sysbin"
 )
 
 // effect starts one Effect, on the loop (see the package doc). WriteLog is
@@ -160,6 +161,23 @@ func (d *Driver) refresh(off <-chan struct{}) {
 // the Helper (Polkit), anything else as a child through Priv's command.
 func (d *Driver) startStep(e engine.StartStep) {
 	st := e.Step
+	if st.NeedsPriv && !e.Env.DryRun {
+		d.rootRan = true
+	}
+	if st.ID == steps.IDDropTicket && !e.Env.DryRun && st.Run != nil {
+		// The root part of the queue is over: nothing after this step may
+		// find a ticket or a kept password, and the keep-alive stops (it
+		// would only extend what the drop removes).
+		d.setKeepAlive(false)
+		d.keep.Wipe()
+		d.dropped = true
+		inner := st.Run
+		st.Run = func(ctx context.Context, env steps.Env) steps.Result {
+			d.dropTicket(ctx)
+			return inner(ctx, env)
+		}
+		e.Step = st
+	}
 	if run := st.Run; run != nil {
 		ctx, cancel := context.WithCancelCause(d.root)
 		d.cancels[e.Seq] = cancel
@@ -206,7 +224,18 @@ func (d *Driver) startStep(e engine.StartStep) {
 			opts.Cols = d.cfg.TermCols()
 		}
 	}
-	spec := d.cfg.Priv.Command(st.Argv, st.Asks())
+	var spec proc.Spec
+	if st.UserLevel {
+		var err error
+		if spec, err = d.userCommand(st.Argv); err != nil {
+			// A launcher of root (privilege.ErrRootLauncher): the step fails
+			// with that text and nothing starts.
+			d.post(msg{in: engine.StepResult{Seq: e.Seq, Result: steps.Result{Output: err.Error(), Err: err}}})
+			return
+		}
+	} else {
+		spec = d.cfg.Priv.Command(st.Argv, st.Asks())
+	}
 	spec.ExtraEnv = st.Env // the step's own variables (a program's colour switch), for its child only
 	d.guardPath(e, spec)   // the kept password's PATH guard (pathguard.go)
 	c := proc.New(opts).Start(spec, ch, nil)
@@ -317,4 +346,70 @@ func clean(raw []string) []string {
 		lines[i] = sanitize.String(l, sanitize.KeepSGR)
 	}
 	return lines
+}
+
+// userCommand is how a UserLevel step's argv runs: privilege's UserCommand
+// (no askpass, no sudo wrapper, the refusing dir first on PATH, a launcher of
+// root refused) when Priv has one (privilege.Sudo does), else the plain
+// command without privilege.
+func (d *Driver) userCommand(argv []string) (proc.Spec, error) {
+	if u, ok := d.cfg.Priv.(interface {
+		UserCommand([]string) (proc.Spec, error)
+	}); ok {
+		return u.UserCommand(argv)
+	}
+	return d.cfg.Priv.Command(argv, false), nil
+}
+
+// dropTicket drops the sudo ticket (Deps.DropTicket); an error is reported.
+// A shutdown does not cancel it: the ticket must go however the run ended
+// (privilege.DropTicket bounds it itself). With Deps.Detach (the GUI) the
+// default `sudo -k` runs in a session of its own, like every step child: with
+// the GUI's controlling terminal it would be sudo on a terminal.
+func (d *Driver) dropTicket(ctx context.Context) {
+	ctx = context.WithoutCancel(ctx)
+	drop := d.cfg.DropTicket
+	if drop == nil {
+		if _, ok := d.cfg.Priv.(privilege.Sudo); !ok {
+			return
+		}
+		drop = privilege.DropTicket
+		if d.cfg.Detach {
+			drop = detachedSudoK
+		}
+	} else {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+	}
+	if err := drop(ctx); err != nil {
+		d.report(fmt.Errorf("driver: dropping the sudo ticket: %w", err))
+	}
+}
+
+// dropAtEnd ends a real run that used root and never reached its drop-ticket
+// step (an abort, a failed password, a queue that ended early): the ticket
+// goes now, on a worker, and the keep-alive stops. A run that had its drop
+// step is not dropped twice.
+func (d *Driver) dropAtEnd() {
+	ran, done := d.rootRan, d.dropped
+	d.rootRan, d.dropped = false, false
+	if !ran || done {
+		return
+	}
+	d.setKeepAlive(false)
+	d.goRun(func() { d.dropTicket(d.root) })
+}
+
+// detachedSudoK is privilege.DropTicket for the GUI: the same `sudo -k`, with
+// the same bounds (3 s, no SUDO_ASKPASS, stdin /dev/null), in a session of its
+// own so that it has no controlling terminal.
+func detachedSudoK(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, sysbin.Sudo, "-k")
+	cmd.Env = privilege.Sudo{}.Env(false)
+	cmd.WaitDelay = time.Second
+	proc.SetDetached(cmd)
+	return cmd.Run()
 }

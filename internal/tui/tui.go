@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -75,7 +76,9 @@ func Run(drv engine.Driver) error {
 	if err != nil {
 		driverReports.add(fmt.Errorf("tui: can't keep step commands off the terminal: %w", err))
 	}
+	termHold.Store(g)
 	defer func() {
+		termHold.Store(nil)
 		if err := g.Release(); err != nil {
 			driverReports.add(fmt.Errorf("tui: can't release the terminal: %w", err))
 		}
@@ -100,6 +103,21 @@ func Run(drv engine.Driver) error {
 	}()
 	_, err = p.Run()
 	return err
+}
+
+// termHold is the terminal Run holds exclusive; nil outside Run.
+var termHold atomic.Pointer[ttyguard.Guard]
+
+// terminalHeld reports whether the TUI holds its terminal exclusive, so that
+// no step child can open /dev/tty: what an updater whose tool asks polkit on
+// its own (flatpak's text agent) needs before it may run
+// (actions.UpdaterSource.TTYHeld).
+func terminalHeld() bool {
+	if termHold.Load() == nil {
+		return false
+	}
+	on, err := ttyguard.Exclusive(os.Stdin)
+	return err == nil && on
 }
 
 // DropSudoTicket runs `sudo -k` once the TUI is done, however it ended

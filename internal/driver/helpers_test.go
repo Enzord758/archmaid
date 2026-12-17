@@ -19,8 +19,10 @@ import (
 	"github.com/Enzord758/archmaid/internal/engine/enginetest"
 	"github.com/Enzord758/archmaid/internal/helperclient"
 	"github.com/Enzord758/archmaid/internal/logstore"
+	"github.com/Enzord758/archmaid/internal/privilege"
 	"github.com/Enzord758/archmaid/internal/proc"
 	"github.com/Enzord758/archmaid/internal/steps"
+	"github.com/Enzord758/archmaid/internal/sysbin"
 	"github.com/Enzord758/archmaid/internal/sysstat"
 )
 
@@ -295,3 +297,14 @@ func fakeHelper(lines []string, granted, notGranted, block bool) Helper {
 		return helperclient.Outcome{Granted: granted, NotGranted: notGranted}
 	}
 }
+
+// yayPins are the pins the update's argv carries (privilege.HelperPins), as
+// one string after the menu flags: the sudo is /usr/bin plus sysbin.Sudo,
+// which the tests link bare.
+var yayPins = func() string {
+	pins, err := privilege.HelperPins("yay", "/usr/bin/"+sysbin.Sudo)
+	if err != nil {
+		panic(err)
+	}
+	return " " + strings.Join(pins, " ")
+}()

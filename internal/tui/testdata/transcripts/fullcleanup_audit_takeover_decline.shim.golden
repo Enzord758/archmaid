@@ -4,7 +4,7 @@ exec  sudo -n -v
 ask   "Proceed with full cleanup?" -> yes
 plan  9 steps
 plan  1 "Auditing AUR packages…" inproc alwayslog cat=audit
-plan  2 "Updating system…" argv=yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --color always sudo alwayslog cat=update
+plan  2 "Updating system…" argv=yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /run/user/test/archmaid-askpass/bin/sudo --sudoflags -A --pacman /usr/bin/pacman --config /etc/pacman.conf --makepkg /usr/bin/makepkg --git /usr/bin/git --gpg /usr/bin/gpg --color always sudo alwayslog cat=update
 plan  3 "Cleaning package cache…" argv=sudo paccache -r sudo cat=cleanup
 plan  4 "Finding orphaned packages…" inproc cat=orphans
 plan  5 "Cleaning AUR cache…" argv=yay -Sc --noconfirm --color always sudo cat=cleanup
@@ -19,7 +19,7 @@ out   1 [HIGH] yay-bin  maintainer changed: jguer → mallory
 out   1
 out   1 The flagged maintainers are only recorded if you accept the update; declining keeps them flagged for the next audit.
 step  1 ok
-plan  2 "Updating system…" argv=yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --color always sudo confirm optional alwayslog cat=update
+plan  2 "Updating system…" argv=yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /run/user/test/archmaid-askpass/bin/sudo --sudoflags -A --pacman /usr/bin/pacman --config /etc/pacman.conf --makepkg /usr/bin/makepkg --git /usr/bin/git --gpg /usr/bin/gpg --color always sudo confirm optional alwayslog cat=update
 log   audit OK: AUR audit
 ask   "yay-bin changed maintainer since the last audit. Update anyway?" -> no
 step  2 skipped

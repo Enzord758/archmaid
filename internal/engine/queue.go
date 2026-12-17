@@ -259,13 +259,28 @@ func (s *Session) startQueue(o *Output) {
 // hyprpmLast moves the hyprpm step, if there is one, to the end of queue.
 // The actions already put it there (TestNoPrivilegedStepAfterHyprpm); this
 // keeps a queue built any other way from running root work after it.
+//
+// The drop of the sudo ticket (steps.IDDropTicket) and the user-level steps
+// behind it come after hyprpm, which is then the last step of the root part:
+// it is moved to just before the drop step when there is one.
 func hyprpmLast(queue []steps.Step) []steps.Step {
 	i := slices.IndexFunc(queue, func(s steps.Step) bool { return s.ID == steps.IDHyprpm })
-	if i < 0 || i == len(queue)-1 {
+	if i < 0 {
+		return queue
+	}
+	ins := len(queue) - 1 // where it goes once it is out of the queue
+	if d := slices.IndexFunc(queue, func(s steps.Step) bool { return s.ID == steps.IDDropTicket }); d >= 0 {
+		ins = d // behind the drop it moves to the drop's old place
+		if i < d {
+			ins = d - 1 // in front of it: the drop shifts down by one
+		}
+	}
+	if i == ins {
 		return queue
 	}
 	h := queue[i]
-	return append(slices.Delete(slices.Clone(queue), i, i+1), h)
+	out := slices.Delete(slices.Clone(queue), i, i+1)
+	return slices.Insert(out, ins, h)
 }
 
 // planSteps is queue as a front end sees it.
@@ -319,6 +334,13 @@ func (s *Session) advance(o *Output) {
 	}
 	if r.cur >= len(r.plan) {
 		s.finish(o, OutcomeCompleted)
+		return
+	}
+	if st := r.plan[r.cur].step; st.RequiresOK != "" && !r.planOK(st.RequiresOK) {
+		why := "the " + st.RequiresOK + " step did not finish OK"
+		s.settle(o, steps.Skipped, why)
+		s.logSkipped(o, why)
+		s.advance(o)
 		return
 	}
 	if st := r.plan[r.cur].step; st.NeedsPriv && r.sudoGone {
@@ -862,6 +884,16 @@ func (s *Session) record(outcome Outcome, now time.Time) logstore.RunRecord {
 // updateStarted reports whether the plan's system update step started (it
 // ran, failed, or was aborted while running): the system may have been
 // updated, so the widget's update count is stale.
+// planOK reports whether the step with that ID is in the plan and ended OK.
+func (r *run) planOK(id string) bool {
+	for _, sl := range r.plan {
+		if sl.step.ID == id {
+			return sl.status == steps.OK
+		}
+	}
+	return false
+}
+
 func (r *run) updateStarted() bool {
 	for _, sl := range r.plan {
 		if sl.step.ID != steps.IDUpdate {

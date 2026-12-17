@@ -10,8 +10,10 @@ import (
 
 	"github.com/Enzord758/archmaid/internal/aurhelper"
 	"github.com/Enzord758/archmaid/internal/logstore"
+	"github.com/Enzord758/archmaid/internal/privilege"
 	"github.com/Enzord758/archmaid/internal/proc"
 	"github.com/Enzord758/archmaid/internal/steps"
+	"github.com/Enzord758/archmaid/internal/sysbin"
 )
 
 // The fixed queues. Optional or destructive steps carry their own confirm, so
@@ -80,8 +82,6 @@ func fullCleanupSteps(env Env) []steps.Step {
 		queue = polkitFullCleanup(queue, aur)
 	}
 
-	queue = placeUpdaters(queue, UpdaterSteps(env))
-
 	// Hyprland plugins go last: hyprpm drops the sudo ticket on exit, so after
 	// this step nothing must need sudo anymore (see the hyprpm note above).
 	if _, err := env.lookPath("hyprpm"); err == nil {
@@ -97,7 +97,8 @@ func fullCleanupSteps(env Env) []steps.Step {
 		})
 	}
 
-	return queue
+	// After the last root step: the ticket drop, then the updaters.
+	return finishQueue(queue, UpdaterSteps(env))
 }
 
 // fullCleanupRoot are Full Cleanup's root steps, in the order the root
@@ -179,7 +180,7 @@ func polkitFullCleanup(queue []steps.Step, aur aurhelper.Helper) []steps.Step {
 // change must be able to stop the update; see Env.AuditStep), then the
 // update.
 func updateSteps(env Env) []steps.Step {
-	return placeUpdaters([]steps.Step{env.AuditStep(), updateStep(env)}, UpdaterSteps(env))
+	return finishQueue([]steps.Step{env.AuditStep(), updateStep(env)}, UpdaterSteps(env))
 }
 
 // updateStep is the system update: with an AUR helper, its -Syu, which
@@ -193,7 +194,7 @@ func updateStep(env Env) steps.Step {
 	return steps.Step{
 		ID:    steps.IDUpdate,
 		Title: "Updating system…", LogLabel: "System updated",
-		Argv: updateArgv(env.aurHelper(), aurColourArgs()), NeedsPriv: true,
+		Argv: updateArgv(env.aurHelper(), env.helperSudo(), aurColourArgs()), NeedsPriv: true,
 		Category: logstore.Update, AlwaysLog: true,
 	}
 }
@@ -230,14 +231,18 @@ func updateStep(env Env) steps.Step {
 //     src/upgrade.rs:279: with it off the AUR and devel upgrades are taken
 //     without a menu).
 //
-// Both take --color as a global they hand to pacman (aurColourArgs).
-func updateArgv(h aurhelper.Helper, colour []string) []string {
+// Both take --color as a global they hand to pacman (aurColourArgs), and
+// the programs they run are pinned on the command line (privilege.HelperPins,
+// docs/design/update-privilege.md, question 3): sudo is the given sudo, the
+// rest Arch's own, so a config file cannot swap them. `sudo pacman -Syu` has
+// no helper and no pins.
+func updateArgv(h aurhelper.Helper, sudo string, colour []string) []string {
 	var a []string
 	switch h.Name {
 	case aurhelper.Yay:
-		a = []string{h.Name, "-Syu", "--noconfirm", "--cleanmenu=false", "--diffmenu=false", "--editmenu=false"}
+		a = append([]string{h.Name, "-Syu", "--noconfirm", "--cleanmenu=false", "--diffmenu=false", "--editmenu=false"}, helperPins(h.Name, sudo)...)
 	case aurhelper.Paru:
-		a = []string{h.Name, "-Syu", "--noconfirm", "--skipreview", "--noupgrademenu"}
+		a = append([]string{h.Name, "-Syu", "--noconfirm", "--skipreview", "--noupgrademenu"}, helperPins(h.Name, sudo)...)
 	default:
 		a = []string{"sudo", "pacman", "-Syu", "--noconfirm"}
 	}
@@ -394,4 +399,27 @@ func nonEmptyLines(s string) []string {
 		}
 	}
 	return out
+}
+
+// helperPins is privilege.HelperPins for the update; the sudo is always
+// absolute here, and the helper one of the two it knows.
+func helperPins(helper, sudo string) []string {
+	if !strings.HasPrefix(sudo, "/") {
+		sudo = "/usr/bin/" + sudo // a test or e2e build's bare sysbin name
+	}
+	pins, err := privilege.HelperPins(helper, sudo)
+	if err != nil {
+		panic(err) // unreachable: see above
+	}
+	return pins
+}
+
+// helperSudo is the sudo the AUR helper is pinned to (Env.HelperSudo).
+func (e Env) helperSudo() string {
+	if e.HelperSudo != nil {
+		if s := e.HelperSudo(); s != "" {
+			return s
+		}
+	}
+	return sysbin.Sudo
 }

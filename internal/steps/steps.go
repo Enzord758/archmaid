@@ -109,6 +109,18 @@ type Step struct {
 	// removes or overwrites something, the system upgrade, and the AUR audit.
 	AlwaysLog bool
 
+	// UserLevel marks a step that runs as the user and never gets root: an
+	// updater (internal/updaters). The Driver starts its child with
+	// privilege's UserCommand (no SUDO_ASKPASS, no sudo wrapper, the refusing
+	// sudo/su/pkexec dir first on PATH, a launcher of root refused) and not
+	// with the step's own PATH. Never together with NeedsPriv or SudoByName.
+	UserLevel bool
+	// RequiresOK names an earlier step of the plan that must have ended OK
+	// for this one to run: otherwise this one ends Skipped, with a reason
+	// naming it. The updaters need the system update (a failed or skipped
+	// update skips them).
+	RequiresOK string
+
 	// Run, if set, makes this an in-process step: the front end runs it off
 	// its UI thread and its Result finishes the step. In-process steps run
 	// even in a dry run, so Run must be read-only apart from what it gates on
@@ -276,6 +288,10 @@ const (
 	IDDisableUnits        = "disable-units"
 	IDDownloads           = "downloads"
 	IDUserCache           = "user-cache"
+	// IDDropTicket ends the root part of a queue: the Driver drops the sudo
+	// ticket and the kept password and stops the keep-alive when it starts
+	// this step, before the user-level updaters run (docs/design/update-privilege.md).
+	IDDropTicket = "drop-ticket"
 )
 
 // IDTopgrade is IDUpdate's old name, from when the system update was

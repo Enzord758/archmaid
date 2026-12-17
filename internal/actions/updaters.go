@@ -41,7 +41,7 @@ import (
 // Privilege. Every one of these steps is NeedsPriv=false and SudoByName=false,
 // so the Driver gives it no askpass and no sudo wrapper, in the TUI and the
 // GUI; flatpak-system (Root Polkit) is the same, since flatpak asks polkit
-// itself. updaterEnv and placeUpdaters are the two places that decide the
+// itself. updaterEnv and finishQueue are the two places that decide the
 // env such a step gets and where the steps sit in a queue.
 
 // UpdaterSource is where a queue gets its updaters from: the machine's PATH
@@ -60,6 +60,13 @@ type UpdaterSource struct {
 	// stdout; err only when it could not run at all. Nil means the real one
 	// (stdin /dev/null, the user's PATH).
 	Probe func(ctx context.Context, argv []string) (exit int, stdout string, err error)
+	// TTYHeld is set by the TUI only: it reports whether the TUI holds its
+	// controlling terminal exclusive (internal/ttyguard), so that a step
+	// child cannot open /dev/tty. An updater whose tool asks polkit itself
+	// (Root Polkit: flatpak-system) runs only then, since without the hold
+	// flatpak's text agent could prompt for a password on the terminal. Nil
+	// (the GUI: its children have no terminal at all) means no such gate.
+	TTYHeld func() bool
 }
 
 // RealUpdaters is the source for a real run.
@@ -102,19 +109,40 @@ func updaterStepID(s updaters.Spec, i, n int) string {
 	return "updater-" + s.ID
 }
 
-// placeUpdaters puts the updater steps into a queue: right behind the system
-// update, before the cleanup steps (and under polkit before the orphan probe,
-// so the root helper's consecutive steps stay consecutive). The ONE place
-// that decides where they sit; a queue without the update step gets none.
-func placeUpdaters(queue, ups []steps.Step) []steps.Step {
+// finishQueue is the tail of a queue that has the system update: the drop of
+// the sudo ticket, then the user-level updaters. The ONE place that decides
+// where they sit: behind every root step and hyprpm (hyprpm drops the ticket
+// itself, and the engine keeps it ahead of the drop step), so that no step
+// that needs root comes after the first updater, and no updater starts while
+// the ticket or the kept password is live (docs/design/update-privilege.md).
+// A failed or skipped system update skips the updaters (RequiresOK) but not
+// the drop.
+//
+// Without updaters there is no drop step: the Driver drops the ticket when
+// the run ends (driver.dropAtEnd), as it does for any run that ends early, so
+// a queue with nothing after the root steps is the queue it was.
+func finishQueue(queue, ups []steps.Step) []steps.Step {
 	if len(ups) == 0 {
 		return queue
 	}
-	i := slices.IndexFunc(queue, func(s steps.Step) bool { return s.ID == steps.IDUpdate })
-	if i < 0 {
-		return queue
+	return append(append(queue, dropTicketStep()), ups...)
+}
+
+// dropTicketStep is the step the Driver drops the sudo ticket at (steps.
+// IDDropTicket): it stops the keep-alive, wipes the kept password and runs
+// `sudo -k`. It does nothing itself, so a front end without a Driver (the
+// demo engine) can run it, and it needs no root.
+func dropTicketStep() steps.Step {
+	return steps.Step{
+		ID: steps.IDDropTicket, Title: "Dropping root access…", LogLabel: "Root access dropped",
+		Category: logstore.Update,
+		Run: func(_ context.Context, env steps.Env) steps.Result {
+			if env.DryRun {
+				return steps.Result{Output: "[dry-run] would drop root access: the ticket and the kept password"}
+			}
+			return steps.Result{} // silent: the pane keeps showing the last step's output
+		},
 	}
-	return slices.Insert(queue, i+1, ups...)
 }
 
 // updaterEnv is the env an updater's child gets on top of archmaid's own:
@@ -187,7 +215,7 @@ func specSteps(s updaters.Spec, cmds []updaters.Cmd, src *UpdaterSource) []steps
 		// an updater: refuse rather than start sudo without one.
 		return []steps.Step{skippedUpdater(s, "needs sudo, which updaters do not get")}
 	}
-	if s.Gate != nil && len(cmds) > 1 {
+	if (s.Gate != nil || s.Root == updaters.RootPolkit) && len(cmds) > 1 {
 		// A gate step can put one step behind itself (Result.InsertNext).
 		return []steps.Step{skippedUpdater(s, "a gate with several commands is not supported")}
 	}
@@ -195,7 +223,7 @@ func specSteps(s updaters.Spec, cmds []updaters.Cmd, src *UpdaterSource) []steps
 	for i, c := range cmds {
 		out = append(out, cmdStep(s, c, i, len(cmds)))
 	}
-	if s.Gate != nil {
+	if needTTY := s.Root == updaters.RootPolkit && src != nil && src.TTYHeld != nil; s.Gate != nil || needTTY {
 		out = []steps.Step{gateStep(s, out[0], src)}
 	}
 	return out
@@ -228,6 +256,9 @@ func cmdStep(s updaters.Spec, c updaters.Cmd, i, n int) steps.Step {
 		Argv: slices.Clone(c.Argv), Env: updaterEnv(c),
 		OKExit: slices.Clone(c.OKExit), Timeout: timeout,
 		Category: logstore.Update, AlwaysLog: true,
+		// Runs as the user through privilege's UserCommand, and only when the
+		// system update finished OK.
+		UserLevel: true, RequiresOK: steps.IDUpdate,
 	}
 }
 
@@ -235,14 +266,28 @@ func cmdStep(s updaters.Spec, c updaters.Cmd, i, n int) steps.Step {
 // In a dry run it starts nothing: it lists the probe and assumes yes, so
 // the dry run shows the updater's argv.
 func gateStep(s updaters.Spec, next steps.Step, src *UpdaterSource) steps.Step {
-	g := *s.Gate
+	var g updaters.Gate
+	if s.Gate != nil {
+		g = *s.Gate
+	}
 	name := strings.Join(g.Argv, " ")
+	needTTY := s.Root == updaters.RootPolkit && src != nil && src.TTYHeld != nil
 	return steps.Step{
 		ID: "updater-" + s.ID + "-gate", Title: "Checking " + s.Title + "…", LogLabel: s.Title + " checked",
 		Category: logstore.Update,
 		Run: func(ctx context.Context, env steps.Env) steps.Result {
 			if env.DryRun {
-				return steps.Result{Output: "[dry-run] would check: " + name, InsertNext: &next}
+				what := "would check: " + name
+				if needTTY && s.Gate == nil {
+					what = "would check that the terminal is held"
+				}
+				return steps.Result{Output: "[dry-run] " + what, InsertNext: &next}
+			}
+			if needTTY && !src.TTYHeld() {
+				return steps.Result{Skip: "the terminal is not held, " + s.Title + " could ask for a password on it"}
+			}
+			if s.Gate == nil {
+				return steps.Result{Output: "the terminal is held: no password prompt can reach it", InsertNext: &next}
 			}
 			d := g.Timeout
 			if d <= 0 {

@@ -85,6 +85,9 @@ type Config struct {
 	Exe, RuntimeDir string
 	NoAskpass       bool
 
+	// DropTicket is Deps.DropTicket: the sudo ticket's drop at the end of a
+	// run that used root; nil is the Driver's default, `sudo -k`.
+	DropTicket func(ctx context.Context) error
 	// Faillock answers ReadFaillock; nil is the Driver's default (the
 	// current user's pam_faillock count).
 	Faillock func() engine.FaillockRead
@@ -220,11 +223,12 @@ func (w *Wiring) New(o engine.Options) engine.Driver {
 		Log:  store,
 		// The run's own store: the prefetched audit logs where the rest
 		// of the run does.
-		Prefetch:  frontend.Prefetcher(func() audit.Config { return w.auditConfig(store, o.DryRun) }),
-		Polkit:    true,
-		Faillock:  w.cfg.Faillock,
-		KillGrace: w.cfg.KillGrace,
-		WaitDelay: w.cfg.WaitDelay,
+		Prefetch:   frontend.Prefetcher(func() audit.Config { return w.auditConfig(store, o.DryRun) }),
+		Polkit:     true,
+		Faillock:   w.cfg.Faillock,
+		DropTicket: w.cfg.DropTicket,
+		KillGrace:  w.cfg.KillGrace,
+		WaitDelay:  w.cfg.WaitDelay,
 		// No child of the GUI may reach a terminal: one started from a
 		// shell still has the shell's, and sudo would prompt there.
 		Detach: true,

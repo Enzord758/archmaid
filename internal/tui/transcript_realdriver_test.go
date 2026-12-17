@@ -429,6 +429,14 @@ func project(transcript string) projection {
 		}
 		switch kind {
 		case "exec":
+			// The real Driver drops the sudo ticket on a worker once a run
+			// that used root has ended (driver.dropAtEnd), so whether its
+			// `sudo -k` is in the exec log when the transcript is cut is a
+			// race, and the model's transcript has no Driver to drop it. The
+			// drop is held by the Driver's own boundary tests.
+			if strings.TrimSpace(l) == "exec  sudo -k" {
+				continue
+			}
 			p.exec = append(p.exec, l)
 		case "log":
 			cat := ""

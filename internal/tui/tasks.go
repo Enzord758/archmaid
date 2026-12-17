@@ -70,6 +70,8 @@ func actionEnv() actions.Env {
 	}.Env(actions.Env{
 		DryRun:        dryRun,
 		LookPath:      exec.LookPath,
+		HelperSudo:    helperSudo,
+		Updaters:      &actions.UpdaterSource{TTYHeld: terminalHeld},
 		RepairWorkers: repairScanWorkers,
 	})
 }

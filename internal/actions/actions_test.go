@@ -58,7 +58,10 @@ func TestNoPrivilegedStepAfterHyprpm(t *testing.T) {
 			if s.NeedsPriv {
 				t.Errorf("%s: %s needs root but runs after hyprpm", a.ID, s.ID)
 			}
-			if s.Run != nil {
+			// The ticket drop and the user-level updaters (updaters.go) come
+			// after hyprpm, on purpose; none of them needs root, and their
+			// results insert only user-level steps.
+			if s.Run != nil && s.ID != steps.IDDropTicket && !strings.HasPrefix(s.ID, "updater") {
 				t.Errorf("%s: %s is in-process (it may insert a root step) but runs after hyprpm", a.ID, s.ID)
 			}
 		}
@@ -81,7 +84,7 @@ func TestFullCleanupOrder(t *testing.T) {
 	if got := ids(a.Steps(testEnv(false))); !slices.Equal(got, want) {
 		t.Fatalf("without hyprpm: %v, want %v", got, want)
 	}
-	if got := ids(a.Steps(testEnv(true))); !slices.Equal(got, append(want, steps.IDHyprpm)) {
+	if got := ids(a.Steps(testEnv(true))); !slices.Equal(got, append(slices.Clone(want), steps.IDHyprpm)) {
 		t.Fatalf("with hyprpm: %v, want %v + hyprpm", got, want)
 	}
 	up, _ := ByID(IDUpdate)

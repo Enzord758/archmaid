@@ -2,6 +2,7 @@ package tui
 
 import (
 	"os"
+	"path/filepath"
 
 	"github.com/Enzord758/archmaid/internal/privilege"
 	"github.com/Enzord758/archmaid/internal/sanitize"
@@ -30,7 +31,26 @@ var askpassSudoDir string
 // sudo wrapper while they're wired up. Call it on main's goroutine (it
 // reads askpassWrapper and askpassSudoDir).
 func privileged() privilege.Privileged {
-	return privilege.Sudo{Wrapper: askpassWrapper, SudoDir: askpassSudoDir}
+	return privilege.Sudo{Wrapper: askpassWrapper, SudoDir: askpassSudoDir, DenyDir: denyDir.Path()}
+}
+
+// denyDir is the session's directory of refusing sudo, su, pkexec... that goes
+// first on the PATH of every user-level (updater) step. It exists whether or
+// not askpass could be wired up; nil only when it could not be made (then the
+// updaters still run without root by the ticket drop and RootLauncher, which
+// are the other layers). Made by startAskpassServer, removed by
+// stopAskpassServer.
+var denyDir *privilege.DenyDir
+
+// helperSudo is the sudo the AUR helper is pinned to for the system update
+// (actions.Env.HelperSudo): the sudo wrapper's absolute path while askpass is
+// wired up, so that the helper's sudo asks through archmaid's popup; "" (the
+// default, sysbin.Sudo) otherwise.
+func helperSudo() string {
+	if askpassSudoDir == "" {
+		return ""
+	}
+	return filepath.Join(askpassSudoDir, "sudo")
 }
 
 // startAskpassServer starts the session's askpass server under
@@ -40,6 +60,9 @@ func privileged() privilege.Privileged {
 // ticket and fail cleanly without it, never prompting on the tty (and a
 // ticket that can't be reused refuses the run: privilege.ErrNoTicket).
 func startAskpassServer() *privilege.Server {
+	if denyDir == nil {
+		denyDir, _ = privilege.NewDenyDir(os.Getenv("XDG_RUNTIME_DIR")) // nil on failure: see denyDir
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return nil
@@ -55,6 +78,8 @@ func startAskpassServer() *privilege.Server {
 // stopAskpassServer closes s, which removes its directory with both
 // wrappers, and unwires them. A nil s is a no-op.
 func stopAskpassServer(s *privilege.Server) {
+	denyDir.Close()
+	denyDir = nil
 	if s == nil {
 		return
 	}

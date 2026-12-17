@@ -114,22 +114,44 @@ func TestUpdatersRunAfterTheUpdateInBothQueues(t *testing.T) {
 			if got := updaterIDs(q); !slices.Equal(got, want) {
 				t.Errorf("%s polkit=%v: updater steps %v, want %v", id, polkit, got, want)
 			}
-			u := slices.IndexFunc(q, func(s steps.Step) bool { return s.ID == steps.IDUpdate })
-			if u < 0 || !slices.Equal(ids(q[u+1:u+1+len(want)]), want) {
-				t.Errorf("%s polkit=%v: updaters are not right behind the update: %v", id, polkit, ids(q))
+			// the tail: the one ticket drop, then the updaters; nothing that
+			// needs root (or can start sudo by name) after the drop, and the
+			// drop comes after hyprpm and every root step
+			d := slices.IndexFunc(q, func(s steps.Step) bool { return s.ID == steps.IDDropTicket })
+			if d < 0 || !slices.Equal(ids(q[d+1:]), want) || len(all(q, steps.IDDropTicket)) != 1 {
+				t.Errorf("%s polkit=%v: want the drop, then %v: %v", id, polkit, want, ids(q))
+				continue
+			}
+			for i, s := range q {
+				if i > d && (s.Asks() || s.Verb != "" || s.Combine != "") {
+					t.Errorf("%s polkit=%v: %s needs root after the ticket drop", id, polkit, s.ID)
+				}
+				if i < d && s.UserLevel {
+					t.Errorf("%s polkit=%v: user-level %s before the drop", id, polkit, s.ID)
+				}
+			}
+			if u := slices.IndexFunc(q, func(s steps.Step) bool { return s.ID == steps.IDUpdate }); u < 0 || u > d {
+				t.Errorf("%s polkit=%v: the update is not before the drop", id, polkit)
 			}
 			if id == IDFullCleanup && polkit {
-				// the root helper's consecutive steps stay consecutive
+				// the root helper's one call stays consecutive
+				first, last := -1, -1
 				for i, s := range q {
-					if s.Combine != "" && i+1 < len(q) && q[i+1].Combine == "" && i+1 != len(q)-1 {
-						t.Errorf("combined steps are no longer consecutive: %v", ids(q))
+					if s.Combine != "" {
+						if first < 0 {
+							first = i
+						}
+						last = i
 					}
+				}
+				if first < 0 || last-first+1 != len(q[first:last+1]) || slices.ContainsFunc(q[first:last+1], func(s steps.Step) bool { return s.Combine == "" }) {
+					t.Errorf("combined steps are no longer consecutive: %v", ids(q))
 				}
 			}
 		}
 	}
 	a, _ := ByID(IDUpdate)
-	if got := ids(a.Steps(r.env())); got[0] != steps.IDAURAudit || got[1] != steps.IDUpdate || len(got) != 2+len(want) {
+	if got := ids(a.Steps(r.env())); got[0] != steps.IDAURAudit || got[1] != steps.IDUpdate || got[2] != steps.IDDropTicket || len(got) != 3+len(want) {
 		t.Errorf("Update system: %v", got)
 	}
 	// no source: no updater steps at all, the queue is what it was
@@ -327,7 +349,7 @@ func TestUpdatersConfigError(t *testing.T) {
 	}
 	// and the queue still has the system update ahead of it
 	a, _ := ByID(IDUpdate)
-	if got := ids(a.Steps(r.env())); !slices.Equal(got, []string{steps.IDAURAudit, steps.IDUpdate, IDUpdatersConfig}) {
+	if got := ids(a.Steps(r.env())); !slices.Equal(got, []string{steps.IDAURAudit, steps.IDUpdate, steps.IDDropTicket, IDUpdatersConfig}) {
 		t.Errorf("queue: %v", got)
 	}
 }
@@ -366,18 +388,117 @@ func TestRegistryFitsTheStepShape(t *testing.T) {
 	}
 }
 
-// TestPlaceUpdaters: right behind the update; a queue with no update step
-// (or no updaters) is left alone.
-func TestPlaceUpdaters(t *testing.T) {
-	q := []steps.Step{{ID: "a"}, {ID: steps.IDUpdate}, {ID: "b"}}
+// TestFinishQueue: the drop of the sudo ticket, then the updaters, at the end.
+func TestFinishQueue(t *testing.T) {
+	q := []steps.Step{{ID: "a"}, {ID: steps.IDUpdate}}
 	u := []steps.Step{{ID: "u1"}, {ID: "u2"}}
-	if got := ids(placeUpdaters(slices.Clone(q), u)); !slices.Equal(got, []string{"a", steps.IDUpdate, "u1", "u2", "b"}) {
+	if got := ids(finishQueue(slices.Clone(q), u)); !slices.Equal(got, []string{"a", steps.IDUpdate, steps.IDDropTicket, "u1", "u2"}) {
 		t.Errorf("%v", got)
 	}
-	if got := ids(placeUpdaters(q[:1], u)); !slices.Equal(got, []string{"a"}) {
-		t.Errorf("%v", got)
+	if got := ids(finishQueue(slices.Clone(q), nil)); !slices.Equal(got, []string{"a", steps.IDUpdate}) {
+		t.Errorf("no updaters, no drop step (the Driver drops at the run end): %v", got)
 	}
-	if got := ids(placeUpdaters(q, nil)); len(got) != 3 {
-		t.Errorf("%v", got)
+	d := dropTicketStep()
+	if d.NeedsPriv || d.Asks() || d.Run == nil || d.Category != logstore.Update {
+		t.Errorf("%+v", d)
+	}
+	if r := d.Run(context.Background(), steps.Env{DryRun: true}); !strings.Contains(r.Output, "would drop") {
+		t.Errorf("dry run: %+v", r)
+	}
+	if r := d.Run(context.Background(), steps.Env{}); r.Err != nil || r.Skip != "" || r.Output != "" {
+		t.Errorf("%+v", r)
+	}
+}
+
+func all(q []steps.Step, id string) []steps.Step {
+	var out []steps.Step
+	for _, s := range q {
+		if s.ID == id {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// TestUpdatersNeedTheUpdateAndRunAsTheUser: every updater step is UserLevel,
+// requires the system update, and needs no root, over the whole registry and
+// a custom entry; none may name sudo (a custom one is refused at load).
+func TestUpdatersNeedTheUpdateAndRunAsTheUser(t *testing.T) {
+	r := newUpdaterRig(t, "flatpak", "zsh", "dms", "gh", "git", "mytool")
+	r.mkdir(".local/share/flatpak/app")
+	r.mkdir(".oh-my-zsh/tools")
+	r.mkdir(".local/share/gh/extensions")
+	if err := os.WriteFile(filepath.Join(r.home, ".oh-my-zsh/tools/upgrade.sh"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.cfg = updaters.Config{GitRepos: []string{"/r"}, Custom: []updaters.CustomUpdater{{ID: "mine", Argv: []string{"mytool", "up"}}}}
+	q := UpdaterSteps(r.env())
+	if len(q) < 6 {
+		t.Fatalf("%v", ids(q))
+	}
+	// the gate steps insert their command step: build those too
+	for _, s := range q {
+		if s.Run != nil && strings.HasSuffix(s.ID, "-gate") {
+			res := s.Run(context.Background(), steps.Env{DryRun: true})
+			if res.InsertNext == nil {
+				t.Fatalf("%s inserts nothing", s.ID)
+			}
+			q = append(q, *res.InsertNext)
+		}
+	}
+	for _, s := range q {
+		if s.ID == IDUpdatersConfig {
+			continue
+		}
+		if s.Argv != nil && (!s.UserLevel || s.RequiresOK != steps.IDUpdate || s.NeedsPriv || s.SudoByName || s.Verb != "") {
+			t.Errorf("%s: %+v", s.ID, s)
+		}
+		if s.Run != nil && s.RequiresOK != "" && s.RequiresOK != steps.IDUpdate {
+			t.Errorf("%s: requires %q", s.ID, s.RequiresOK)
+		}
+	}
+	// a custom updater that is sudo never reaches a queue: Load refuses it
+	if err := (updaters.Config{Custom: []updaters.CustomUpdater{{ID: "x", Argv: []string{"sudo", "ls"}}}}).Validate(); err == nil {
+		t.Error("a custom updater named sudo was accepted")
+	}
+}
+
+// TestPolkitUpdaterNeedsTheHeldTerminal: in the TUI (TTYHeld set) an updater
+// whose tool asks polkit itself runs only when the terminal is held, and is
+// skipped with a reason otherwise; with the GUI (no TTYHeld) there is no
+// gate. flatpak runs with neither --noninteractive nor FLATPAK_FORCE_TEXT_AUTH.
+func TestPolkitUpdaterNeedsTheHeldTerminal(t *testing.T) {
+	spec, _ := updaters.ByID("flatpak-system")
+	cmds := spec.Commands(updaters.DetectEnv{}, updaters.Config{})
+	held := false
+	tui := &UpdaterSource{TTYHeld: func() bool { return held }}
+	q := specSteps(spec, cmds, tui)
+	if len(q) != 1 || q[0].ID != "updater-flatpak-system-gate" || q[0].Run == nil {
+		t.Fatalf("TUI: %v", ids(q))
+	}
+	res := q[0].Run(context.Background(), steps.Env{})
+	if !strings.Contains(res.Skip, "terminal is not held") || res.InsertNext != nil {
+		t.Errorf("not held: %+v", res)
+	}
+	held = true
+	res = q[0].Run(context.Background(), steps.Env{})
+	if res.Skip != "" || res.InsertNext == nil || res.InsertNext.ID != "updater-flatpak-system" {
+		t.Fatalf("held: %+v", res)
+	}
+	next := *res.InsertNext
+	if !next.UserLevel || next.NeedsPriv || slices.Contains(next.Argv, "--noninteractive") || next.Env != nil {
+		t.Errorf("the flatpak step: %+v", next)
+	}
+	for _, e := range next.Env {
+		if strings.Contains(e, "FLATPAK_FORCE_TEXT_AUTH") {
+			t.Errorf("env %v", next.Env)
+		}
+	}
+	if dry := q[0].Run(context.Background(), steps.Env{DryRun: true}); dry.InsertNext == nil || !strings.Contains(dry.Output, "terminal is held") {
+		t.Errorf("dry run: %+v", dry)
+	}
+	gui := specSteps(spec, cmds, &UpdaterSource{})
+	if len(gui) != 1 || gui[0].ID != "updater-flatpak-system" || gui[0].Run != nil {
+		t.Errorf("GUI: %v", ids(gui))
 	}
 }

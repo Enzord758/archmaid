@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/engine"
 	"github.com/Enzord758/archmaid/internal/logstore"
+	"github.com/Enzord758/archmaid/internal/privilege"
 	"github.com/Enzord758/archmaid/internal/steps"
 	"github.com/Enzord758/archmaid/internal/updaters"
 )
@@ -48,7 +50,7 @@ func TestUpdaterStepsThroughTheDriver(t *testing.T) {
 		},
 		Config: func() (updaters.Config, error) { return cfg, nil },
 	}}
-	ups := actions.UpdaterSteps(env)
+	ups := append([]steps.Step{shStep(steps.IDUpdate, "true")}, actions.UpdaterSteps(env)...)
 	r := newRig(t, engine.Options{}, Deps{KillGrace: 200 * time.Millisecond}, actions.Action{ID: "q", Label: "q",
 		Steps: func(actions.Env) []steps.Step { return ups }})
 	at := time.Now()
@@ -98,4 +100,140 @@ func allOutput(evs []engine.Event, id string) []string {
 		}
 	}
 	return out
+}
+
+// fakeSudoRig puts a sudo on PATH that keeps its "ticket" in a file: -n -v
+// succeeds while the file exists, -k removes it, and every call is logged.
+func fakeSudoRig(t *testing.T) (ticket, calls string) {
+	t.Helper()
+	dir := t.TempDir()
+	ticket, calls = filepath.Join(dir, "ticket"), filepath.Join(dir, "calls")
+	script := "#!/bin/sh\necho \"$*\" >> '" + calls + "'\ncase \"$*\" in\n" +
+		"\"-k\") rm -f '" + ticket + "' ;;\n\"-n -v\") [ -f '" + ticket + "' ] ;;\nesac\n"
+	if err := os.WriteFile(filepath.Join(dir, "sudo"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ticket, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return ticket, calls
+}
+
+func sudoCalls(t *testing.T, calls string) []string {
+	t.Helper()
+	b, _ := os.ReadFile(calls)
+	return strings.Fields(strings.ReplaceAll(strings.TrimSpace(string(b)), "\n", " | "))
+}
+
+// TestTicketDropBoundary: root step, then the drop step, then a user-level
+// step that tries `sudo -n true` by name. After the drop the Driver's Probe
+// finds no ticket, the user-level step gets no SUDO_ASKPASS and the refusing
+// sudo (exit 126, no prompt), the drop ran once, and the kept password is gone.
+func TestTicketDropBoundary(t *testing.T) {
+	ticket, calls := fakeSudoRig(t)
+	t.Setenv("SUDO_ASKPASS", "/must/not/reach/updaters")
+	dd, err := privilege.NewDenyDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dd.Close()
+	tool := filepath.Join(t.TempDir(), "tool")
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\necho askpass=[$SUDO_ASKPASS]\nsudo -n true\necho sudo-rc=$?\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	root := shStep("root", "test -f "+ticket+" && echo had-ticket")
+	root.NeedsPriv = true
+	drop := steps.Step{ID: steps.IDDropTicket, Title: "dropping…", LogLabel: "dropped",
+		Run: func(context.Context, steps.Env) steps.Result { return steps.Result{Output: "dropped"} }}
+	user := steps.Step{ID: "user", Title: "user…", LogLabel: "user", Argv: []string{tool}, UserLevel: true, AlwaysLog: true}
+	priv := privilege.Sudo{DenyDir: dd.Path()}
+	r := newRig(t, engine.Options{}, Deps{Priv: priv}, action("q", root, drop, user))
+	evs := r.run("q", yes)
+	dones := stepDones(evs)
+	for _, id := range []string{"root", "drop-ticket", "user"} {
+		if dones[id].Status != steps.OK {
+			t.Errorf("%s: %+v", id, dones[id])
+		}
+	}
+	out := strings.Join(allOutput(evs, "user"), "\n")
+	if !strings.Contains(out, "askpass=[]") || !strings.Contains(out, "sudo is refused") || !strings.Contains(out, "sudo-rc=126") {
+		t.Errorf("user-level output:\n%s", out)
+	}
+	if priv.Probe(context.Background()) {
+		t.Error("Probe finds a ticket after the drop")
+	}
+	if _, err := os.Stat(ticket); err == nil {
+		t.Error("the ticket file is still there")
+	}
+	var k int
+	for _, c := range sudoCalls(t, calls) {
+		if c == "-k" {
+			k++
+		}
+	}
+	if k != 1 {
+		t.Errorf("sudo -k ran %d times (%v), want once: the end of the run does not drop twice", k, sudoCalls(t, calls))
+	}
+}
+
+// TestTicketDroppedWhenTheQueueEndsEarly: a queue that used root and has no
+// drop step of its own (it ended early) is dropped at the run's end.
+func TestTicketDroppedWhenTheQueueEndsEarly(t *testing.T) {
+	ticket, calls := fakeSudoRig(t)
+	root := shStep("root", "true")
+	root.NeedsPriv = true
+	r := newRig(t, engine.Options{}, Deps{Priv: privilege.Sudo{}}, action("q", root))
+	r.run("q", yes)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(ticket); err != nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if _, err := os.Stat(ticket); err == nil {
+		t.Errorf("the ticket outlived the run: %v", sudoCalls(t, calls))
+	}
+}
+
+// TestUserLevelRootLauncherFails: a user-level step whose argv starts a
+// program that gets root fails with that text and starts nothing; the next
+// step still runs.
+func TestUserLevelRootLauncherFails(t *testing.T) {
+	bad := steps.Step{ID: "bad", Title: "bad…", LogLabel: "bad", Argv: []string{"env", "sudo", "true"}, UserLevel: true}
+	next := steps.Step{ID: "next", Title: "next…", LogLabel: "next", Argv: []string{"true"}, UserLevel: true}
+	r := newRig(t, engine.Options{}, Deps{Priv: privilege.Sudo{}}, action("q", bad, next))
+	dones := stepDones(r.run("q", yes))
+	if dones["bad"].Status != steps.Failed || !strings.Contains(dones["bad"].Err, "may not start sudo") {
+		t.Errorf("bad: %+v", dones["bad"])
+	}
+	if dones["next"].Status != steps.OK {
+		t.Errorf("next: %+v", dones["next"])
+	}
+}
+
+// TestDetachedTicketDrop: the GUI's `sudo -k` runs in a session of its own
+// (no controlling terminal: tty_nr 0 in /proc), with no SUDO_ASKPASS, and a
+// shutdown (a cancelled context) does not stop it.
+func TestDetachedTicketDrop(t *testing.T) {
+	dir := t.TempDir()
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + dir + "/args\n" +
+		"p=') '; read -r s </proc/$$/stat; set -- ${s##*\"$p\"}; echo \"$5\" >> " + dir + "/ttynr\n" +
+		"echo \"[$SUDO_ASKPASS]\" >> " + dir + "/askpass\n"
+	if err := os.WriteFile(filepath.Join(dir, "sudo"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv("SUDO_ASKPASS", "/wrapper")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	d := &Driver{cfg: Deps{Priv: privilege.Sudo{}, Detach: true}}
+	d.dropTicket(ctx)
+	for file, want := range map[string]string{"args": "-k", "ttynr": "0", "askpass": "[]"} {
+		b, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil || strings.TrimSpace(string(b)) != want {
+			t.Errorf("%s = %q (err %v), want %q", file, b, err, want)
+		}
+	}
 }

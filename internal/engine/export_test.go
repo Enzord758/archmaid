@@ -21,3 +21,6 @@ func SetMenu(s *Session, menu []actions.Action) {
 		return actions.Action{}, false
 	}
 }
+
+// HyprpmLast is hyprpmLast.
+var HyprpmLast = hyprpmLast

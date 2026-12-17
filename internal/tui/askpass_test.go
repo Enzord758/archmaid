@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,10 +79,19 @@ func TestAskpassServerWiring(t *testing.T) {
 	if s := startAskpassServer(); s != nil || askpassWrapper != "" {
 		t.Fatalf("server %v, askpassWrapper %q without XDG_RUNTIME_DIR; want askpass unwired", s, askpassWrapper)
 	}
-	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
-		t.Fatalf("left %d entries in TMPDIR", len(entries))
+	// The refusing sudo dir exists with askpass off (it is the only entry),
+	// and is gone after the stop.
+	entries, _ := os.ReadDir(tmp)
+	if len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), "archmaid-deny-") || denyDir.Path() == "" {
+		t.Fatalf("TMPDIR holds %v, want just the deny dir", entries)
+	}
+	if got := privileged().(privilege.Sudo).DenyDir; got != denyDir.Path() {
+		t.Fatalf("privileged() DenyDir %q, want %q", got, denyDir.Path())
 	}
 	stopAskpassServer(nil)
+	if entries, _ := os.ReadDir(tmp); len(entries) != 0 || denyDir != nil {
+		t.Fatalf("left %v after stop", entries)
+	}
 }
 
 // TestStepChildSeesAskpassEnv: the env reaches the real child — a shimmed

@@ -82,6 +82,13 @@ type Env struct {
 	// system update and Full Cleanup's AUR cache step run it, or say there
 	// is none.
 	AURHelper func() aurhelper.Helper
+	// HelperSudo is the sudo the AUR helper is pinned to for the system update
+	// (--sudo, privilege.HelperPins): in the TUI the sudo wrapper's absolute
+	// path (an absolute /usr/bin/sudo would skip the wrapper and ask on the
+	// terminal), in the GUI sysbin.Sudo. Read when a queue is built. Nil means
+	// sysbin.Sudo. (A bare name, as the test and e2e builds link, is made
+	// absolute under /usr/bin: HelperPins takes nothing else.)
+	HelperSudo func() string
 	// Updaters is where the updater steps after the system update come
 	// from (updaters.go); nil means none. The front ends set RealUpdaters.
 	Updaters *UpdaterSource

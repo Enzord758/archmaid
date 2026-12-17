@@ -150,6 +150,13 @@ type Deps struct {
 	// log. See runreport.go.
 	RunReport *report.Config
 
+	// DropTicket drops the sudo ticket (`sudo -k`): at the queue's
+	// drop-ticket step and, when a run that used root ended early, at its end
+	// (docs/design/update-privilege.md). Nil means privilege.DropTicket when
+	// Priv is a privilege.Sudo, and nothing for any other Priv (a test's fake).
+	// It must be idempotent; an error is reported, never fatal.
+	DropTicket func(ctx context.Context) error
+
 	// Report is told what no Event carries: a log write that failed, a
 	// hook's error, a recovered panic. Nil drops them. It may run on the
 	// loop and must not call Close.
@@ -224,6 +231,8 @@ type Driver struct {
 	asks       map[uint64]asker                   // open askpass and agent requests
 	lastAsk    uint64
 	childPriv  map[uint64]bool         // running children whose step is NeedsPriv
+	rootRan    bool                    // this run started a step that asks for root: its end drops the ticket
+	dropped    bool                    // this run's drop-ticket step started: the ticket is already gone
 	helpers    map[uint64]bool         // running helper steps (polkit)
 	keep       *privilege.KeptPassword // Deps.KeepPassword; nil otherwise
 	keepOffWhy string                  // why the kept password was turned off, for the prompt (NeedsPassword.KeepOff)
@@ -681,6 +690,7 @@ func (d *Driver) apply(o engine.Output) {
 			d.reportStepDone(ev.ID, steps.Aborted)
 		case engine.Finished:
 			d.keep.Wipe()
+			d.dropAtEnd()
 			if finishing {
 				d.out.push(o.Events[:i]) // the last steps show while the report is made
 				rep := d.reportFinish(ev)

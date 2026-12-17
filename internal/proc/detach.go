@@ -7,6 +7,7 @@ package proc
 
 import (
 	"os"
+	"os/exec"
 	"strconv"
 	"syscall"
 )
@@ -18,6 +19,11 @@ import (
 // read a password from the terminal archmaid-gui was started from, where
 // the user isn't looking.
 func detachAttr() *syscall.SysProcAttr { return &syscall.SysProcAttr{Setsid: true} }
+
+// SetDetached makes cmd start in a session of its own, like a detached step
+// child: for a one-off command of the GUI's that is not a step (the sudo
+// ticket's drop) and must not reach the GUI's controlling terminal either.
+func SetDetached(cmd *exec.Cmd) { cmd.SysProcAttr = detachAttr() }
 
 // signalGroup sends sig to the detached child's process group, which its
 // pid names: the child and everything it started that stayed in the group.

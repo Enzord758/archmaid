@@ -337,6 +337,9 @@ if [ -t 0 ] || [ "$ttynr" != 0 ] || sh -c ': </dev/tty' 2>/dev/null; then
 	echo tty >> ` + q(dir+"/sudo.tty") + `
 	exit 1
 fi
+# The ticket drop (the Driver runs sudo -k once a run has ended) needs no
+# password, as with the real sudo; it must still have no terminal (above).
+[ "$1" = -k ] && exit 0
 [ -n "$SUDO_ASKPASS" ] || { echo "sudo: a password is required" >&2; exit 1; }
 if pw=$("$SUDO_ASKPASS" "[sudo] password for shim: "); then
 	printf '%s\n' "$pw" >> ` + q(dir+"/sudo.got") + `

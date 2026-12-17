@@ -38,10 +38,10 @@ func TestColourReachesTheChildren(t *testing.T) {
 				return nil
 			})
 
-			wantUpd := "-Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --color always"
+			wantUpd := "-Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false" + yayPins + " --color always"
 			wantYay, wantLine := "-Sc --aur --noconfirm --color always", "\x1b[1;32mupdated\x1b[0m"
 			if noColour != "" {
-				wantUpd = "-Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false"
+				wantUpd = "-Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false" + yayPins
 				wantYay, wantLine = "-Sc --aur --noconfirm", "updated"
 			}
 			if got := readFileLines(t, filepath.Join(dir, "yay.log")); !slices.Equal(got, []string{wantUpd, wantYay}) {

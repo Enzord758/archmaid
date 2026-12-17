@@ -183,7 +183,7 @@ func TestFullCleanupPolkitOneDialog(t *testing.T) {
 		t.Errorf("Finished = %+v", fin)
 	}
 	dir := filepath.Dir(calls)
-	wantYay := []string{"-Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --color always", "-Sc --aur --noconfirm --color always"}
+	wantYay := []string{"-Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false" + yayPins + " --color always", "-Sc --aur --noconfirm --color always"}
 	if got := readFileLines(t, filepath.Join(dir, "yay.log")); !slices.Equal(got, wantYay) {
 		t.Errorf("yay ran %q, want the update, then -Sc --aur", got)
 	}
@@ -291,7 +291,9 @@ func TestFullCleanupPolkitDryRun(t *testing.T) {
 	}
 	for id, lines := range byRow {
 		for _, l := range lines {
-			if strings.Contains(l, "sudo ") {
+			// (the update's argv pins the helper's own sudo: --sudo <path>
+			// --sudoflags -A; that is no route the GUI takes either)
+			if strings.Contains(strings.ReplaceAll(l, yayPins, ""), "sudo ") {
 				t.Errorf("%s previews a sudo route the GUI never takes: %q", id, l)
 			}
 		}
