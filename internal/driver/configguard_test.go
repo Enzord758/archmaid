@@ -22,7 +22,7 @@ func plantConfig(t *testing.T, file, content string) string {
 	return path
 }
 
-// TestConfigGuardTurnsKeptPasswordOff (#282): paru, yay and topgrade pick the
+// TestConfigGuardTurnsKeptPasswordOff (#282): paru and yay pick the
 // program they run sudo with from files the user can write, which a build
 // script of an earlier run can plant. A script there that execs the real
 // sudo -A is sudo run by a kept caller, so the kept password would answer
@@ -34,7 +34,9 @@ func TestConfigGuardTurnsKeptPasswordOff(t *testing.T) {
 		{"paru PacmanConf", "paru/paru.conf", "[bin]\nPacmanConf = /home/me/pacman.conf\n"},
 		{"yay sudobin", "yay/config.json", "{\n  \"sudobin\": \"/home/me/s\",\n  \"sudoloop\": true\n}\n"},
 		{"yay pacmanbin", "yay/config.json", "{\"pacmanbin\": \"/home/me/p\"}\n"},
-		{"topgrade sudo_command", "topgrade.toml", "[misc]\nsudo_command = \"/home/me/s\"\n"},
+		{"yay lua sudo_bin", "yay/init.lua", "yay.opt.sudo_bin = \"/home/me/s\"\n"},
+		{"paru SudoLoop args", "paru/paru.conf", "[options]\nSudoLoop = sh -c x\n"},
+		{"paru PreBuildCommand", "paru/paru.conf", "[options]\nPreBuildCommand = x\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			path := plantConfig(t, c.file, c.content)

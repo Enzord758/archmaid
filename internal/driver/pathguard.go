@@ -15,8 +15,8 @@ import (
 )
 
 // The kept password's PATH guard (privilege.PathShadows; docs/HANDOVER.md,
-// "archmaid doesn't trust PATH for privilege"). Topgrade, and the paru, yay and
-// makepkg it runs, start sudo by name on the step's PATH; something that
+// "archmaid doesn't trust PATH for privilege"). The update helper (paru or
+// yay) and the makepkg it runs start sudo by name on the step's PATH; something that
 // stands in for sudo there would be answered from the kept password
 // without a dialog. So when a step that gets the askpass starts its child,
 // under a Driver that keeps the password, its PATH is scanned first, and
@@ -78,7 +78,7 @@ func keepOffReason(done bool, shadows []privilege.Shadow) string {
 	if !done {
 		return "the PATH check didn't finish in time"
 	}
-	// A shadow with a Note is a config file (a topgrade, paru or yay config
+	// A shadow with a Note is a config file (a paru or yay config
 	// that names a sudo or pacman of its own), else a file on PATH.
 	var cfgs []privilege.Shadow
 	onPath := false
@@ -108,8 +108,6 @@ func keepOffReason(done bool, shadows []privilege.Shadow) string {
 func configTool(path string) string {
 	base, dir := filepath.Base(path), filepath.Base(filepath.Dir(path))
 	switch {
-	case base == "topgrade.toml":
-		return "topgrade"
 	case base == "paru.conf" || dir == "paru":
 		return "paru"
 	case dir == "yay":
@@ -149,7 +147,7 @@ func PreviewKeepOff() string {
 var pathShadows = privilege.PathShadows
 
 // configShadows is the config scan (privilege.ConfigShadows: a sudo or
-// pacman the user's topgrade, paru or yay config names), a seam like
+// pacman the user's paru or yay config names), a seam like
 // pathShadows.
 var configShadows = privilege.ConfigShadows
 
