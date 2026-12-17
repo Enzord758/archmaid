@@ -59,6 +59,9 @@ type Privileged interface {
 type Sudo struct {
 	Wrapper string
 	SudoDir string
+	// DenyDir is a DenyDir's Path: UserEnv puts it first on the PATH of a
+	// user-level step ("" adds nothing).
+	DenyDir string
 }
 
 var _ Privileged = Sudo{}
@@ -155,7 +158,11 @@ const dropTimeout = 3 * time.Second
 // parse_args.c:567 with the usage text and exit 1, and the ticket survives.
 // The ticket is the record for the caller's tty and session
 // (timestamp_type=tty), which is the TUI's own: DropTicket must run from the
-// TUI process. sudo is sysbin.Sudo, like every other sudo and su here: an
+// TUI process. In the GUI (no tty) the record is keyed on the parent pid and
+// its start time, which for a sudo the GUI process starts (Authenticate's,
+// this one, a step that is sudo itself) is the GUI process: DropTicket run
+// from there disables that record too (update-privilege.md, question 1).
+// sudo is sysbin.Sudo, like every other sudo and su here: an
 // absolute path, never looked up on PATH (internal/sysbin; under testenv the
 // bare name, which its traps catch). Its error is the caller's
 // to ignore: a failed drop must never block an exit.
