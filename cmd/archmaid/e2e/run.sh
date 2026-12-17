@@ -125,6 +125,8 @@ run_tape() {
 	mkdir -p "$HOME_DIR" "$shims"; : >"$SHIM_LOG"
 	# SEED_USER_CACHE=1: a ~/.cache with something in it (a row to tick).
 	mkdir -p "$HOME_DIR/run"; chmod 700 "$HOME_DIR/run"
+	# SEED_FLATPAK_USER=1: a user Flatpak installation, so flatpak-user is found.
+	[[ -z "${SEED_FLATPAK_USER:-}" ]] || mkdir -p "$HOME_DIR/.local/share/flatpak/app"
 	if [[ -n "${UPDATERS_JSON:-}" ]]; then
 		mkdir -p "$HOME_DIR/.config/archmaid"
 		printf '%s\n' "$UPDATERS_JSON" >"$HOME_DIR/.config/archmaid/updaters.json"
@@ -408,6 +410,107 @@ if want health; then
 	# Read only: the screen writes nothing of its own (the ignore list).
 	[[ ! -e "$STATE_DIR/health-ignore.json" ]] || fail "health: an ignore list appeared without ignoring"
 	echo "PASS: System health ran its checks off shims, listed the failed unit and printed (never ran) its command"
+fi
+
+# order FILE PATTERN...: the patterns each match a line of FILE, in this order.
+in_order() { # in_order FILE WHAT PATTERN...
+	local f="$1" what="$2" last=0 p n; shift 2
+	for p in "$@"; do
+		n="$(grep -nE -- "$p" "$f" | head -1 | cut -d: -f1 || true)"
+		if [[ -z "$n" || "$n" -le "$last" ]]; then
+			echo "--- $f ---"; cat "$f"; fail "$what: '$p' is missing or out of order (line ${n:-none}, after line $last)"
+		fi
+		last="$n"
+	done
+}
+# The newest real run's update log (the run directory is stamped by the minute).
+update_log() { ls -d "$STATE_DIR"/[0-9]*/update.log 2>/dev/null | tail -1; }
+
+if want update-updaters; then
+	# A real Update system run (no --dryrun; everything it can start is a shim):
+	# the system update with its menu flags and the helper's pins, the ticket
+	# dropped, then the user's updaters as the user, one after another.
+	UPDATERS_JSON='{"disabled":["dms-plugins"],"custom":[
+		{"id":"alpha","title":"Alpha tool","argv":["alpha-up","one"]},
+		{"id":"beta","title":"Beta tool","argv":["beta-up","two"]}]}' \
+	SEED_FLATPAK_USER=1 REAL_RUN=1 run_tape update-updaters ARCHMAID_UPDATERS=on SHIM_UPDATERS=alpha-up,beta-up \
+		SHIM_TTY_PROBE=flatpak SHIM_SUDO_BY_NAME=beta-up SHIM_ASKS=alpha-up
+	# yay's -Syu checked its menu flags and pins (the shim fails the tape
+	# otherwise); each updater's argv is exact; the order is the point.
+	need "$SHIM_LOG" "^yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /.*/sudo --sudoflags -A --pacman /usr/bin/pacman " "update-updaters: the system update's argv"
+	in_order "$SHIM_LOG" update-updaters "^sudo -n -v" "^yay -Syu " "^sudo -k$" "^flatpak update --user -y$" "^alpha-up one$" "^beta-up two$"
+	# Every updater ran after the ticket was dropped; none needed root: no sudo
+	# beyond the probe and the drops.
+	need "$SHIM_LOG" "^SUDO_BY_NAME beta-up 126$" "update-updaters: sudo by name in an updater did not exit 126"
+	# flatpak opened /dev/tty: the TUI holds it, so EBUSY.
+	need "$SHIM_LOG" "^TTY_PROBE flatpak EBUSY$" "update-updaters: a step could open the TUI's terminal"
+	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-updaters: no update.log"
+	need "$UL" "Alpha tool updated" "update-updaters: Alpha is not in the log"
+	need "$UL" "Beta tool updated" "update-updaters: Beta is not in the log"
+	refuse "$UL" "FAIL" "update-updaters: a step failed"
+	need "$STATE_DIR/last-run.json" '"outcome": *"ok"' "update-updaters: the run is not ok"
+	echo "PASS: Update system ran yay -Syu with menu flags and pins, dropped the ticket, then flatpak, alpha and beta as the user (sudo by name: 126, /dev/tty: EBUSY)"
+fi
+
+if want update-updaters-fail; then
+	# A failing updater (alpha exits 3) is one failed row; beta still runs, and
+	# a step that waits for an answer (SHIM_ASKS) is not answerable.
+	UPDATERS_JSON='{"custom":[
+		{"id":"alpha","title":"Alpha tool","argv":["alpha-up","one"]},
+		{"id":"beta","title":"Beta tool","argv":["beta-up","two"]}]}' \
+	REAL_RUN=1 run_tape update-updaters-fail ARCHMAID_UPDATERS=on SHIM_UPDATERS=alpha-up,beta-up \
+		SHIM_EXIT_alpha_up=3 SHIM_OUT_alpha_up=alpha-broke SHIM_ASKS=beta-up
+	in_order "$SHIM_LOG" update-updaters-fail "^yay -Syu " "^alpha-up one$" "^beta-up two$"
+	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-updaters-fail: no update.log"
+	need "$UL" "FAIL: Alpha tool updated" "update-updaters-fail: Alpha's failure is not recorded"
+	need "$UL" "OK: Beta tool updated" "update-updaters-fail: Beta did not run after Alpha failed"
+	need "$STATE_DIR/last-run.json" '"outcome": *"(failed|partial)"' "update-updaters-fail: the run is not marked as failed"
+	echo "PASS: a failing updater failed alone; the next one ran, and the asking one got no answer"
+fi
+
+if want update-updaters-timeout; then
+	# Alpha hangs past its 2 s Timeout (the shim is a sleep: the SIGINT ends it);
+	# it fails, and beta runs.
+	UPDATERS_JSON='{"custom":[
+		{"id":"alpha","title":"Alpha tool","argv":["alpha-up","one"],"timeout":"2s"},
+		{"id":"beta","title":"Beta tool","argv":["beta-up","two"]}]}' \
+	REAL_RUN=1 run_tape update-updaters-timeout ARCHMAID_UPDATERS=on SHIM_UPDATERS=alpha-up,beta-up SHIM_SLEEP_alpha_up=30
+	in_order "$SHIM_LOG" update-updaters-timeout "^yay -Syu " "^alpha-up one$" "^beta-up two$"
+	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-updaters-timeout: no update.log"
+	need "$UL" "FAIL: Alpha tool updated" "update-updaters-timeout: the hung updater is not a failure"
+	# The shim sleeps 30 s: only the Timeout (2 s) ends the step within the run's
+	# few seconds (the run took under 10 s, and one step failed).
+	need "$TXT" "Summary +· +took [0-9] s +· .* 1 failed" "update-updaters-timeout: the run did not end within seconds with one failed step"
+	need "$UL" "OK: Beta tool updated" "update-updaters-timeout: Beta did not run after Alpha timed out"
+	echo "PASS: an updater past its Timeout failed and the next one ran"
+fi
+
+if want update-updaters-dryrun; then
+	# --dryrun lists each updater with its argv and starts none of them (and no
+	# system update: run.sh refuses any yay/paru/sudo beyond the probe here).
+	UPDATERS_JSON='{"disabled":["dms-plugins"],"custom":[
+		{"id":"alpha","title":"Alpha tool","argv":["alpha-up","one"]},
+		{"id":"beta","title":"Beta tool","argv":["beta-up","two","--flag"]}]}' \
+	SEED_FLATPAK_USER=1 run_tape update-updaters-dryrun ARCHMAID_UPDATERS=on SHIM_UPDATERS=alpha-up,beta-up
+	DL="$STATE_DIR/dryrun/update.log"; [[ -f "$DL" ]] || fail "update-updaters-dryrun: no dry-run update.log"
+	need "$DL" "would run: flatpak update --user -y$" "update-updaters-dryrun: flatpak's argv is not listed"
+	need "$DL" "would run: alpha-up one$" "update-updaters-dryrun: alpha's argv is not listed"
+	need "$DL" "would run: beta-up two --flag$" "update-updaters-dryrun: beta's argv is not listed"
+	refuse "$SHIM_LOG" "^(alpha-up|beta-up|flatpak update|yay -Syu)" "update-updaters-dryrun: a dry run started an updater or the update"
+	echo "PASS: the dry run listed every updater's argv and started none"
+fi
+
+if want update-yay-menu-check; then
+	# The shim's menu check must really fail a tape: ask it for a flag archmaid
+	# does not give. The inner run_tape has to fail, on the shim's own report.
+	set +e
+	chk="$( ( UPDATERS_JSON='{}' REAL_RUN=1 run_tape update-updaters ARCHMAID_UPDATERS=on SHIM_SYSUPGRADE_REQUIRE=--no-such-flag ) 2>&1 )"
+	rc=$?
+	set -e
+	[[ $rc -ne 0 ]] || fail "update-yay-menu-check: a missing flag did not fail the tape"
+	grep -q "SHIM_FAIL yay: .*missing: --no-such-flag" <<<"$chk" ||
+		{ echo "$chk"; fail "update-yay-menu-check: the tape failed, but not on the shim's report"; }
+	echo "PASS: a flag the update lacks fails the tape (the menu check bites)"
 fi
 
 if want help-and-bad-flag; then

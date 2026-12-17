@@ -36,20 +36,40 @@ expect() {
 	fi
 }
 
-YAY=(--noconfirm --cleanmenu=false --diffmenu=false --editmenu=false)
-PARU=(--noconfirm --skipreview --noupgrademenu)
+# The helpers' pins (privilege.HelperPins): after the menu flags, the sudo
+# being the wrapper's path in the TUI.
+YP=(--sudo /run/user/1/archmaid-askpass-x/bin/sudo --sudoflags -A --pacman /usr/bin/pacman --config /etc/pacman.conf --makepkg /usr/bin/makepkg --git /usr/bin/git --gpg /usr/bin/gpg)
+PP=("${YP[@]}" --pacman-conf /usr/bin/pacman-conf)
+YAY=(--noconfirm --cleanmenu=false --diffmenu=false --editmenu=false "${YP[@]}")
+PARU=(--noconfirm --skipreview --noupgrademenu "${PP[@]}")
+
+# The pins: exactly these, in order, after the sudo (an absolute .../sudo).
+run pins-missing -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false
+expect pins-missing 97 'missing: the pins: no --sudo'
+run pins-relative-sudo -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo sudo "${YP[@]:2}"
+expect pins-relative-sudo 97 'is not an absolute path ending in /sudo'
+run pins-usr-bin-sudo -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /usr/bin/doas "${YP[@]:2}"
+expect pins-usr-bin-sudo 97 'ending in /sudo'
+run pins-other-pacman -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false "${YP[@]/\/usr\/bin\/pacman/pacman}"
+expect pins-other-pacman 97 "want '/usr/bin/pacman'"
+run pins-short -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false "${YP[@]:0:8}"
+expect pins-short 97 'want'
+run pins-paru-conf -- paru -Syu --noconfirm --skipreview --noupgrademenu "${YP[@]}"
+expect pins-paru-conf 97 "want '--pacman-conf'"
+run pins-on-pacman -- sudo -A pacman -Syu --noconfirm --sudo /x/sudo
+expect pins-on-pacman 97 'no pins belong'
 
 # yay -Syu: --noconfirm and each of its three menus closed.
 run yay-ok -- yay -Syu "${YAY[@]}";                                    expect yay-ok 0
-run yay-noconfirm -- yay -Syu --cleanmenu=false --diffmenu=false --editmenu=false
+run yay-noconfirm -- yay -Syu --cleanmenu=false --diffmenu=false --editmenu=false "${YP[@]}"
 expect yay-noconfirm 97 'missing: --noconfirm'
-run yay-menus -- yay -Syu --noconfirm
+run yay-menus -- yay -Syu --noconfirm "${YP[@]}"
 expect yay-menus 97 'missing: --cleanmenu=false --diffmenu=false --editmenu=false'
-run yay-one-menu -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false
+run yay-one-menu -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false "${YP[@]}"
 expect yay-one-menu 97 'missing: --editmenu=false$'
-run yay-answer-forms -- yay -Syu --noconfirm --answerclean None --answerdiff None --answeredit None
+run yay-answer-forms -- yay -Syu --noconfirm --answerclean None --answerdiff None --answeredit None "${YP[@]}"
 expect yay-answer-forms 97 'missing: --cleanmenu=false'
-run yay-menu-true -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=true --editmenu=false
+run yay-menu-true -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=true --editmenu=false "${YP[@]}"
 expect yay-menu-true 97 'missing: --diffmenu=false$'
 run yay-confirm -- yay -Syu "${YAY[@]}" --confirm
 expect yay-confirm 97 'must not be given'
@@ -67,9 +87,9 @@ run paru-query -- paru -Qua;                                            expect p
 
 # paru -Syu: --noconfirm, --skipreview and --noupgrademenu.
 run paru-ok -- paru -Syu "${PARU[@]}";                                  expect paru-ok 0
-run paru-review -- paru -Syu --noconfirm --noupgrademenu
+run paru-review -- paru -Syu --noconfirm --noupgrademenu "${PP[@]}"
 expect paru-review 97 'missing: --skipreview$'
-run paru-menu -- paru -Syu --noconfirm --skipreview
+run paru-menu -- paru -Syu --noconfirm --skipreview "${PP[@]}"
 expect paru-menu 97 'missing: --noupgrademenu$'
 run paru-bare -- paru -Syu
 expect paru-bare 97 'missing: --noconfirm --skipreview --noupgrademenu'
@@ -82,6 +102,16 @@ expect canned-paru 0 '^ok$'
 run canned-not-on-failure SHIM_OUT_yay=upgraded -- yay -Syu --noconfirm
 expect canned-not-on-failure 97 'missing'
 if grep -q '^upgraded$' <<<"$OUT"; then failed+=(canned-after-failure); fi
+
+# SHIM_TTY_PROBE=<name>: the step opens /dev/tty and the shim logs how it went
+# (a tape asserts: a held terminal is EBUSY). Without a controlling terminal
+# (here: setsid) it is ENXIO.
+setsid -w env SHIM_LOG="$scratch/tty.log" SHIM_UPDATERS=rustup SHIM_TTY_PROBE=rustup "$scratch/bin/rustup" update </dev/null >/dev/null 2>&1 || true
+grep -q '^TTY_PROBE rustup ENXIO$' "$scratch/tty.log" || { echo "shim self-test: tty-probe: $(cat "$scratch/tty.log" 2>&1)"; failed+=(tty-probe); }
+
+# SHIM_SUDO_BY_NAME: the shim runs sudo by name and logs the status.
+run sudo-by-name PATH="$scratch/bin:$PATH" SHIM_UPDATERS=rustup SHIM_SUDO_BY_NAME=rustup -- rustup update
+grep -q '^SUDO_BY_NAME rustup 0$' "$LOG" || { echo "shim self-test: sudo-by-name: $(cat "$LOG")"; failed+=(sudo-by-name); }
 
 # No AUR helper: sudo [-A|-n] pacman -Syu needs --noconfirm.
 run sudo-pacman -- sudo -A pacman -Syu;                                 expect sudo-pacman 97 'missing: --noconfirm'

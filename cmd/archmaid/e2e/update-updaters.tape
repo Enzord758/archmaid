@@ -13,7 +13,7 @@ Set FontSize 16
 Set TypingSpeed 25ms
 
 Hide
-Type "XDG_CONFIG_HOME=$HOME/.config XDG_RUNTIME_DIR=$HOME/run ./archmaid"
+Type "XDG_DATA_HOME=$HOME/.local/share XDG_CONFIG_HOME=$HOME/.config XDG_RUNTIME_DIR=$HOME/run ./archmaid"
 Enter
 Sleep 1.5s
 Show

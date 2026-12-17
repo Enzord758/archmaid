@@ -162,7 +162,15 @@ func TestTUIServerWritesTheSudoWrapper(t *testing.T) {
 	if got := pathOf(privileged().Command([]string{"yay", "-Sc"}, false).Env); got != "/x:/y" {
 		t.Fatalf("a plain step's PATH = %q, want it untouched", got)
 	}
+	// The AUR helper is pinned to that wrapper (--sudo): the update's pins
+	// name it, as the TUI's Env gives them.
+	if got := actionEnv().HelperSudo(); got != filepath.Join(dir, "sudo") {
+		t.Fatalf("HelperSudo = %q, want the wrapper %q", got, filepath.Join(dir, "sudo"))
+	}
 	stopAskpassServer(s)
+	if got := actionEnv().HelperSudo(); got != "" {
+		t.Fatalf("HelperSudo = %q after stop, want \"\" (sysbin.Sudo)", got)
+	}
 	if askpassSudoDir != "" || askpassWrapper != "" {
 		t.Fatalf("still wired after stop: %q, %q", askpassSudoDir, askpassWrapper)
 	}

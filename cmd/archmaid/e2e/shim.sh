@@ -54,6 +54,32 @@ if [[ "${SHIM_ASKS:-}" == "$name" ]]; then
 	[[ -z "$got" ]] || shim_fail 98 "read ${#got} byte(s) from /dev/tty: the step can be answered"
 fi
 
+# SHIM_TTY_PROBE=<name>: this shim opens /dev/tty, and the log gets one line,
+# "TTY_PROBE <name> <result>": EBUSY (the terminal is held exclusive by the
+# TUI: ttyguard), ENXIO (no controlling terminal: the GUI's children) or
+# OPENED (the step could read the terminal: a tape fails on it).
+if [[ "${SHIM_TTY_PROBE:-}" == "$name" ]]; then
+	err="$({ exec 3</dev/tty; } 2>&1)" && result=OPENED || {
+		case "$err" in
+		*"busy"*) result=EBUSY ;;
+		*"No such device"*) result=ENXIO ;;
+		*) result="OTHER($err)" ;;
+		esac
+	}
+	printf 'TTY_PROBE %s %s\n' "$name" "$result" >>"$SHIM_LOG"
+	exec 3<&- 2>/dev/null || true
+fi
+
+# SHIM_SUDO_BY_NAME=<name>: this shim runs `sudo -n true` by name, as an
+# updater's tool could, and logs "SUDO_BY_NAME <name> <exit status>". Behind
+# archmaid's deny dir (first on the step's PATH) the status is 126 and the
+# shim dir's sudo is never reached; any other status, or a sudo line in the
+# log, fails the tape (run.sh).
+if [[ "${SHIM_SUDO_BY_NAME:-}" == "$name" ]]; then
+	sudo -n true >/dev/null 2>&1 && rc=0 || rc=$?
+	printf 'SUDO_BY_NAME %s %s\n' "$name" "$rc" >>"$SHIM_LOG"
+fi
+
 # SHIM_UPDATERS="name name ...": run.sh links the shim under each name, and a
 # run of one logs its argv, prints SHIM_OUT_<name> and exits SHIM_EXIT_<name>
 # (a user-level updater: no argument is checked). Names may be separated by
@@ -73,6 +99,28 @@ answers_none() {
 		prev="$a"
 	done
 	return 1
+}
+
+# pins_check HELPER ARGS...: the arguments carry privilege.HelperPins(HELPER, S)
+# for an absolute S ending in /sudo, as one run, in order. Sets PINS_WHY.
+PINS_WHY=""
+pins_check() {
+	local helper="$1" i=-1 n a want j
+	shift
+	local args=("$@")
+	for n in "${!args[@]}"; do [[ "${args[n]}" == --sudo ]] && { i=$n; break; }; done
+	if ((i < 0)); then PINS_WHY="no --sudo"; return 1; fi
+	want=(--sudoflags -A --pacman /usr/bin/pacman --config /etc/pacman.conf --makepkg /usr/bin/makepkg --git /usr/bin/git --gpg /usr/bin/gpg)
+	[[ "$helper" == paru ]] && want+=(--pacman-conf /usr/bin/pacman-conf)
+	a="${args[i+1]:-}"
+	if [[ "$a" != /*/sudo ]]; then PINS_WHY="--sudo '$a' is not an absolute path ending in /sudo"; return 1; fi
+	for j in "${!want[@]}"; do
+		if [[ "${args[i+2+j]:-}" != "${want[j]}" ]]; then
+			PINS_WHY="argument $((i+2+j)) is '${args[i+2+j]:-}', want '${want[j]}'"
+			return 1
+		fi
+	done
+	return 0
 }
 
 # sysupgrade_check: the system update must not be able to ask. Without
@@ -112,6 +160,15 @@ sysupgrade_check() { # helper ARGS...
 	paru)
 		has_arg --skipreview "$@" || miss+=(--skipreview)
 		has_arg --noupgrademenu "$@" || miss+=(--noupgrademenu) ;;
+	esac
+	# The helper's programs are pinned (privilege.HelperPins): after the menu
+	# flags, exactly --sudo <abs>/sudo --sudoflags -A --pacman ... --gpg ...
+	# (paru: --pacman-conf too), nothing else in between. Anything missing or
+	# different fails the tape (97): a pin dropped lets the helper's own PATH
+	# decide which sudo or pacman it runs.
+	case "$helper" in
+	yay | paru) pins_check "$helper" "$@" || miss+=("the pins: $PINS_WHY") ;;
+	pacman) has_arg --sudo "$@" && miss+=("(no pins belong on sudo pacman -Syu)") ;;
 	esac
 	((${#miss[@]} == 0)) || shim_fail 97 "$helper's system update would open a menu or ask; missing: ${miss[*]}"
 }
