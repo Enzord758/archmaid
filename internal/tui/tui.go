@@ -13,7 +13,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"sync/atomic"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -76,9 +75,7 @@ func Run(drv engine.Driver) error {
 	if err != nil {
 		driverReports.add(fmt.Errorf("tui: can't keep step commands off the terminal: %w", err))
 	}
-	termGuard.Store(g)
 	defer func() {
-		termGuard.Store(nil)
 		if err := g.Release(); err != nil {
 			driverReports.add(fmt.Errorf("tui: can't release the terminal: %w", err))
 		}
@@ -119,10 +116,6 @@ func DropSudoTicket(w io.Writer) {
 		fmt.Fprintln(w, "archmaid: couldn't drop the sudo ticket (sudo -k):", err)
 	}
 }
-
-// termGuard is the terminal Run holds, for editConfig to pause around the
-// editor; nil outside Run.
-var termGuard atomic.Pointer[ttyguard.Guard]
 
 // DisableCoreDumps marks the process non-dumpable (PR_SET_DUMPABLE 0):
 // the password typed into the TUI lives in Go strings until the GC reuses

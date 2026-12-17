@@ -8,7 +8,7 @@ import (
 
 // Fetch is an audit started ahead of the point that needs it: Run on its own
 // goroutine, its result published by closing Done. The TUI starts one the
-// moment Full Cleanup or Run topgrade is chosen, so the lookup runs while the
+// moment Full Cleanup or Update system is chosen, so the lookup runs while the
 // password prompt is open, and its audit step Waits for it instead of
 // fetching again (one RPC per run). It only reads: the snapshot commit is
 // still the Result's, so nothing is saved before the gate is answered.

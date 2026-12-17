@@ -479,7 +479,7 @@ func TestDownloadLeftoversLinesSanitized(t *testing.T) {
 }
 
 // TestDownloadLeftoverFromTheSameRunRemoved (task #122, VM round 8b):
-// Full Cleanup runs topgrade before the helper, and libalpm leaves an
+// Full Cleanup runs the update before the helper, and libalpm leaves an
 // empty download-XXXXXX behind for every transaction that had nothing to
 // download (yay's pacman -U of a built AUR package, a -Syu whose
 // packages were all cached). A leftover a few minutes old, from this very
@@ -491,7 +491,7 @@ func TestDownloadLeftoverFromTheSameRunRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	o, out := tidyOpts(t, f)
-	clock(&o, 5*time.Minute) // made 5 minutes ago, by topgrade's pacman
+	clock(&o, 5*time.Minute) // made 5 minutes ago, by the update's pacman
 	lines := runCleanUninstalled(t, o, out)
 	if exists(p) {
 		t.Errorf("the leftover from this run is still there:\n%s", strings.Join(lines, "\n"))

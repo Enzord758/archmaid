@@ -75,10 +75,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case healthIgnoredMsg:
 		return m.healthIgnored(msg)
-
-	case editorDoneMsg:
-		m.screen = screenMenu
-		return m, refreshStatusNow()
 	}
 
 	// keep the password field's cursor blinking (blink msgs aren't KeyMsgs)

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -129,33 +128,6 @@ func TestYesNoButtonsMarkTheChoice(t *testing.T) {
 	}
 	if n := yesNoButtons(false); !strings.Contains(n, "▸ No") || strings.Contains(n, "▸ Yes") {
 		t.Errorf("No selected: %q", n)
-	}
-}
-
-// TestExecProcessDefaultHandsTheTerminalOver: the default execProcess builds
-// a Bubble Tea command around the editor without starting it, and the
-// terminal-handing command gives the program the TUI's streams unless it names
-// its own.
-func TestExecProcessDefaultHandsTheTerminalOver(t *testing.T) {
-	if cmd := execProcess(exec.Command("true"), func(error) tea.Msg { return nil }); cmd == nil {
-		t.Fatal("execProcess returned no command")
-	}
-	var in, out, errw bytes.Buffer
-	c := handedTerminal{exec.Command("true")}
-	c.SetStdin(&in)
-	c.SetStdout(&out)
-	c.SetStderr(&errw)
-	if c.Stdin != &in || c.Stdout != &out || c.Stderr != &errw {
-		t.Error("the program was not given the terminal's streams")
-	}
-	own := handedTerminal{exec.Command("true")}
-	var mine bytes.Buffer
-	own.Stdin, own.Stdout, own.Stderr = &mine, &mine, &mine
-	own.SetStdin(&in)
-	own.SetStdout(&out)
-	own.SetStderr(&errw)
-	if own.Stdin != &mine || own.Stdout != &mine || own.Stderr != &mine {
-		t.Error("a program's own streams were replaced")
 	}
 }
 

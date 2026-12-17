@@ -130,7 +130,7 @@ func TestMeasurerBudget(t *testing.T) {
 	}
 }
 
-// TestMeasurerIdleTimeIsFree: minutes passing between walks (topgrade, a
+// TestMeasurerIdleTimeIsFree: minutes passing between walks (the update, a
 // password wait) don't spend the cap.
 func TestMeasurerIdleTimeIsFree(t *testing.T) {
 	dir := t.TempDir()

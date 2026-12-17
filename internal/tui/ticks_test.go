@@ -42,10 +42,7 @@ func TestStatusLoopDoesNotMultiply(t *testing.T) {
 	}
 	afterRun := runCmdQuick(t, cmd)
 
-	_, cmd = fixedModel().Update(editorDoneMsg{})
-	afterEditor := runCmdQuick(t, cmd)
-
-	for name, msg := range map[string]tea.Msg{"after a run": afterRun, "after the editor": afterEditor} {
+	for name, msg := range map[string]tea.Msg{"after a run": afterRun} {
 		if _, ok := msg.(statusNowMsg); !ok {
 			t.Fatalf("%s: refresh produced %T, want a one-off statusNowMsg", name, msg)
 		}

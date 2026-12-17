@@ -103,8 +103,8 @@ func TestCollectorSudoRun(t *testing.T) {
 	c.StepResult(steps.Result{Audit: &steps.AuditNote{Total: 5, Findings: []steps.AuditFinding{{Name: "evil-bin", High: true}, {Name: "meh", High: false}}}})
 	c.StepDone(ctx, steps.IDAURAudit, steps.OK)
 
-	// topgrade: the log grows, the cache gets two new packages, linux is replaced.
-	c.StepStarting(ctx, pkgStep(steps.IDTopgrade, "topgrade", "-y"))
+	// the system update: the log grows, the cache gets two new packages, linux is replaced.
+	c.StepStarting(ctx, pkgStep(steps.IDUpdate, "yay", "-Syu"))
 	w.appendLog(
 		"[t] [ALPM] upgraded linux-cachyos (7.2.10-1 -> 7.2.12-1)",
 		"[t] [ALPM] upgraded google-chrome (140-1 -> 141-1)",
@@ -112,7 +112,7 @@ func TestCollectorSudoRun(t *testing.T) {
 		"[t] [ALPM] installed zenity (4.0.1-1)",
 		"[t] [ALPM] warning: /etc/pacman.d/mirrorlist installed as /etc/pacman.d/mirrorlist.pacnew")
 	w.fill(w.cache, 8, 200<<10) // a..h: two more than before
-	c.StepDone(ctx, steps.IDTopgrade, steps.OK)
+	c.StepDone(ctx, steps.IDUpdate, steps.OK)
 	os.RemoveAll(w.mods)
 	os.MkdirAll(filepath.Join(w.mods, "7.2.12-1-cachyos"), 0o755)
 	os.WriteFile(filepath.Join(w.mods, "7.2.12-1-cachyos", "pkgbase"), []byte("linux-cachyos\n"), 0o644)
@@ -346,10 +346,10 @@ func TestCollectorAURUnknown(t *testing.T) {
 	run := func(qm func([]string) ([]byte, error)) Report {
 		w := newWorld(t)
 		w.answers["pacman"] = qm
-		c := New(w.config(), "topgrade", time.Now())
-		c.StepStarting(context.Background(), pkgStep(steps.IDTopgrade, "topgrade"))
+		c := New(w.config(), "update", time.Now())
+		c.StepStarting(context.Background(), pkgStep(steps.IDUpdate, "yay"))
 		w.appendLog("[t] [ALPM] upgraded a (1 -> 2)")
-		c.StepDone(context.Background(), steps.IDTopgrade, steps.OK)
+		c.StepDone(context.Background(), steps.IDUpdate, steps.OK)
 		return c.Finish(context.Background(), FinishInfo{})
 	}
 	r := run(func([]string) ([]byte, error) { return nil, errors.New("boom") })
@@ -367,21 +367,21 @@ func TestCollectorAURUnknown(t *testing.T) {
 func TestCollectorLogProblems(t *testing.T) {
 	w := newWorld(t)
 	w.answers["pacman"] = func([]string) ([]byte, error) { return nil, nil }
-	c := New(w.config(), "topgrade", time.Now())
-	c.StepStarting(context.Background(), pkgStep(steps.IDTopgrade, "topgrade"))
+	c := New(w.config(), "update", time.Now())
+	c.StepStarting(context.Background(), pkgStep(steps.IDUpdate, "yay"))
 	os.Rename(w.log, w.log+".1")
 	os.WriteFile(w.log, []byte("[t] [ALPM] upgraded a (1 -> 2)\n"), 0o644)
-	c.StepDone(context.Background(), steps.IDTopgrade, steps.OK)
+	c.StepDone(context.Background(), steps.IDUpdate, steps.OK)
 	r := c.Finish(context.Background(), FinishInfo{})
 	if r.Packages == nil || !r.Packages.Partial || len(r.Notes) == 0 || !strings.Contains(r.Notes[0], "rotated") {
 		t.Errorf("rotated: %+v notes %v", r.Packages, r.Notes)
 	}
 
 	w = newWorld(t)
-	c = New(w.config(), "topgrade", time.Now())
-	c.StepStarting(context.Background(), pkgStep(steps.IDTopgrade, "topgrade"))
+	c = New(w.config(), "update", time.Now())
+	c.StepStarting(context.Background(), pkgStep(steps.IDUpdate, "yay"))
 	os.Remove(w.log)
-	c.StepDone(context.Background(), steps.IDTopgrade, steps.OK)
+	c.StepDone(context.Background(), steps.IDUpdate, steps.OK)
 	r = c.Finish(context.Background(), FinishInfo{})
 	if r.Packages != nil || len(r.Notes) != 1 || r.HasData() {
 		t.Errorf("unreadable: %+v notes %v", r.Packages, r.Notes)
@@ -409,7 +409,7 @@ func TestCollectorNoPackageStep(t *testing.T) {
 // TestRestartItemTexts: the restart item's wording for each cause.
 func TestRestartItemTexts(t *testing.T) {
 	w := newWorld(t)
-	c := New(w.config(), "topgrade", time.Now()) // running 7.2.10-1-cachyos, no module folders
+	c := New(w.config(), "update", time.Now()) // running 7.2.10-1-cachyos, no module folders
 	if _, ok := c.restartItem(up("systemd", "mesa")); !ok {
 		t.Fatal("systemd and mesa upgraded: no restart item")
 	}
@@ -431,7 +431,7 @@ func TestRestartItemTexts(t *testing.T) {
 // TestPacnewItems: up to three files are named, the rest counted; pacsave
 // has its own item.
 func TestPacnewItems(t *testing.T) {
-	c := New(newWorld(t).config(), "topgrade", time.Now())
+	c := New(newWorld(t).config(), "update", time.Now())
 	items := c.fileItems(LogChanges{
 		Pacnew:  []string{"/etc/a.pacnew", "/etc/b.pacnew", "/etc/c.pacnew", "/etc/d.pacnew"},
 		Pacsave: []string{"/etc/x.pacsave"},

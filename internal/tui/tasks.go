@@ -1,11 +1,8 @@
 package tui
 
 import (
-	"io"
 	"os/exec"
 	"time"
-
-	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/engine"
@@ -38,8 +35,6 @@ var sigkillGrace = 5 * time.Second
 //
 // The menu and its queues are data in internal/actions; the engine runs
 // them (adapter.go).
-
-type editorDoneMsg struct{ err error }
 
 // repairScanWorkers is how many `pacman -Qkq` Repair's user-level scan runs
 // side by side (actions.Env.RepairWorkers). A variable so tests can pin the
@@ -77,39 +72,4 @@ func actionEnv() actions.Env {
 		LookPath:      exec.LookPath,
 		RepairWorkers: repairScanWorkers,
 	})
-}
-
-// execProcess is a seam over tea.ExecProcess so tests can capture the editor
-// command without actually handing over the terminal to a real editor.
-var execProcess = func(c *exec.Cmd, fn tea.ExecCallback) tea.Cmd { return tea.Exec(handedTerminal{c}, fn) }
-
-// handedTerminal is tea.ExecProcess's command for a program the TUI hands
-// its terminal to (the editor): the terminal Run holds exclusive is let go
-// while it runs, since an editor may open /dev/tty itself (tcell's do).
-type handedTerminal struct{ *exec.Cmd }
-
-func (c handedTerminal) Run() error {
-	resume := termGuard.Load().Pause()
-	defer resume()
-	return c.Cmd.Run()
-}
-
-// SetStdin, SetStdout and SetStderr give the program the terminal, unless
-// the command already names its own (as tea.ExecProcess does).
-func (c handedTerminal) SetStdin(r io.Reader) {
-	if c.Stdin == nil {
-		c.Stdin = r
-	}
-}
-
-func (c handedTerminal) SetStdout(w io.Writer) {
-	if c.Stdout == nil {
-		c.Stdout = w
-	}
-}
-
-func (c handedTerminal) SetStderr(w io.Writer) {
-	if c.Stderr == nil {
-		c.Stderr = w
-	}
 }

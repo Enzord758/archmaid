@@ -50,7 +50,7 @@ func openLogTail(path string) (*io.SectionReader, *os.File, error) {
 //	[T] [ALPM] transaction completed              <- this time counts
 //
 // A "starting full system upgrade" line (pacman -Su/-Syu, also yay and
-// topgrade) arms a pending upgrade. The next "[ALPM] transaction completed"
+// paru) arms a pending upgrade. The next "[ALPM] transaction completed"
 // sets the result to that line's time and disarms it. A "[ALPM] transaction
 // failed", a new "[PACMAN] Running" line, or another "starting full system
 // upgrade" disarms it without a result: the upgrade was aborted, failed, or

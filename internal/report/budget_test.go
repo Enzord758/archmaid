@@ -10,7 +10,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/steps"
 )
 
-// TestCollectorLongWaitBeforeCacheSteps: topgrade, a password and a confirm
+// TestCollectorLongWaitBeforeCacheSteps: the system update, a password and a confirm
 // take over ten minutes before the cache steps; the walks are still
 // measured (the cap counts walking time, not the time since New).
 func TestCollectorLongWaitBeforeCacheSteps(t *testing.T) {
@@ -23,7 +23,7 @@ func TestCollectorLongWaitBeforeCacheSteps(t *testing.T) {
 	cfg.Now = func() time.Time { return now }
 	ctx := context.Background()
 	c := New(cfg, "full-cleanup", now)
-	now = now.Add(12 * time.Minute) // topgrade, password wait, orphan confirm
+	now = now.Add(12 * time.Minute) // system update, password wait, orphan confirm
 
 	c.StepStarting(ctx, pkgStep(steps.IDPaccache, "sudo", "paccache", "-r"))
 	for _, n := range []string{"fa", "fb", "fc"} {

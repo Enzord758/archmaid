@@ -189,7 +189,7 @@ interrupted download leaves it behind, and so does every transaction that
 had nothing to download: in libalpm 7.1, `download_files` (`sync.c`) makes
 the folder before it looks for files to fetch and, finding none, only frees
 its name. yay's `pacman -U` of a built AUR package, or a `-Syu` whose
-packages were all cached, leaves one each, so Full Cleanup's own topgrade
+packages were all cached, leaves one each, so Full Cleanup's own update
 leaves fresh ones on most runs. The `clean-uninstalled` part removes such a
 folder, as root, only when all of this holds, and leaves everything else
 alone:
@@ -439,7 +439,7 @@ In order, before anything else:
 - What a legitimate admin-approved action does. `pkg-install-local` installs, as root, whatever the user built and confirmed, unsigned, scriptlets included. `pkg-install` installs, as root, whatever the configured repos serve (scriptlets and hooks included), with pacman's own signature checks and provider choice (the first provider, under `--noconfirm`); `pkg-remove` removes what the user confirmed. `repair` reinstalls whatever
   the repos serve at the installed version, and `disable-unit` can still
   disable a non-denylisted unit the user depends on. (System updates are not a
-  helper verb: topgrade is archmaid's only update path, in the TUI and the
+  helper verb: the update runs yay or paru -Syu (or sudo pacman -Syu) in the TUI and the
   GUI alike.)
 - Denial of service by holding the lock or `db.lck`. (A helper killed with `SIGKILL` inside its download-leftovers tidy leaves `db.lck` behind, like a killed pacman; see "Download leftovers".)
 

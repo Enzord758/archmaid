@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -326,41 +325,5 @@ func copyScreen(w *ptyScreen, r *os.File) (int64, error) {
 		if err != nil {
 			return n, err
 		}
-	}
-}
-
-// TestEditorGetsTheTerminal: the editor is handed the terminal on purpose,
-// so while it runs the hold is paused (a tcell editor opens /dev/tty), and
-// it is back once the editor exits. A stream the command already names is
-// kept.
-func TestEditorGetsTheTerminal(t *testing.T) {
-	_, follower := ptyPair(t)
-	g, err := ttyguard.Hold(follower)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer g.Release()
-	termGuard.Store(g)
-	defer termGuard.Store(nil)
-
-	out := filepath.Join(t.TempDir(), "out")
-	cmd := exec.Command("sh", "-c", `( exec 3</dev/tty ) 2>/dev/null && echo opened >"$1" || echo refused >"$1"`, "sh", out)
-	cmd.Stdin = follower
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0} // the terminal as its own
-	h := handedTerminal{cmd}
-	h.SetStdin(strings.NewReader("not this"))
-	h.SetStdout(io.Discard)
-	h.SetStderr(io.Discard)
-	if cmd.Stdin != follower || cmd.Stdout != io.Discard || cmd.Stderr != io.Discard {
-		t.Fatalf("stdin %v stdout %v stderr %v", cmd.Stdin, cmd.Stdout, cmd.Stderr)
-	}
-	if err := h.Run(); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(out); strings.TrimSpace(string(b)) != "opened" {
-		t.Errorf("the editor couldn't open the terminal: %q", b)
-	}
-	if on, _ := ttyguard.Exclusive(follower); !on {
-		t.Error("the terminal wasn't held again after the editor")
 	}
 }

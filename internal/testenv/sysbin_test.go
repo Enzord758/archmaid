@@ -147,8 +147,8 @@ func TestUseSysbinAndDecoys(t *testing.T) {
 }
 
 // bareNames are the programs that grant privilege, or that archmaid runs
-// to get it (topgrade): no product code may start one by bare name.
-var bareNames = []string{"su", "sudo", "sudo-rs", "pkexec", "pkttyagent", "runuser", "doas", "run0", "please", "topgrade"}
+// to get it: no product code may start one by bare name.
+var bareNames = []string{"su", "sudo", "sudo-rs", "pkexec", "pkttyagent", "runuser", "doas", "run0", "please"}
 
 // bareAllowed are the bare-name call arguments that run nothing, and why.
 // An entry that no longer matches a hit fails TestNoBarePrivilegedExec.
@@ -167,7 +167,7 @@ var bareAllowed = map[string]string{
 // compiler reads it (go/types constant folding, bareScan), so a constant,
 // a concatenation or a typed constant counts like a literal, and so does
 // a variable given a bare name and a shell's -c script that runs one by
-// name. A step's argv (sudo …, topgrade …) keeps its names:
+// name. A step's argv (sudo …, yay …) keeps its names:
 // privilege.Sudo.Command runs it from sysbin (its TestCommandRunsSysbin).
 func TestNoBarePrivilegedExec(t *testing.T) {
 	root, files := moduleGoFiles(t)
@@ -211,7 +211,7 @@ func TestBarePrivilegedCallsFinds(t *testing.T) {
 		"\texec.Command(\"sudo\", \"-n\", \"-v\")\n" +
 		"\texec.LookPath(\"pkttyagent\")\n" +
 		"\tqkqOutput(ctx, \"sudo\", \"-n\")\n" +
-		"\t_ = proc.Spec{Name: \"topgrade\"}\n" +
+		"\t_ = proc.Spec{Name: \"run0\"}\n" +
 		"\t_ = exec.Cmd{Path: \"pkexec\"}\n" +
 		"\texec.Command(sysbin.Sudo, \"-n\", \"-v\")\n" +
 		"\t_ = []string{\"sudo\", \"paccache\", \"-r\"}\n" +
@@ -222,7 +222,7 @@ func TestBarePrivilegedCallsFinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{`CommandContext(…, "su")`, `Command("sudo")`, `LookPath("pkttyagent")`, `qkqOutput(…, "sudo")`, `Spec{Name: "topgrade"}`, `Cmd{Path: "pkexec"}`}
+	want := []string{`CommandContext(…, "su")`, `Command("sudo")`, `LookPath("pkttyagent")`, `qkqOutput(…, "sudo")`, `Spec{Name: "run0"}`, `Cmd{Path: "pkexec"}`}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
@@ -280,8 +280,8 @@ func TestBarePrivilegedCallsFolds(t *testing.T) {
 	}
 }
 
-// TestBareConstAllowedNotAsProgram (#140, review #139): the topgrade step's
-// ID is exempt as a key, not as a program: passed to exec.Command, as
+// TestBareConstAllowedNotAsProgram (#140, review #139): a step ID constant
+// is exempt as a key, not as a program: passed to exec.Command, as
 // proc.Spec's Name or exec.Cmd's Path it is flagged, while a compare and a
 // log of it stay clean.
 func TestBareConstAllowedNotAsProgram(t *testing.T) {
@@ -295,21 +295,21 @@ func TestBareConstAllowedNotAsProgram(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("internal/steps/steps.go", "package steps\nconst IDTopgrade = \"topgrade\"\n")
+	write("internal/steps/steps.go", "package steps\nconst IDRunZero = \"run0\"\n")
 	write("internal/x/x.go", "package x\n"+
 		"import \""+modulePath+"/internal/steps\"\n"+
 		"func f(id string) {\n"+
-		"\t_ = id == steps.IDTopgrade\n"+
-		"\tlog.Println(\"step\", steps.IDTopgrade)\n"+
-		"\texec.Command(steps.IDTopgrade)\n"+
-		"\texec.CommandContext(ctx, steps.IDTopgrade, \"-y\")\n"+
-		"\tsyscall.Exec(steps.IDTopgrade, nil, nil)\n"+
-		"\t_ = proc.Spec{Name: steps.IDTopgrade}\n"+
-		"\t_ = exec.Cmd{Path: steps.IDTopgrade}\n"+
+		"\t_ = id == steps.IDRunZero\n"+
+		"\tlog.Println(\"step\", steps.IDRunZero)\n"+
+		"\texec.Command(steps.IDRunZero)\n"+
+		"\texec.CommandContext(ctx, steps.IDRunZero, \"-y\")\n"+
+		"\tsyscall.Exec(steps.IDRunZero, nil, nil)\n"+
+		"\t_ = proc.Spec{Name: steps.IDRunZero}\n"+
+		"\t_ = exec.Cmd{Path: steps.IDRunZero}\n"+
 		"}\n")
 	// The real allowance list is empty now; this synthetic constant stands in
 	// for an allowed one.
-	const allowed = modulePath + "/internal/steps.IDTopgrade"
+	const allowed = modulePath + "/internal/steps.IDRunZero"
 	bareConstAllowed[allowed] = "a test constant"
 	defer func() {
 		delete(bareConstAllowed, allowed)
@@ -324,8 +324,8 @@ func TestBareConstAllowedNotAsProgram(t *testing.T) {
 		got = append(got, h.desc)
 	}
 	want := []string{
-		`Command(IDTopgrade: "topgrade")`, `CommandContext(…, IDTopgrade: "topgrade")`, `Exec(IDTopgrade: "topgrade")`,
-		`Spec{Name: IDTopgrade: "topgrade"}`, `Cmd{Path: IDTopgrade: "topgrade"}`,
+		`Command(IDRunZero: "run0")`, `CommandContext(…, IDRunZero: "run0")`, `Exec(IDRunZero: "run0")`,
+		`Spec{Name: IDRunZero: "run0"}`, `Cmd{Path: IDRunZero: "run0"}`,
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q,\nwant %q", got, want)

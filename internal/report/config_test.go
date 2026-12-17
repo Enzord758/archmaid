@@ -82,13 +82,13 @@ func TestRunningKernel(t *testing.T) {
 // TestZeroConfig: a Collector made from nothing never panics, runs no
 // command (its Query refuses) and says what it couldn't do.
 func TestZeroConfig(t *testing.T) {
-	c := New(Config{}, "topgrade", time.Now())
+	c := New(Config{}, "update", time.Now())
 	ctx := context.Background()
-	c.StepStarting(ctx, steps.Step{ID: steps.IDTopgrade})
+	c.StepStarting(ctx, steps.Step{ID: steps.IDUpdate})
 	c.StepStarting(ctx, steps.Step{ID: steps.IDPaccache})
 	c.StepStarting(ctx, steps.Step{ID: steps.IDYayCache, Argv: []string{"yay", "-Sc"}})
 	c.StepResult(steps.Result{})
-	c.StepDone(ctx, steps.IDTopgrade, steps.OK)
+	c.StepDone(ctx, steps.IDUpdate, steps.OK)
 	c.StepDone(ctx, steps.IDPaccache, steps.OK)
 	c.StepDone(ctx, steps.IDYayCache, steps.OK)
 	r := c.Finish(ctx, FinishInfo{})
@@ -127,11 +127,11 @@ func TestDoneAreaIsNotMeasuredTwice(t *testing.T) {
 func TestInstalledAURMarked(t *testing.T) {
 	w := newWorld(t)
 	w.answers["pacman"] = func([]string) ([]byte, error) { return []byte("fresh-aur\nother\n"), nil }
-	c := New(w.config(), "topgrade", time.Now())
+	c := New(w.config(), "update", time.Now())
 	ctx := context.Background()
-	c.StepStarting(ctx, pkgStep(steps.IDTopgrade, "topgrade"))
+	c.StepStarting(ctx, pkgStep(steps.IDUpdate, "yay"))
 	w.appendLog("[t] [ALPM] installed fresh-aur (1-1)", "[t] [ALPM] installed from-repo (1-1)")
-	c.StepDone(ctx, steps.IDTopgrade, steps.OK)
+	c.StepDone(ctx, steps.IDUpdate, steps.OK)
 	p := c.Finish(ctx, FinishInfo{}).Packages
 	if p.AURInstalled != 1 || !p.Installed[0].AUR || p.Installed[1].AUR {
 		t.Errorf("installed %+v, AUR %d", p.Installed, p.AURInstalled)

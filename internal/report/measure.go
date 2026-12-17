@@ -125,7 +125,7 @@ func Freed(before, after Size) (bytes uint64, ok bool) {
 // measurer takes sizes within one budget: every walk gets at most Each, and
 // the walks of a run together at most total of walking time, after which
 // every walk is unknown at once. Only time spent walking counts: how long
-// topgrade ran, or a password or a confirm waited, is not spent.
+// the system update ran, or a password or a confirm waited, is not spent.
 type measurer struct {
 	each  time.Duration
 	total time.Duration

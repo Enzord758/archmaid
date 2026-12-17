@@ -24,7 +24,7 @@ import (
 // pacman 7.1) makes the folder before it looks for files to fetch, and on
 // "nothing to fetch" only frees its name. yay's pacman -U of a built AUR
 // package, or a -Syu whose packages were all cached, leaves one each, so
-// Full Cleanup's own topgrade leaves fresh ones on most runs (VM round
+// Full Cleanup's own update leaves fresh ones on most runs (VM round
 // 8b). `pacman -Sc` then prints a red "error: could not open file
 // <cache>/download-XXXXXX" for each one. So the clean-uninstalled part
 // removes those it can prove are abandoned and empty, right before

@@ -40,7 +40,7 @@ func TestVerbs(t *testing.T) {
 		{"vacuum missing", []string{"vacuum-journal"}, ExitUsage, ""},
 		{"clean-tmp", []string{"clean-tmp"}, ExitOK, "/usr/bin/systemd-tmpfiles --clean"},
 		{"clean-tmp extra", []string{"clean-tmp", "--remove"}, ExitUsage, ""},
-		{"upgrade-repos is gone (topgrade is the only update path)", []string{"upgrade-repos"}, ExitUsage, ""},
+		{"upgrade-repos is gone (the update is not a helper verb)", []string{"upgrade-repos"}, ExitUsage, ""},
 		{"no verb", nil, ExitUsage, ""},
 		{"unknown verb", []string{"rm-rf"}, ExitUsage, ""},
 		{"verb case matters", []string{"Check-Files"}, ExitUsage, ""},

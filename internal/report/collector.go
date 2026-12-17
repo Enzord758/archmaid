@@ -294,7 +294,7 @@ func (c *Collector) StepStarting(ctx context.Context, st steps.Step) {
 		return
 	}
 	switch st.ID {
-	case steps.IDTopgrade, steps.IDOrphansRemove, steps.IDRepair:
+	case steps.IDUpdate, steps.IDOrphansRemove, steps.IDRepair:
 		c.pkgs = true
 	case steps.IDPkgInstall, steps.IDPkgRemove, steps.IDPkgInstallLocal:
 		c.pkgs, c.pkgPage = true, true
