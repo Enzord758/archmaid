@@ -16,8 +16,18 @@ type DetectEnv struct {
 	Stat   func(string) (fs.FileInfo, error) // os.Stat (follows symlinks)
 }
 
-// NewDetectEnv is the process's real environment.
+// EnvOverride, set to "none", makes the real environment see no program on
+// PATH, so nothing is detected: for the tests (internal/testenv sets it), so
+// they never meet the updaters the machine happens to have (a $ZSH, a dms).
+// Like ARCHMAID_AUR_HELPER, it changes nothing about what is run.
+const EnvOverride = "ARCHMAID_UPDATERS"
+
+// NewDetectEnv is the process's real environment (with EnvOverride "none",
+// one with an empty PATH).
 func NewDetectEnv() DetectEnv {
+	if os.Getenv(EnvOverride) == "none" {
+		return DetectEnv{Home: os.Getenv("HOME"), Getenv: os.Getenv, Stat: os.Stat}
+	}
 	return DetectEnv{
 		Path: os.Getenv("PATH"), Home: os.Getenv("HOME"),
 		Getenv: os.Getenv, Stat: os.Stat,

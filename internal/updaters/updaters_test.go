@@ -381,3 +381,22 @@ func BenchmarkDiscover(b *testing.B) {
 		Discover(env, cfg)
 	}
 }
+
+// TestEnvOverrideNone: with ARCHMAID_UPDATERS=none the real environment has
+// an empty PATH, so no binary is found whatever the machine has, and
+// without it PATH is the process's.
+func TestEnvOverrideNone(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "flatpak"), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv(EnvOverride, "")
+	if !NewDetectEnv().HasBin("flatpak") {
+		t.Error("without the override the PATH is not searched")
+	}
+	t.Setenv(EnvOverride, "none")
+	if NewDetectEnv().HasBin("flatpak") {
+		t.Error("with the override a binary was found")
+	}
+}

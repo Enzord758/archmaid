@@ -246,8 +246,11 @@ func run(m interface{ Run() int }, made *[]string) int {
 		// installed (internal/aurhelper): the shims the tests put on PATH are
 		// yay's, and a paru must never be picked by detection.
 		"ARCHMAID_AUR_HELPER": "yay",
-		"PATH":                trapBin + string(os.PathListSeparator) + os.Getenv("PATH"),
-		MarkerEnv:             marker,
+		// No updater is detected from the machine's PATH (internal/updaters):
+		// tests that want one give their own DetectEnv.
+		updaters.EnvOverride: "none",
+		"PATH":               trapBin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		MarkerEnv:            marker,
 	} {
 		if old, ok := os.LookupEnv(k); ok {
 			saved[k] = old
