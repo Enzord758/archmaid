@@ -527,7 +527,7 @@ func TestGUIRealDriver(t *testing.T) {
 			t.Errorf("outcome %q rows %q", rep.Outcome, rep.Rows)
 		}
 		want := map[string]string{
-			steps.IDAURAudit: "ok", steps.IDTopgrade: "ok", steps.IDOrphansProbe: "ok",
+			steps.IDAURAudit: "ok", steps.IDUpdate: "ok", steps.IDOrphansProbe: "ok",
 			steps.IDOrphansRemove: "auth refused", steps.IDPaccache: "auth refused",
 			steps.IDPkgCacheUninstalled: "auth refused", steps.IDTmpfiles: "auth refused", steps.IDJournal: "auth refused", steps.IDIntegrity: "auth refused",
 			steps.IDYayCache: "ok",
@@ -604,7 +604,7 @@ func TestGUIRealDriver(t *testing.T) {
 		dir, env := installShims(t, shimOpts{topgrade: "sudo"})
 		rep, _ := child(t, "real-askpass-cancel", env...)
 		if len(rep.Sent) != 2 || rep.Sent[0] != "confirm 1 true" || !strings.HasPrefix(rep.Sent[1], "cancel ") ||
-			!slices.Contains(rep.Rows, steps.IDTopgrade+"=failed") {
+			!slices.Contains(rep.Rows, steps.IDUpdate+"=failed") {
 			t.Errorf("outcome %q sent %q rows %q", rep.Outcome, rep.Sent, rep.Rows)
 		}
 		if got := readLines(t, filepath.Join(dir, "sudo.got")); got != nil {
@@ -621,10 +621,10 @@ func TestGUIRealDriver(t *testing.T) {
 		dir, env := installShims(t, shimOpts{topgrade: "fail"})
 		state := t.TempDir()
 		rep, _ := child(t, "real-failed", append(env, "ARCHMAID_GUI_STATE="+state)...)
-		if len(rep.Outcomes) != 2 || !slices.Contains(rep.Rows, steps.IDTopgrade+"=failed") {
+		if len(rep.Outcomes) != 2 || !slices.Contains(rep.Rows, steps.IDUpdate+"=failed") {
 			t.Fatalf("outcomes %q rows %q: want topgrade failed, twice", rep.Outcomes, rep.Rows)
 		}
-		if want := []string{"Run topgrade again [primary]", "Open update.log", "Copy error"}; !slices.Equal(rep.FailedActs, want) {
+		if want := []string{"Update system again [primary]", "Open update.log", "Copy error"}; !slices.Equal(rep.FailedActs, want) {
 			t.Errorf("failed step's actions %q, want %q", rep.FailedActs, want)
 		}
 		if rep.FailedBusy != nil {
@@ -680,8 +680,8 @@ func TestGUIRealDriver(t *testing.T) {
 		if want := []string{`prev=false title="Full Cleanup (Recommended)"`, `prev=true title="Full Cleanup (Recommended)"`}; !slices.Equal(rep.Heads, want) {
 			t.Errorf("the page's tag and title %q, want %q", rep.Heads, want)
 		}
-		if !slices.Equal(rep.FailedActs, []string{"Run topgrade again"}) {
-			t.Errorf("after the declined gate the failed step offers %q, want Run topgrade again", rep.FailedActs)
+		if !slices.Equal(rep.FailedActs, []string{"Update system again"}) {
+			t.Errorf("after the declined gate the failed step offers %q, want Update system again", rep.FailedActs)
 		}
 		if !slices.Contains(rep.Toasts, "Run cancelled, nothing ran") {
 			t.Errorf("toasts %q: the declined attempt isn't told", rep.Toasts)
@@ -772,7 +772,7 @@ func TestGUIRealDriver(t *testing.T) {
 		if tty := readLines(t, filepath.Join(dir, "sudo.tty")); tty != nil {
 			t.Errorf("sudo ran with a controlling terminal %d times: it would have prompted there", len(tty))
 		}
-		if rep.Outcome != "completed" || !slices.Contains(rep.Rows, steps.IDTopgrade+"=ok") ||
+		if rep.Outcome != "completed" || !slices.Contains(rep.Rows, steps.IDUpdate+"=ok") ||
 			!slices.Contains(rep.Rows, steps.IDYayCache+"=ok") || !slices.Contains(rep.Rows, steps.IDPkgCacheUninstalled+"=ok") {
 			t.Errorf("outcome %q rows %q", rep.Outcome, rep.Rows)
 		}
@@ -973,7 +973,7 @@ func TestGUIOnePassword(t *testing.T) {
 	t.Run("one-password", func(t *testing.T) {
 		dir, env := installShims(t, shimOpts{topgrade: "sudo2"})
 		rep, _ := child(t, "real-one-password", env...)
-		if rep.Outcome != "completed" || !slices.Contains(rep.Rows, steps.IDTopgrade+"=ok") {
+		if rep.Outcome != "completed" || !slices.Contains(rep.Rows, steps.IDUpdate+"=ok") {
 			t.Errorf("outcome %q rows %q", rep.Outcome, rep.Rows)
 		}
 		if len(rep.PwBodies) != 1 || !strings.Contains(rep.PwBodies[0], KeptNote) {

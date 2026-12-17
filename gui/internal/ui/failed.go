@@ -96,11 +96,11 @@ func (w *Window) drawFailed(h *stepHeader, r runview.Row) {
 }
 
 // againAction is the action Run again starts, and its button's label: a
-// failed topgrade step starts Run topgrade ("Run topgrade again"); any
+// failed Update system step starts Update system ("Update system again"); any
 // other step starts the run's own action again ("Run Full Cleanup again").
 func (w *Window) againAction(r runview.Row) (string, string) {
-	if r.ID == steps.IDTopgrade {
-		return actions.IDUpdate, "Run topgrade again"
+	if r.ID == steps.IDUpdate {
+		return actions.IDUpdate, "Update system again"
 	}
 	if w.current == actions.IDPackages {
 		// A Packages run needs its sheet: back to the page, with the list.

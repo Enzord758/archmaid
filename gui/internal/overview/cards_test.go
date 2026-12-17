@@ -3,10 +3,15 @@ package overview
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Enzord758/archmaid/internal/actions"
+	"github.com/Enzord758/archmaid/internal/logstore"
 	"github.com/Enzord758/archmaid/internal/steps"
 )
 
@@ -198,6 +203,32 @@ func TestLabelKnowsRetiredActions(t *testing.T) {
 	} {
 		if got := Label(id); got != want {
 			t.Errorf("Label(%q) = %q, want %q", id, got, want)
+		}
+	}
+}
+
+// TestLabelKnowsTopgrade: a last-run.json written before "Update system"
+// says action "topgrade"; the Overview still labels it, as the update.
+func TestLabelKnowsTopgrade(t *testing.T) {
+	if got := Label("topgrade"); got != "Update system" || got != Label(actions.IDUpdate) {
+		t.Errorf("Label(topgrade) = %q, want Update system", got)
+	}
+	dir := t.TempDir()
+	rec := `{"action":"topgrade","outcome":"ok","started":"2026-10-01T10:00:00Z","finished":"2026-10-01T10:05:00Z"}`
+	if err := os.WriteFile(filepath.Join(dir, logstore.LastRunFile), []byte(rec), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 10, 1, 11, 0, 0, 0, time.UTC)
+	if got := ReadLastRun(dir, now); !strings.HasPrefix(got.Title, "Update system · ") || got.Level != LevelOK {
+		t.Errorf("an old topgrade record reads %q level %v", got.Title, got.Level)
+	}
+}
+
+// TestNoTopgradeWording: no card text says topgrade.
+func TestNoTopgradeWording(t *testing.T) {
+	for _, c := range Cards() {
+		if s := strings.ToLower(c.Label + " " + c.Desc); strings.Contains(s, "topgrade") {
+			t.Errorf("%s: %q", c.ID, s)
 		}
 	}
 }

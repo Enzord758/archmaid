@@ -400,7 +400,7 @@ func runChild(scenario, path string) int {
 		action = actions.IDServices
 	case "real-failed": // topgrade fails; its step's Copy error, Open log, then Run again
 		action = actions.IDUpdate
-	case "real-failed-decline": // Full Cleanup whose topgrade fails, then Run topgrade again with its gate declined
+	case "real-failed-decline": // Full Cleanup whose topgrade fails, then Update system again with its gate declined
 	case "real-close-topgrade": // Run topgrade, then Stop and Quit mid-topgrade
 		action = actions.IDUpdate
 	case "real-close-finished": // the question asked mid-topgrade, answered after its end
@@ -937,7 +937,7 @@ func runChild(scenario, path string) int {
 					// Run topgrade on the failed step; its gate is declined.
 					glib.TimeoutAdd(60, func() {
 						for _, s := range w.tl.sections {
-							if s.step == steps.IDTopgrade && s.header != nil {
+							if s.step == steps.IDUpdate && s.header != nil {
 								s.header.acts.again.Emit("clicked")
 								return
 							}
@@ -951,7 +951,7 @@ func runChild(scenario, path string) int {
 					// The failed step offers its actions again.
 					afterShots(60, func() {
 						for _, s := range w.tl.sections {
-							if s.step == steps.IDTopgrade && s.header != nil && s.header.acts.box.Visible() {
+							if s.step == steps.IDUpdate && s.header != nil && s.header.acts.box.Visible() {
 								rep.FailedActs = append(rep.FailedActs, s.header.acts.again.Label())
 							}
 						}
@@ -1082,7 +1082,7 @@ func runChild(scenario, path string) int {
 func clickFailed(w *Window, rep *report, fail func(string, ...any)) {
 	var h *stepHeader
 	for _, s := range w.tl.sections {
-		if s.step == steps.IDTopgrade {
+		if s.step == steps.IDUpdate {
 			h = s.header
 		}
 	}
@@ -1529,7 +1529,7 @@ func TestGUIPrompts(t *testing.T) {
 		}
 		switch c.scenario {
 		case "wrong-password":
-			if len(rep.Rows) < 2 || rep.Rows[1] != steps.IDTopgrade+"=auth refused" {
+			if len(rep.Rows) < 2 || rep.Rows[1] != steps.IDUpdate+"=auth refused" {
 				t.Errorf("%s: rows %q, want topgrade refused", c.scenario, rep.Rows)
 			}
 			if len(rep.PwBodies) != 3 || !strings.Contains(rep.PwBodies[1], "Incorrect password") || !strings.Contains(rep.PwBodies[2], "1 attempt") {
@@ -1744,13 +1744,13 @@ func TestGUIClearRerun(t *testing.T) {
 	if !slices.Equal(rep.Outcomes, []string{"completed", "notice", "completed"}) || len(rep.Pages) != 3 {
 		t.Fatalf("outcomes %q pages %q", rep.Outcomes, rep.Pages)
 	}
-	if !strings.Contains(rep.Pages[0], steps.IDTopgrade) || strings.Contains(rep.Pages[0], " lines=0") {
+	if !strings.Contains(rep.Pages[0], steps.IDUpdate) || strings.Contains(rep.Pages[0], " lines=0") {
 		t.Errorf("Full Cleanup's page: %s", rep.Pages[0])
 	}
-	if !strings.Contains(rep.Pages[1], "steps="+runview.DiscoveryStepID+" ") || strings.Contains(rep.Pages[1], steps.IDTopgrade) {
+	if !strings.Contains(rep.Pages[1], "steps="+runview.DiscoveryStepID+" ") || strings.Contains(rep.Pages[1], steps.IDUpdate) {
 		t.Errorf("Repair's page isn't its own Discovery result: %s", rep.Pages[1])
 	}
-	if strings.Contains(rep.Pages[2], steps.IDTopgrade) || !strings.Contains(rep.Pages[2], "steps="+steps.IDUserCache) {
+	if strings.Contains(rep.Pages[2], steps.IDUpdate) || !strings.Contains(rep.Pages[2], "steps="+steps.IDUserCache) {
 		t.Errorf("Clear caches' page still holds Full Cleanup's steps: %s", rep.Pages[2])
 	}
 	// No page is tagged "previous run"; each is titled for its own action.
@@ -1769,7 +1769,7 @@ func TestGUIAuditRerun(t *testing.T) {
 	if !slices.Equal(rep.Outcomes, []string{"completed", "report"}) || len(rep.Pages) != 2 || len(rep.Heads) != 2 {
 		t.Fatalf("outcomes %q pages %q", rep.Outcomes, rep.Pages)
 	}
-	if strings.Contains(rep.Pages[1], steps.IDTopgrade) {
+	if strings.Contains(rep.Pages[1], steps.IDUpdate) {
 		t.Errorf("the audit's page holds Full Cleanup's steps: %s", rep.Pages[1])
 	}
 	if want := `prev=false title="Audit AUR packages"`; rep.Heads[1] != want {
@@ -2080,7 +2080,7 @@ func stateTree(t *testing.T, dir string) []string {
 func TestGUIStop(t *testing.T) {
 	needDisplay(t)
 	rep, _ := child(t, "stop")
-	if rep.Outcome != "aborted" || len(rep.Rows) < 2 || rep.Rows[1] != steps.IDTopgrade+"=aborted" {
+	if rep.Outcome != "aborted" || len(rep.Rows) < 2 || rep.Rows[1] != steps.IDUpdate+"=aborted" {
 		t.Errorf("outcome %q rows %v; want aborted in topgrade", rep.Outcome, rep.Rows)
 	}
 }

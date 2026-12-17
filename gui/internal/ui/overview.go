@@ -75,7 +75,7 @@ func (w *Window) newOverview() gtk.Widgetter {
 		}
 		w.cells.Append(w.newCell(c))
 	}
-	// Run topgrade's way in is the Updates card's button now: it is the
+	// Update system's way in is the Updates card's button now: it is the
 	// topgrade row (no cell of its own), so a start by action ID, the
 	// running state and the sensitivity treat it as before (#270).
 	if w.upd != nil {

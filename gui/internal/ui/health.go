@@ -18,7 +18,7 @@ import (
 )
 
 // System health (#270): the Overview's cell, its sheet, and the news
-// callout of the Run topgrade and Full Cleanup confirms. The checks are
+// callout of the Update system and Full Cleanup confirms. The checks are
 // Options.Health (read-only, no root, no password); nil turns the feature
 // quiet (a calm cell, no callout).
 
@@ -339,7 +339,7 @@ func (w *Window) openLink(link string) {
 
 // ---- the news callout of the confirms ----
 
-// wantsNews: the confirm is Run topgrade's or Full Cleanup's gate, and a
+// wantsNews: the confirm is Update system's or Full Cleanup's gate, and a
 // source is there to ask.
 func (w *Window) wantsNews(p engine.NeedsConfirm) bool {
 	if w.health.src == nil || len(p.Plan) == 0 {

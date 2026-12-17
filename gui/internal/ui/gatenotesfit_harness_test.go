@@ -33,7 +33,7 @@ func vmGatePlan() []engine.PlanStep {
 		return engine.PlanStep{ID: id, Title: title, NeedsPriv: true, Verb: "full-cleanup", Confirm: confirm}
 	}
 	return []engine.PlanStep{
-		{ID: steps.IDTopgrade, Title: "Updating everything with topgrade...", NeedsPriv: true},
+		{ID: steps.IDUpdate, Title: "Updating everything with topgrade...", NeedsPriv: true},
 		{ID: "refresh", Title: "Refreshing mirrors..."},
 		{ID: steps.IDOrphansProbe, Title: "Finding orphaned packages..."},
 		root("cache", "Cleaning package cache...", false),

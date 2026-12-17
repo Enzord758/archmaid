@@ -46,7 +46,7 @@ func TestGateNoteMatrix(t *testing.T) {
 			for _, orphans := range []bool{true, false} {
 				plan := slices.Clone(full)
 				if !topgrade {
-					plan = slices.DeleteFunc(plan, func(s engine.PlanStep) bool { return s.ID == steps.IDTopgrade })
+					plan = slices.DeleteFunc(plan, func(s engine.PlanStep) bool { return s.ID == steps.IDUpdate })
 				}
 				if !orphans {
 					plan = slices.DeleteFunc(plan, func(s engine.PlanStep) bool { return s.ID == steps.IDOrphansProbe })
@@ -102,7 +102,7 @@ func TestGateNoteMatrix(t *testing.T) {
 								t.Errorf("note %d root steps, kicker %d", n, kn)
 							}
 							// Under sudo (not the GUI's auth) the AUR cache step has its own sudo too (#194): "steps 2 and 5 …".
-							if topgrade && !strings.Contains(first, "topgrade gets root through its own sudo") && !(!polkit && strings.Contains(first, "get root through their own sudo")) {
+							if topgrade && !strings.Contains(first, "the system update gets root through its own sudo") && !(!polkit && strings.Contains(first, "get root through their own sudo")) {
 								t.Errorf("note %q does not name topgrade's own sudo", first)
 							}
 							if !topgrade && strings.Contains(first, "topgrade") {

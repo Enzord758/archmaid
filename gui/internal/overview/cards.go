@@ -33,7 +33,7 @@ var cardInfo = map[string]struct {
 	desc string
 	tag  string
 }{
-	actions.IDFullCleanup: {"Audits your AUR packages, updates the system with topgrade, then removes orphans (you confirm the list), " +
+	actions.IDFullCleanup: {"Audits your AUR packages, updates the system, then removes orphans (you confirm the list), " +
 		"trims the package cache, clears old temp files, vacuums the journal, checks package integrity and cleans the AUR build cache.", "root"},
 	actions.IDClearCaches: {"Pick ~/.cache, the package cache or both", "root"},
 	actions.IDRepair:      {"Reinstalls packages with missing files", "root"},
@@ -53,7 +53,7 @@ const IconHealth = "archmaid-health-symbolic"
 
 // Cards is the Overview's action cells, in the menu's order: every entry
 // that starts an action (Entries without View log). System health sits where
-// "Run topgrade" was (the Updates card has Run topgrade now).
+// "Update system" was (the Updates card has Update system now).
 func Cards() []Card {
 	var out []Card
 	for _, e := range Entries() {

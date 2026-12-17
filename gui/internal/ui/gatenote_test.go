@@ -56,7 +56,7 @@ func TestGateNoteMatchesAuthMode(t *testing.T) {
 		t.Fatal("the real GUI's Options do not keep the password")
 	}
 	got := gateNotesFor(real, plan, false)[0]
-	want := fmt.Sprintf("%d steps run as root, together, through one authorisation; topgrade gets root through its own sudo. You type your password once", prev.Root)
+	want := fmt.Sprintf("%d steps run as root, together, through one authorisation; the system update gets root through its own sudo. You type your password once", prev.Root)
 	if !strings.HasPrefix(got, want) {
 		t.Errorf("real GUI gate note %q, want it to start %q", got, want)
 	}

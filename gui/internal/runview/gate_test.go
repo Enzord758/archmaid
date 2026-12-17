@@ -26,14 +26,14 @@ func TestGateNotes(t *testing.T) {
 	}
 	full := []engine.PlanStep{
 		{ID: steps.IDAURAudit},
-		{ID: steps.IDTopgrade, NeedsPriv: true},
+		{ID: steps.IDUpdate, NeedsPriv: true},
 		{ID: steps.IDOrphansProbe},
 		{ID: steps.IDPaccache, Verb: steps.VerbPaccache, NeedsPriv: true},
 		{ID: steps.IDJournal, Verb: "vacuum-journal", NeedsPriv: true},
 		{ID: steps.IDYayCache},
 	}
 	want := []string{
-		"2 steps run as root, together, through one authorisation; topgrade gets root through its own sudo. If topgrade's sudo needs your password, archmaid asks for it in its own dialog.",
+		"2 steps run as root, together, through one authorisation; the system update gets root through its own sudo. If the system update's sudo needs your password, archmaid asks for it in its own dialog.",
 		"Orphans are listed for you to confirm before anything is removed.",
 		"If an AUR package changed maintainer or gained a co-maintainer, you're asked before the update.",
 	}
@@ -44,17 +44,17 @@ func TestGateNotes(t *testing.T) {
 	// tags, topgrade, tagged sudo, is named beside it (Dev 5's VM round b6:
 	// "6 steps run as root" beside 7 root tags), and the root steps are one
 	// authorisation, not each through sudo (round b8).
-	want[0] = "2 steps run as root, together, through one authorisation; topgrade gets root through its own sudo. You type your password once, the first time a step needs it; archmaid keeps it for this run only."
+	want[0] = "2 steps run as root, together, through one authorisation; the system update gets root through its own sudo. You type your password once, the first time a step needs it; archmaid keeps it for this run only."
 	if got := GateNotes(full, true, true, "", false); !slices.Equal(got, want) {
 		t.Errorf("polkit, kept: notes\n%q\nwant\n%q", got, want)
 	}
 	// Sudo mode with a kept password: each root step asks sudo.
-	want[0] = "2 steps run as root, each through sudo; topgrade gets root through its own sudo. You type your password once, the first time a step needs it; archmaid keeps it for this run only."
+	want[0] = "2 steps run as root, each through sudo; the system update gets root through its own sudo. You type your password once, the first time a step needs it; archmaid keeps it for this run only."
 	if got := GateNotes(full, false, true, "", false); !slices.Equal(got, want) {
 		t.Errorf("sudo, kept: notes\n%q\nwant\n%q", got, want)
 	}
 	// Sudo mode, nothing kept.
-	want[0] = "2 steps run as root, each through sudo; topgrade gets root through its own sudo. If sudo needs your password, archmaid asks for it in its own dialog."
+	want[0] = "2 steps run as root, each through sudo; the system update gets root through its own sudo. If sudo needs your password, archmaid asks for it in its own dialog."
 	if got := GateNotes(full, false, false, "", false); !slices.Equal(got, want) {
 		t.Errorf("sudo: notes\n%q\nwant\n%q", got, want)
 	}
@@ -72,7 +72,7 @@ func TestGateNotes(t *testing.T) {
 	}
 
 	// Run topgrade: no helper step; topgrade's sudo asks in our dialog.
-	tg := []engine.PlanStep{{ID: steps.IDAURAudit}, {ID: steps.IDTopgrade, NeedsPriv: true}}
+	tg := []engine.PlanStep{{ID: steps.IDAURAudit}, {ID: steps.IDUpdate, NeedsPriv: true}}
 	if got := GateNotes(tg, true, true, "", false); !slices.Equal(got, []string{
 		"You type your password once, the first time a step needs it; archmaid keeps it for this run only.",
 		"If an AUR package changed maintainer or gained a co-maintainer, you're asked before the update.",
@@ -113,7 +113,7 @@ func TestGateNotesPolkitOnlyKept(t *testing.T) {
 	if got := GateNotes(root, true, false, "", false); !slices.Equal(got, []string{"2 steps run as root, together, through one authorisation."}) {
 		t.Errorf("polkit only, not kept: %q", got)
 	}
-	withTG := append(slices.Clone(root), engine.PlanStep{ID: steps.IDTopgrade, NeedsPriv: true})
+	withTG := append(slices.Clone(root), engine.PlanStep{ID: steps.IDUpdate, NeedsPriv: true})
 	if got := GateNotes(withTG, true, true, "", false); len(got) != 1 || !strings.Contains(got[0], "You type your password once") {
 		t.Errorf("polkit and topgrade, kept: %q", got)
 	}
@@ -140,7 +140,7 @@ func TestPrivTag(t *testing.T) {
 	// The Run page's rows carry the Verb, also when the plan changes.
 	m := NewModel()
 	m.Apply([]engine.Event{engine.QueueStarted{Action: "a", Steps: []engine.PlanStep{
-		{ID: steps.IDTopgrade, NeedsPriv: true}, {ID: steps.IDPaccache, Verb: steps.VerbPaccache, NeedsPriv: true}, {ID: "x"}}}})
+		{ID: steps.IDUpdate, NeedsPriv: true}, {ID: steps.IDPaccache, Verb: steps.VerbPaccache, NeedsPriv: true}, {ID: "x"}}}})
 	var tags []string
 	for _, r := range m.Rows {
 		tags = append(tags, r.PrivTag())
@@ -161,7 +161,7 @@ func TestPrivTag(t *testing.T) {
 func TestGateNotesKeepOff(t *testing.T) {
 	const why = "the PATH check found something that could stand in for sudo"
 	root := []engine.PlanStep{{ID: "x", Verb: "v", NeedsPriv: true}, {ID: "y", Verb: "w", NeedsPriv: true}}
-	withTG := append(slices.Clone(root), engine.PlanStep{ID: steps.IDTopgrade, NeedsPriv: true})
+	withTG := append(slices.Clone(root), engine.PlanStep{ID: steps.IDUpdate, NeedsPriv: true})
 	sudoOnly := []engine.PlanStep{{ID: "s", NeedsPriv: true}}
 	for name, c := range map[string]struct {
 		plan   []engine.PlanStep

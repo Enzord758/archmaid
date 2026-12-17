@@ -14,7 +14,7 @@ import (
 // "keeps it" text when on; no preview is asked in a dry run or when the
 // Driver keeps nothing.
 func TestGateNotesFollowKeepPreview(t *testing.T) {
-	plan := []engine.PlanStep{{ID: steps.IDTopgrade, NeedsPriv: true}, {ID: "x", Verb: "v", NeedsPriv: true}}
+	plan := []engine.PlanStep{{ID: steps.IDUpdate, NeedsPriv: true}, {ID: "x", Verb: "v", NeedsPriv: true}}
 	const why = "the PATH check found something that could stand in for sudo"
 	asked := 0
 	preview := func(reason string) func() string {

@@ -22,12 +22,12 @@ func GateKicker(plan []engine.PlanStep) string {
 // PrivTag is a step's privilege tag: "root" for a step archmaid runs as
 // root (through the root helper, a Verb: Full Cleanup's run together under
 // one polkit authorisation), "sudo" for one that runs as the user and gets
-// root through its own sudo (topgrade: its AUR helper and pacman call sudo, which
+// root through its own sudo (Update system: its AUR helper and pacman call sudo, which
 // asks through archmaid's askpass), "" for a step that needs neither. The
 // gate's rail, the Overview's plan and the Run page's step headers tag a
 // step with it, and GateNotes counts the root ones, so the note's count is
 // the number of root tags (Dev 5's VM round b6: "6 steps run as root"
-// beside 7 root tags, topgrade's among them).
+// beside 7 root tags, the update's among them).
 func PrivTag(needsPriv bool, verb string) string {
 	switch {
 	case !needsPriv:
@@ -88,15 +88,15 @@ func GateNotes(plan []engine.PlanStep, polkit, kept bool, keepOff string, dry bo
 			n += "; " + sudoSteps(plan, sudo)
 		}
 		switch {
-		case kept && polkit && !has(steps.IDTopgrade) && len(sudo) == 0:
+		case kept && polkit && !has(steps.IDUpdate) && len(sudo) == 0:
 			// Only polkit asks (a gated helper action with no sudo in the
 			// plan): no sudo prompt to type "once, the first time a step
 			// needs it" into.
 			n += ". polkit asks for your password; archmaid keeps it for this run only."
 		case kept:
 			n += ". You type your password once, the first time a step needs it; archmaid keeps it for this run only."
-		case polkit && has(steps.IDTopgrade):
-			n += ". If topgrade's sudo needs your password, archmaid asks for it in its own dialog."
+		case polkit && has(steps.IDUpdate):
+			n += ". If the system update's sudo needs your password, archmaid asks for it in its own dialog."
 		case polkit:
 			n += "."
 		default:
@@ -117,7 +117,7 @@ func GateNotes(plan []engine.PlanStep, polkit, kept bool, keepOff string, dry bo
 	if has(steps.IDOrphansProbe) {
 		notes = append(notes, "Orphans are listed for you to confirm before anything is removed.")
 	}
-	if has(steps.IDAURAudit) && has(steps.IDTopgrade) {
+	if has(steps.IDAURAudit) && has(steps.IDUpdate) {
 		notes = append(notes, "If an AUR package changed maintainer or gained a co-maintainer, you're asked before the update.")
 	}
 	return notes
@@ -148,11 +148,11 @@ func rootStepsSudo(n int) string {
 }
 
 // sudoSteps names the steps that get root through their own sudo (idx,
-// their positions in plan): "topgrade gets root through its own sudo" for
-// topgrade alone, else by number ("step 4 gets…", "steps 2 and 5 get…").
+// their positions in plan): "the system update gets root through its own sudo" for
+// the update alone, else by number ("step 4 gets…", "steps 2 and 5 get…").
 func sudoSteps(plan []engine.PlanStep, idx []int) string {
-	if len(idx) == 1 && plan[idx[0]].ID == steps.IDTopgrade {
-		return "topgrade gets root through its own sudo"
+	if len(idx) == 1 && plan[idx[0]].ID == steps.IDUpdate {
+		return "the system update gets root through its own sudo"
 	}
 	if len(idx) == 1 {
 		return fmt.Sprintf("step %d gets root through its own sudo", idx[0]+1)

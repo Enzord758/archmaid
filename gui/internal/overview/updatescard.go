@@ -95,7 +95,7 @@ type CardView struct {
 	// ok, warn, danger or neutral.
 	Tag, Tone string
 	Spinner   bool
-	// Waiting: updates are waiting in a current cache, so Run topgrade is
+	// Waiting: updates are waiting in a current cache, so Update system is
 	// offered.
 	Waiting bool
 }

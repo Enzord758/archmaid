@@ -151,7 +151,7 @@ func (w *Window) reviewHeld(name string) {
 		w.heldRun = ""
 		switch err {
 		case pkgview.ErrBlocked:
-			w.toast("Repository updates are waiting. Run topgrade first, then review it here.")
+			w.toast("Repository updates are waiting. Update the system first, then review it here.")
 		case pkgview.ErrSheetOpen:
 			w.toast("Another review is open. Finish it first.")
 		default:

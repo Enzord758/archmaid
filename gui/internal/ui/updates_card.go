@@ -16,7 +16,7 @@ import (
 // The Overview's Updates card (task #252): what updates-cache.json says
 // (the timer's and the widget's file), "Check for updates", which runs the
 // timer's own check (Options.RefreshUpdates = driver.RefreshUpdates: a user
-// unit, no root, no password), and "Run topgrade" when updates wait. The
+// unit, no root, no password), and "Update system" when updates wait. The
 // card model is overview.UpdatesCard; this file is the widgets and the clock.
 
 // updatesPollMS is how often the cache is looked at while a check runs.
@@ -79,8 +79,8 @@ func (w *Window) newUpdatesCard() gtk.Widgetter {
 
 	u.check = gtk.NewButtonWithLabel("Check for updates")
 	u.check.ConnectClicked(w.checkUpdates)
-	u.topg = gtk.NewButtonWithLabel("Run topgrade")
-	u.topg.SetTooltipText("Updates the system with topgrade, after the AUR audit")
+	u.topg = gtk.NewButtonWithLabel("Update system")
+	u.topg.SetTooltipText("Updates the system with your AUR helper (yay or paru) or pacman, after the AUR audit")
 	u.topg.ConnectClicked(func() { w.startAction(actions.IDUpdate) })
 	buttons := gtk.NewFlowBox()
 	buttons.SetSelectionMode(gtk.SelectionNone)
