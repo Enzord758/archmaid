@@ -79,6 +79,9 @@ trap finish EXIT
 # The browser retry must retry VHS's browser failure once and nothing else:
 # prove it on a stub vhs first (well under a second).
 "$E2E/browser-retry-selftest.sh"
+# The same for the shim's update branches (yay/paru -Syu menus, SHIM_UPDATERS,
+# SHIM_ASKS): well under a second, no archmaid involved.
+"$E2E/shim-selftest.sh"
 
 # cover_env DIR prints the GOCOVERDIR=DIR assignment for one run of the
 # binary (nothing without E2E_COVER_DIR); cover_collect DIR copies what that
@@ -109,6 +112,17 @@ run_tape() {
 		head -c 1048576 /dev/urandom >"$HOME_DIR/.cache/app/blob"
 	fi
 	for c in "${SHIMMED[@]}"; do ln -s "$E2E/shim.sh" "$shims/$c"; done
+	# SHIM_UPDATERS=name,name (a VAR=VALUE the tape passes): one more shim
+	# link per updater, so the shim's generic updater branch answers it
+	# (shim.sh). Names are checked: they become file names in the shim dir.
+	local kv u
+	for kv in "$@"; do
+		[[ "$kv" == SHIM_UPDATERS=* ]] || continue
+		for u in $(tr ',' ' ' <<<"${kv#SHIM_UPDATERS=}"); do
+			[[ "$u" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || fail "$name: bad SHIM_UPDATERS name '$u'"
+			[[ -e "$shims/$u" ]] || ln -s "$E2E/shim.sh" "$shims/$u"
+		done
+	done
 	for c in "${SHIMMED[@]}"; do
 		[[ "$(PATH="$shims:$PATH" command -v "$c")" == "$shims/$c" ]] ||
 			fail "shim for $c does not shadow the real binary"
@@ -175,6 +189,10 @@ run_tape() {
 	# count. The real refresh starts the user unit and, if that fails, runs
 	# the installed check by absolute path, which no shim here can catch.
 	refuse "$SHIM_LOG" '^systemctl --user ' "$name: the widget's update check was started"
+	# A shim that caught the run asking or answerable (shim.sh's SHIM_FAIL:
+	# a system update without --noconfirm or a menu-closing flag, a SHIM_ASKS
+	# step that read stdin or /dev/tty) fails the tape, whatever the tape saw.
+	refuse "$SHIM_LOG" '^SHIM_FAIL ' "$name: a shim caught the run asking or answerable (above)"
 	CLEANUP_LOG="$HOME_DIR/.local/state/archmaid/dryrun/cleanup.log"
 	STATE_DIR="$HOME_DIR/.local/state/archmaid"
 }

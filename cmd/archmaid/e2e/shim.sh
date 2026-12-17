@@ -13,6 +13,109 @@ line="$name"
 for a in "$@"; do line+=" $a"; done
 printf '%s\n' "$line" >>"${SHIM_LOG:?SHIM_LOG unset}"
 
+# --- The update shims (#325: archmaid's own updater; topgrade is on its way out) ---
+#
+# key is the name as an environment-variable suffix (a name like cargo-update
+# has no valid variable name): non-alphanumerics become _.
+key="${name//[^A-Za-z0-9]/_}"
+
+# shim_fail CODE MESSAGE: a tape-visible failure. The line goes to the shim log
+# too, where run.sh's run_tape refuses any "SHIM_FAIL" line, so the tape fails
+# even if archmaid swallowed the step's output. Codes: 97 = the run would open
+# a menu or ask (missing --noconfirm / menu-disabling flag), 98 = SHIM_ASKS
+# found a way to answer the step (it read data from stdin or /dev/tty).
+shim_fail() {
+	printf 'SHIM_FAIL %s: %s\n' "$name" "$2" >>"$SHIM_LOG"
+	echo "SHIM_FAIL $name: $2"
+	exit "$1"
+}
+
+# canned: print SHIM_OUT_<key> and exit SHIM_EXIT_<key> (default 0): what an
+# updater run does in a tape.
+canned() {
+	local o="SHIM_OUT_$key" e="SHIM_EXIT_$key"
+	[[ -n "${!o:-}" ]] && printf '%s\n' "${!o}"
+	exit "${!e:-0}"
+}
+
+# SHIM_ASKS=<name>: this shim is a step that waits for an answer. It tries to
+# read stdin and /dev/tty (0.5 s each: a pending line is read at once, nothing
+# pending times out). Data from either is a failure: the step could be
+# answered, so archmaid left it a way to ask. EOF, a timeout and "no such
+# device" are what a step that cannot be answered sees.
+if [[ "${SHIM_ASKS:-}" == "$name" ]]; then
+	got=""
+	IFS= read -r -t 0.5 got || true
+	[[ -z "$got" ]] || shim_fail 98 "read ${#got} byte(s) from stdin: the step can be answered"
+	{ IFS= read -r -t 0.5 got </dev/tty; } 2>/dev/null || true
+	[[ -z "$got" ]] || shim_fail 98 "read ${#got} byte(s) from /dev/tty: the step can be answered"
+fi
+
+# SHIM_UPDATERS="name name ...": run.sh links the shim under each name, and a
+# run of one logs its argv, prints SHIM_OUT_<name> and exits SHIM_EXIT_<name>
+# (a user-level updater: no argument is checked). Names may be separated by
+# spaces or commas.
+updaters="${SHIM_UPDATERS:-}"
+case " ${updaters//,/ } " in
+*" $name "*) canned ;;
+esac
+
+# has_arg WORD: WORD is one of the arguments.
+has_arg() { local a; for a in "${@:2}"; do [[ "$a" == "$1" ]] && return 0; done; return 1; }
+# answers_none OPT ARGS...: "OPT None" or "OPT=None" (case-insensitive).
+answers_none() {
+	local opt="$1" a prev=""; shift
+	for a in "$@"; do
+		if [[ "${a,,}" == "${opt,,}=none" || ( "$prev" == "$opt" && "${a,,}" == none ) ]]; then return 0; fi
+		prev="$a"
+	done
+	return 1
+}
+
+# sysupgrade_check: the system update must not be able to ask. Without
+# --noconfirm pacman, yay and paru stop at "Proceed with installation?"; both
+# helpers also have menus that --noconfirm alone leaves to configuration. The
+# flags that close them, from the helpers' own source:
+#
+#  yay v13.1.0 (Jguer/yay, pkg/menus/menu.go, pkg/text/input.go): every menu
+#  reads its answer with Logger.GetInput(defaultValue, noConfirm), which
+#  reads stdin unless a predetermined answer is set or --noconfirm is on; a
+#  configured answer_diff/answerclean/answeredit (config.json, init.lua) wins
+#  over the empty one --noconfirm gives, and "All" opens the pager. So a run
+#  names its answers itself: --answerclean None --answerdiff None
+#  --answeredit None (doc/yay.8; the CLI wins over init.lua, doc/lua.md), or
+#  turns a menu off with --cleanmenu=false / --diffmenu=false /
+#  --editmenu=false (doc/yay.8).
+#
+#  paru v2.2.1 (Morganamilo/paru, src/install.rs review(), src/upgrade.rs,
+#  man/paru.8): --noconfirm skips "Accept changes?" only in file-manager
+#  review mode; otherwise review() still pipes the PKGBUILD diffs through a
+#  pager, so --skipreview is needed, and the upgrade menu (UpgradeMenu in
+#  paru.conf) reads stdin unless --noupgrademenu is given.
+#
+# pacman itself (sudo pacman -Syu, no AUR helper) only needs --noconfirm.
+sysupgrade_check() { # helper ARGS...
+	local helper="$1" miss=() m; shift
+	has_arg --noconfirm "$@" || miss+=(--noconfirm)
+	has_arg --confirm "$@" && miss+=("(--confirm must not be given)")
+	case "$helper" in
+	yay)
+		for m in clean diff edit; do
+			answers_none "--answer$m" "$@" || has_arg "--${m}menu=false" "$@" || miss+=("--answer$m None")
+		done ;;
+	paru)
+		has_arg --skipreview "$@" || miss+=(--skipreview)
+		has_arg --noupgrademenu "$@" || miss+=(--noupgrademenu) ;;
+	esac
+	((${#miss[@]} == 0)) || shim_fail 97 "$helper's system update would open a menu or ask; missing: ${miss[*]}"
+}
+# is_sysupgrade ARGS...: -Su, -Syu, -Syyu, -Sua ... (a short cluster of S and u).
+is_sysupgrade() {
+	local a
+	for a in "$@"; do [[ "$a" == -S*u* && "$a" != --* ]] && return 0; done
+	return 1
+}
+
 case "$name" in
 timedatectl) printf 'NTP=yes\nNTPSynchronized=yes\n' ;;
 # System health's read-only questions: nothing to report. (pacman-conf gives
@@ -28,7 +131,18 @@ systemctl)
 	is-enabled) shift; [[ "${1:-}" == -- ]] && shift; for _ in "$@"; do echo "${SHIM_UNIT_STATE:-enabled}"; done ;;
 	esac
 	;;
+yay | paru)
+	# Only the system update is checked and canned (a tape's other yay or paru
+	# calls, e.g. the AUR cache, keep exiting 0 with no output).
+	if is_sysupgrade "$@"; then
+		sysupgrade_check "$name" "$@"
+		canned
+	fi
+	;;
 sudo)
+	# `sudo [-A|-n] pacman -Syu ...`, the system update without an AUR helper:
+	# --noconfirm or it fails the tape (the rest is canned below).
+	if [[ " $* " == *" pacman "* ]] && is_sysupgrade "${@:2}"; then sysupgrade_check pacman "$@"; fi
 	# Only the root recheck of Repair's candidates is canned (run.sh allows
 	# exactly `sudo -n -v` and `sudo -n pacman -Qkq`; any other sudo fails the tape).
 	case "$*" in

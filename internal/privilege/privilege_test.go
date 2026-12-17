@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -287,5 +288,32 @@ func TestAuthenticateHonoursContext(t *testing.T) {
 	cancel()
 	if _, err := (Sudo{}).Authenticate(ctx, "right"); err == nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Authenticate on a cancelled context = %v, want context.Canceled", err)
+	}
+}
+
+// TestUserLevelUpdatersGetNoAskpass (#325): SUDO_ASKPASS and the sudo wrapper's
+// directory go only to the update step (needsPriv). A user-level updater is
+// started with needsPriv false: whatever it is, it has neither, even when the
+// user's shell exported a SUDO_ASKPASS, so it can't reach the askpass socket
+// nor start archmaid's sudo wrapper.
+func TestUserLevelUpdatersGetNoAskpass(t *testing.T) {
+	t.Setenv("SUDO_ASKPASS", "/from/the/users/shell")
+	t.Setenv("PATH", "/usr/bin:/bin")
+	s := Sudo{Wrapper: "/run/user/1000/w/askpass.sh", SudoDir: "/run/user/1000/w/bin"}
+	for _, argv := range [][]string{{"rustup", "update"}, {"cargo", "install-update", "-a"}, {"flatpak", "update", "-y"}, {"npm", "update", "-g"}} {
+		env := s.Command(argv, false).Env
+		for _, kv := range env {
+			if strings.HasPrefix(kv, "SUDO_ASKPASS=") {
+				t.Errorf("%v got %s", argv, kv)
+			}
+			if strings.HasPrefix(kv, "PATH=") && strings.Contains(kv, s.SudoDir) {
+				t.Errorf("%v got the sudo wrapper dir first: %s", argv, kv)
+			}
+		}
+	}
+	// The update step itself, for contrast.
+	env := s.Command([]string{"yay", "-Syu", "--noconfirm"}, true).Env
+	if !slices.Contains(env, "SUDO_ASKPASS="+s.Wrapper) || !slices.Contains(env, "PATH="+s.SudoDir+":/usr/bin:/bin") {
+		t.Errorf("the update step lacks the askpass or the wrapper dir: %q", env)
 	}
 }
