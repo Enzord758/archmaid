@@ -129,3 +129,51 @@ func TestRootLauncher(t *testing.T) {
 		t.Errorf("UserCommand(env sudo id) = %v", err)
 	}
 }
+
+// TestRootLauncherBypasses: spellings of a root launcher that an accident
+// guard has to see, because a custom [[updater]] is written by hand. What it
+// cannot see (a program that execs sudo inside, a script, an interpreter's
+// -c string, a renamed link) is the ticket drop's to stop, not this one's.
+func TestRootLauncherBypasses(t *testing.T) {
+	for _, c := range []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"env", "-S", "sudo true"}, "sudo"},
+		{[]string{"env", "-Ssudo true"}, "sudo"},
+		{[]string{"env", "--split-string=doas id"}, "doas"},
+		{[]string{"env", "-S", "FOO=1 /usr/bin/pkexec id"}, "pkexec"},
+		{[]string{"/usr/bin/env", "-i", "su", "-c", "id"}, "su"},
+		{[]string{"busybox", "su", "-c", "id"}, "su"},
+		{[]string{"busybox", "sudo", "id"}, "sudo"},
+		{[]string{"nice", "-n", "5", "sudo", "id"}, "sudo"},
+		{[]string{"ionice", "-c", "3", "sudo", "id"}, "sudo"},
+		{[]string{"chrt", "-i", "0", "sudo", "id"}, "sudo"},
+		{[]string{"setsid", "-w", "sudo", "id"}, "sudo"},
+		{[]string{"stdbuf", "-oL", "sudo", "id"}, "sudo"},
+		{[]string{"flock", "/tmp/l", "sudo", "id"}, "sudo"},
+		{[]string{"xargs", "-0", "sudo"}, "sudo"},
+		{[]string{"bash", "-lc", "sudo id"}, "sudo"},
+		{[]string{"zsh", "-c", `\sudo id`}, "sudo"},
+		{[]string{"zsh", "-c", `"sudo" id`}, "sudo"},
+		{[]string{"sh", "-c", "command sudo id"}, "sudo"},
+		{[]string{"sh", "-c", "exec /usr/bin//sudo id"}, "sudo"},
+		{[]string{"sh", "-c", "x=su; $x"}, "su"},
+		{[]string{"fish", "-c", "sudo id"}, "sudo"},
+		{[]string{realSudo, "id"}, "sudo"},
+		{[]string{"doas", "id"}, "doas"},
+		{[]string{"run0", "id"}, "run0"},
+		{[]string{"setpriv", "--reuid=0", "sudo", "id"}, "sudo"},
+		{[]string{"find", ".", "-exec", "sudo", "id", ";"}, "sudo"},
+		{[]string{"strace", "-f", "sudo", "id"}, "sudo"},
+		{[]string{"timeout", "5", "env", "sh", "-c", "sudo id"}, "sudo"},
+		// not launchers of root
+		{[]string{"env", "-S", "FOO=1 flatpak update"}, ""},
+		{[]string{"busybox", "wget", "x"}, ""},
+		{[]string{"sh", "-c", "echo pseudo; resume"}, ""},
+	} {
+		if got := RootLauncher(c.argv); got != c.want {
+			t.Errorf("RootLauncher(%q) = %q, want %q", c.argv, got, c.want)
+		}
+	}
+}

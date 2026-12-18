@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/Enzord758/archmaid/internal/proc"
+	"github.com/Enzord758/archmaid/internal/rootlauncher"
 )
 
 // The privilege boundary of user-level updaters (docs/design/update-privilege.md,
@@ -33,7 +33,7 @@ import (
 
 // RootPrograms are the names that get root: what DenyDir shadows and what
 // RootLauncher refuses.
-var RootPrograms = []string{"sudo", "sudoedit", "doas", "pkexec", "su", "run0"}
+var RootPrograms = rootlauncher.Programs
 
 // ErrRootLauncher is returned for a user-level step whose argv starts a
 // program that gets root.
@@ -141,45 +141,8 @@ func (s Sudo) UserCommand(argv []string) (proc.Spec, error) {
 	}, nil
 }
 
-// launchers run another program named in their arguments; a shell does so
-// from the string after -c.
-var (
-	launchers = []string{"env", "nice", "ionice", "nohup", "timeout", "stdbuf", "setsid", "chrt",
-		"taskset", "command", "exec", "time", "xargs", "flock", "unshare", "nsenter", "systemd-run",
-		"busctl", "machinectl", "script", "watch", "eval"}
-	shellNames = []string{"sh", "bash", "dash", "zsh", "fish", "ksh", "mksh", "ash"}
-)
-
 // RootLauncher returns the root-getting program argv names ("" if none): its
-// argv[0], or a word behind a launcher (env, nice, timeout ...), or a word of
-// a shell's -c string. It reads text, not scripts: a program that reaches
-// sudo through a file or a variable is not seen. It is the accident guard
-// for a custom [[updater]], not the boundary (the ticket drop is).
-func RootLauncher(argv []string) string {
-	if len(argv) == 0 {
-		return ""
-	}
-	base := filepath.Base(argv[0])
-	if slices.Contains(RootPrograms, base) {
-		return base
-	}
-	switch {
-	case slices.Contains(launchers, base):
-		for _, w := range argv[1:] {
-			if b := filepath.Base(w); slices.Contains(RootPrograms, b) {
-				return b
-			}
-		}
-	case slices.Contains(shellNames, base):
-		for _, w := range argv[1:] {
-			for _, t := range strings.FieldsFunc(w, func(r rune) bool {
-				return strings.ContainsRune(" \t\n;&|()`$<>'\"{}=", r)
-			}) {
-				if b := filepath.Base(t); slices.Contains(RootPrograms, b) {
-					return b
-				}
-			}
-		}
-	}
-	return ""
-}
+// argv[0], or a word behind a launcher (env, nice, timeout, busybox, find
+// -exec ...) or a shell, however nested. See internal/rootlauncher, which
+// updaters' config check shares (privilege cannot be imported there).
+func RootLauncher(argv []string) string { return rootlauncher.Find(argv) }

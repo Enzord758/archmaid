@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Enzord758/archmaid/internal/rootlauncher"
 )
 
 // Config is $XDG_CONFIG_HOME/archmaid/updaters.json.
@@ -89,6 +91,11 @@ func (u CustomUpdater) validate() error {
 	base := filepath.Base(u.Argv[0])
 	if refusedBins[base] {
 		return fmt.Errorf("argv[0] %q: privilege tools are refused", u.Argv[0])
+	}
+	if bad := rootlauncher.Find(u.Argv); bad != "" {
+		// the same check the run makes (privilege.UserCommand), said when the
+		// file is read or saved, not when the updater has already been chosen
+		return fmt.Errorf("argv starts %s: a user-level updater may not start sudo, doas, pkexec, su or run0", bad)
 	}
 	if shellBins[base] {
 		for _, a := range u.Argv[1:] {
