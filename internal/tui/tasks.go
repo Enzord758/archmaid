@@ -68,10 +68,11 @@ func actionEnv() actions.Env {
 		Store:       logs(),
 		Deletions:   &downloadsRunning,
 	}.Env(actions.Env{
-		DryRun:        dryRun,
-		LookPath:      exec.LookPath,
-		HelperSudo:    helperSudo,
-		Updaters:      &actions.UpdaterSource{TTYHeld: terminalHeld, UserEnv: userEnv},
-		RepairWorkers: repairScanWorkers,
+		DryRun:          dryRun,
+		LookPath:        exec.LookPath,
+		HelperSudo:      helperSudo,
+		HelperNoAskpass: func() bool { return askpassWrapper == "" },
+		Updaters:        &actions.UpdaterSource{TTYHeld: terminalHeld, UserEnv: userEnv},
+		RepairWorkers:   repairScanWorkers,
 	})
 }

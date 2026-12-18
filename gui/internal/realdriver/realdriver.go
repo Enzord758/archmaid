@@ -284,6 +284,7 @@ func (w *Wiring) env(base actions.Env, dry bool, store *logstore.Store) actions.
 	}
 	e.PlanAUR = w.cfg.PlanAUR
 	e.LookPath = w.cfg.LookPath
+	e.HelperNoAskpass = func() bool { return w.srv == nil } // sudo -n, not -A, for the helper's sudo
 	if e.Updaters == nil {
 		// the updaters' gate probes run as user-level programs too: the
 		// refusing sudo directory first on their PATH, no askpass

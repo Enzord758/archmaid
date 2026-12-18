@@ -167,7 +167,13 @@ func TestTUIServerWritesTheSudoWrapper(t *testing.T) {
 	if got := actionEnv().HelperSudo(); got != filepath.Join(dir, "sudo") {
 		t.Fatalf("HelperSudo = %q, want the wrapper %q", got, filepath.Join(dir, "sudo"))
 	}
+	if actionEnv().HelperNoAskpass() {
+		t.Fatal("HelperNoAskpass is true while the askpass is wired up")
+	}
 	stopAskpassServer(s)
+	if !actionEnv().HelperNoAskpass() {
+		t.Fatal("HelperNoAskpass is false without an askpass")
+	}
 	if got := actionEnv().HelperSudo(); got != "" {
 		t.Fatalf("HelperSudo = %q after stop, want \"\" (sysbin.Sudo)", got)
 	}

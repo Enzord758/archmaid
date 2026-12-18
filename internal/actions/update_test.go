@@ -151,3 +151,25 @@ func TestUpdatePinsAndDefaultSudo(t *testing.T) {
 		t.Errorf("no helper, yet pins: %q", got)
 	}
 }
+
+// TestUpdatePinsNFlagWithoutAskpass: with no askpass wired up the helper's sudo
+// is pinned to -n (fails cleanly without a ticket), never -A, which would
+// fall back to a graphical askpass program sudo.conf names; with one, -A.
+func TestUpdatePinsNFlagWithoutAskpass(t *testing.T) {
+	for _, noAskpass := range []bool{false, true} {
+		for _, helper := range []string{aurhelper.Yay, aurhelper.Paru} {
+			env := testEnv(true)
+			env.AURHelper = func() aurhelper.Helper { return aurhelper.Helper{Name: helper} }
+			env.HelperNoAskpass = func() bool { return noAskpass }
+			s := updateStepOf(t, IDUpdate, env)
+			i := slices.Index(s.Argv, "--sudoflags")
+			want := "-A"
+			if noAskpass {
+				want = "-n"
+			}
+			if i < 0 || s.Argv[i+1] != want {
+				t.Errorf("%s noAskpass=%v: %q, want --sudoflags %s", helper, noAskpass, s.Argv, want)
+			}
+		}
+	}
+}

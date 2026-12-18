@@ -35,12 +35,23 @@ const (
 // in the GUI sysbin.Sudo. -A: the helper's sudo, its sudo loop's `sudo -A -v`
 // included, asks through SUDO_ASKPASS. helper is "yay" or "paru"; any other
 // name is an error. sudo must be absolute.
-func HelperPins(helper, sudo string) ([]string, error) {
+func HelperPins(helper, sudo string) ([]string, error) { return HelperPinsFlag(helper, sudo, "-A") }
+
+// HelperPinsFlag is HelperPins with the flag the helper's sudo is given:
+// "-A" when askpass is wired up, "-n" when it is not (the TUI without a
+// runtime dir, the GUI with NoAskpass), as Sudo.Command does for a step's
+// own sudo. With no SUDO_ASKPASS, -A would fall back to a graphical program
+// sudo.conf names (a prompt that is not archmaid's) instead of failing
+// cleanly when the ticket is gone; -n never asks.
+func HelperPinsFlag(helper, sudo, sudoFlag string) ([]string, error) {
 	if len(sudo) == 0 || sudo[0] != '/' {
 		return nil, fmt.Errorf("privilege: pinned sudo %q is not an absolute path", sudo)
 	}
+	if sudoFlag != "-A" && sudoFlag != "-n" {
+		return nil, fmt.Errorf("privilege: pinned sudo flag %q is neither -A nor -n", sudoFlag)
+	}
 	pins := []string{
-		"--sudo", sudo, "--sudoflags", "-A",
+		"--sudo", sudo, "--sudoflags", sudoFlag,
 		"--pacman", PacmanBin, "--config", PacmanConfig,
 		"--makepkg", MakepkgBin, "--git", GitBin, "--gpg", GpgBin,
 	}

@@ -194,7 +194,7 @@ func updateStep(env Env) steps.Step {
 	return steps.Step{
 		ID:    steps.IDUpdate,
 		Title: "Updating system…", LogLabel: "System updated",
-		Argv: updateArgv(env.aurHelper(), env.helperSudo(), aurColourArgs()), NeedsPriv: true,
+		Argv: updateArgv(env.aurHelper(), env.helperSudo(), env.helperSudoFlag(), aurColourArgs()), NeedsPriv: true,
 		Category: logstore.Update, AlwaysLog: true,
 	}
 }
@@ -236,13 +236,13 @@ func updateStep(env Env) steps.Step {
 // docs/design/update-privilege.md, question 3): sudo is the given sudo, the
 // rest Arch's own, so a config file cannot swap them. `sudo pacman -Syu` has
 // no helper and no pins.
-func updateArgv(h aurhelper.Helper, sudo string, colour []string) []string {
+func updateArgv(h aurhelper.Helper, sudo, sudoFlag string, colour []string) []string {
 	var a []string
 	switch h.Name {
 	case aurhelper.Yay:
-		a = append([]string{h.Name, "-Syu", "--noconfirm", "--cleanmenu=false", "--diffmenu=false", "--editmenu=false"}, helperPins(h.Name, sudo)...)
+		a = append([]string{h.Name, "-Syu", "--noconfirm", "--cleanmenu=false", "--diffmenu=false", "--editmenu=false"}, helperPins(h.Name, sudo, sudoFlag)...)
 	case aurhelper.Paru:
-		a = append([]string{h.Name, "-Syu", "--noconfirm", "--skipreview", "--noupgrademenu"}, helperPins(h.Name, sudo)...)
+		a = append([]string{h.Name, "-Syu", "--noconfirm", "--skipreview", "--noupgrademenu"}, helperPins(h.Name, sudo, sudoFlag)...)
 	default:
 		a = []string{"sudo", "pacman", "-Syu", "--noconfirm"}
 	}
@@ -403,11 +403,11 @@ func nonEmptyLines(s string) []string {
 
 // helperPins is privilege.HelperPins for the update; the sudo is always
 // absolute here, and the helper one of the two it knows.
-func helperPins(helper, sudo string) []string {
+func helperPins(helper, sudo, sudoFlag string) []string {
 	if !strings.HasPrefix(sudo, "/") {
 		sudo = "/usr/bin/" + sudo // a test or e2e build's bare sysbin name
 	}
-	pins, err := privilege.HelperPins(helper, sudo)
+	pins, err := privilege.HelperPinsFlag(helper, sudo, sudoFlag)
 	if err != nil {
 		panic(err) // unreachable: see above
 	}
@@ -422,4 +422,14 @@ func (e Env) helperSudo() string {
 		}
 	}
 	return sysbin.Sudo
+}
+
+// helperSudoFlag is the flag the AUR helper's sudo gets (--sudoflags): -A, to
+// ask through the askpass, unless the front end has none wired up
+// (Env.HelperNoAskpass), when it is -n.
+func (e Env) helperSudoFlag() string {
+	if e.HelperNoAskpass != nil && e.HelperNoAskpass() {
+		return "-n"
+	}
+	return "-A"
 }

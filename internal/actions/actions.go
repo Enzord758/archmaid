@@ -89,6 +89,10 @@ type Env struct {
 	// sysbin.Sudo. (A bare name, as the test and e2e builds link, is made
 	// absolute under /usr/bin: HelperPins takes nothing else.)
 	HelperSudo func() string
+	// HelperNoAskpass reports that the front end has no askpass wired up (no
+	// SUDO_ASKPASS reaches the update step): the helper's sudo is then pinned
+	// to -n, not -A (privilege.HelperPinsFlag). Nil means it has one.
+	HelperNoAskpass func() bool
 	// Updaters is where the updater steps after the system update come
 	// from (updaters.go); nil means none. The front ends set RealUpdaters.
 	Updaters *UpdaterSource
