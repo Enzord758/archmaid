@@ -2,7 +2,7 @@
 
 All notable changes to archmaid are recorded here, in the style of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each bullet ends with
-the commit or issue that made the change; the ranges are `5585358..v0.1.0-beta` (554 commits, tip 4fdc62b) `v0.1.0-beta..v0.1.1-beta` (31 commits, tip 3af0f37 before the release notes), `v0.1.1-beta..v0.1.2-beta`, `v0.1.2-beta..v0.2.0-beta` (9 commits, tip 508bf63 before the release notes) `v0.2.0-beta..v0.2.1-beta` (33 commits, tip ae47482 before the release notes), `v0.2.1-beta..v0.3.0-beta` (6 commits, tip 3952cc5 before the release notes), `v0.3.0-beta..v0.3.1-beta` and `v0.3.1-beta..v0.4.0-beta` (10 commits besides the release notes, tip ae61e00), `v0.4.0-beta..v0.4.1-beta`, `v0.4.1-beta..v0.5.0-beta`, `v0.5.0-beta..v0.5.1-beta`, `v0.5.1-beta..v0.5.2-beta`, `v0.5.2-beta..v0.6.0-beta`, `v0.6.0-beta..v0.6.1-beta`, `v0.6.1-beta..v0.7.0-beta`, `v0.7.0-beta..v0.7.1-beta`, `v0.7.1-beta..v0.8.0-beta`, `v0.8.0-beta..v0.8.1-beta`, `v0.8.1-beta..v1.0.0`, `v1.0.0..v1.0.1`, `v1.0.1..v1.0.2`, `v1.0.2..v1.0.3` and `v1.0.3..v1.1.0`.
+the commit or issue that made the change; the ranges are `5585358..v0.1.0-beta` (554 commits, tip 4fdc62b) `v0.1.0-beta..v0.1.1-beta` (31 commits, tip 3af0f37 before the release notes), `v0.1.1-beta..v0.1.2-beta`, `v0.1.2-beta..v0.2.0-beta` (9 commits, tip 508bf63 before the release notes) `v0.2.0-beta..v0.2.1-beta` (33 commits, tip ae47482 before the release notes), `v0.2.1-beta..v0.3.0-beta` (6 commits, tip 3952cc5 before the release notes), `v0.3.0-beta..v0.3.1-beta` and `v0.3.1-beta..v0.4.0-beta` (10 commits besides the release notes, tip ae61e00), `v0.4.0-beta..v0.4.1-beta`, `v0.4.1-beta..v0.5.0-beta`, `v0.5.0-beta..v0.5.1-beta`, `v0.5.1-beta..v0.5.2-beta`, `v0.5.2-beta..v0.6.0-beta`, `v0.6.0-beta..v0.6.1-beta`, `v0.6.1-beta..v0.7.0-beta`, `v0.7.0-beta..v0.7.1-beta`, `v0.7.1-beta..v0.8.0-beta`, `v0.8.0-beta..v0.8.1-beta`, `v0.8.1-beta..v1.0.0`, `v1.0.0..v1.0.1`, `v1.0.1..v1.0.2`, `v1.0.2..v1.0.3`, `v1.0.3..v1.1.0` and `v1.1.0..v1.2.0`.
 
 ## Versions
 
@@ -34,6 +34,34 @@ If you have an old number, this is its new name:
 | 0.7.1-beta | 2.7.0 |
 | 0.8.0-beta | 2.7.1 |
 | 0.8.1-beta | 2.8.0 |
+
+## [1.2.0] - UNRELEASED
+
+**More of your tools are kept up to date, and a plugin you made yourself no longer stops the run.** Update system now also updates Rust toolchains, pipx and uv tools, npm and pnpm global packages, tmux plugins and VS Code or VSCodium extensions when they are installed, as you, after the system update. Two heavier ones (cargo-update and mise) are found but stay off until you switch them on.
+
+It was all merged into `main` (= `refactor/p0`) and passed the local gate, the test VM CI (`run.sh ci`: core, e2e, gui, bench) and a live run in the test VM.
+
+### Added
+
+- **Language updaters** (#335): `rustup` (`rustup update`), `pipx` (`pipx upgrade-all --include-injected`) and `uv-tools` (`uv tool upgrade --all`, only when uv has a tool installed) run after the system update, on by default. They are listed under a new "Languages" category.
+- **Two opt-in language updaters** (#335): `cargo-update` (`cargo install-update -a`; it recompiles every crate that has a new version, so it can take up to an hour) and `mise` (`mise upgrade --yes`; it upgrades every tool in every config mise loads, high risk) are found but ship off. Switch them on in Settings › Updaters or with `enabled`.
+- **npm and pnpm global packages** (#336): `npm update --location=global` and `pnpm update --global`, each only when its global directory is yours. On Arch's default `/usr` prefix the row is skipped with the reason and the fix ("set a user prefix: `npm config set prefix ~/.local`"); archmaid never uses sudo for them.
+- **tmux plugins and editor extensions** (#336): tmux plugins through tpm (`update_plugins all`), and VS Code, VS Code Insiders, VSCodium and VSCodium Insiders extensions (`--update-extensions`, headless: no window opens; version 1.86 or newer).
+- **Updater checks can judge a probe's output** (#336): `Gate.Check`. The npm and pnpm checks resolve symlinks before they check the owner, so a link into `/usr` is skipped too.
+
+### Changed
+
+- **A `custom` updater whose id is a built-in's replaces that built-in** (#335), instead of making `updaters.json` invalid. It runs once, in the built-in's place, is shown as "custom · replaces built-in", and `disabled` and `enabled` apply to it. A file written before a release added that id (the old README example was `rustup`) keeps working. Two custom entries with the same id are still refused.
+
+### Fixed
+
+- **DMS plugins: one update per plugin, and your own plugins are left alone** (#334). archmaid ran `dms plugins update --all`, which stops with "repository does not exist" at the first plugin that is not a git checkout (a plugin you wrote yourself), so the whole step failed. It now runs `dms plugins update <id>` once for each plugin that is a git checkout or came from the plugin registry, each as its own row, and shows every other plugin as one skipped row with the reason ("a local plugin (not a git checkout), left alone"), never as a failure. With only local plugins, DMS plugins shows as not detected in Settings, with the reason. `TestDMSPluginsPerPluginThroughTheDriver`, the `update-updaters-dms` e2e tape.
+
+### Known limitations
+
+- npm and pnpm lifecycle scripts run as you, as they do with your own `npm update -g`; they cannot reach root (`ignore-scripts=true` in `~/.npmrc` turns them off).
+- A `tmux.conf` that starts a session (`new-session -d`) leaves a detached tmux server running after the tmux plugins step.
+- Tools that are only on the `PATH` your shell sets up (`~/.cargo/bin`, `~/.local/bin`) are found when archmaid was started with that `PATH`; a launcher with a shorter one shows them as "Not installed".
 
 ## [1.1.0] - 2026-12-18
 
