@@ -462,6 +462,19 @@ ticket drop is the boundary for all of them.
 7. **`updaters.json` is the owner's own file**: a custom entry is code run as
    the user by design. Anything able to write it can run commands as the owner
    without archmaid.
+8. **A root-owned child of a pacman hook outlives "Stop and Quit" (GUI, live
+   run item 6, #332).** The stop sends SIGINT to the step's process group and
+   SIGKILL after the grace. As the user it cannot signal a root process, and
+   `sudo` forwards a signal to its direct child only (pacman). paru, pacman,
+   sudo and the GUI are gone within 4 s, but a pre-transaction hook's child
+   (the test's `sleep 120`, root's, parent 1) keeps running until it ends.
+   1.0.3 behaved the same with topgrade: the same Driver (`Detach`, the
+   group's SIGINT then SIGKILL) over the same `sudo topgrade` child. Not
+   changed on purpose: killing pacman mid-transaction is itself risky, so the
+   stop is not made harder. The GUI's quit dialog says only "The running step
+   is stopped; what it already changed stays changed." It does not warn that
+   stopping pacman mid-transaction can leave the database or the installed
+   files half done; that warning is an open item (HANDOVER), not implemented.
 
 ## VM checklist (one list: #326's open items and this round's), for Dev 5
 
@@ -511,9 +524,12 @@ result. Everything goes through `vm.sh`.
 9. **flatpak-system, GUI.** The step runs, no polkit text agent starts
    (`/dev/tty` open fails with ENXIO), exit 0.
 10. **The pinned sudo is the wrapper (6c).** In the TUI's real run, read the
-    update's argv in the run log (`update.log`): `--sudo` is
+    update's argv at the head of its entry in the run log (`update.log`, the
+    line `$ yay -Syu ... --sudo ...`; #332 added it, `steps.Step.LogArgv`:
+    before, the argv was visible only in `ps`): `--sudo` is
     `$XDG_RUNTIME_DIR/archmaid-askpass-*/bin/sudo`, not `/usr/bin/sudo` (the e2e
-    cannot show it: its binary has a bare sudo and no wrapper).
+    cannot show it: its binary has a bare sudo and no wrapper). The line holds
+    the argv only, never the environment.
 11. **e2e shim sanity.** `/dev/tty` open from a step gets EBUSY in the TUI tape
     and ENXIO in the GUI run (the e2e's `SHIM_TTY_PROBE`).
 12. **Config guard still bites.** Put `Sudo = /bin/true` in `~/.config/paru/paru.conf`,
