@@ -380,6 +380,8 @@ func runChild(scenario, path string) int {
 	case "clear-rerun": // Full Cleanup, then Repair (a notice), then Clear caches: when the page clears
 	case "confirm-flag": // --confirm fullcleanup: the window opens into the gate; "no"
 		answerNo = true
+	case "gate-no": // Full Cleanup from its Overview cell, the gate declined: back to the page it came from (#333)
+		answerNo = true
 	case "engine-stops", "engine-stops-rerun": // the Driver dies at the second step
 	case "engine-stops-askpass": // ... with sudo's askpass dialog open, typed in
 		action = stub.IDFullCleanupAskpass
@@ -798,7 +800,7 @@ func runChild(scenario, path string) int {
 				rep.Pump = w.pump.Stats()
 				rep.Toasts = w.toasted
 				rep.EndStatus = w.status.Text()
-				if scenario == "confirm-flag" {
+				if scenario == "confirm-flag" || scenario == "gate-no" {
 					rep.Page = w.stack.VisibleChildName()
 				}
 				rep.Meters = w.shell.meters.text()
@@ -1852,13 +1854,27 @@ func TestGUIDryFirst(t *testing.T) {
 func TestGUIConfirmFlag(t *testing.T) {
 	needDisplay(t)
 	rep, _ := child(t, "confirm-flag")
-	if !slices.Equal(rep.Sent, []string{"confirm 1 false"}) || rep.Outcome != "cancelled" || rep.Page != "run" {
-		t.Errorf("sent %q outcome %q page %q; want the gate first, declined, cancelled", rep.Sent, rep.Outcome, rep.Page)
+	if !slices.Equal(rep.Sent, []string{"confirm 1 false"}) || rep.Outcome != "cancelled" || rep.Page != "overview" {
+		t.Errorf("sent %q outcome %q page %q; want the gate first, declined, cancelled, back on the Overview (#333)", rep.Sent, rep.Outcome, rep.Page)
 	}
 	for _, r := range rep.Rows {
 		if !strings.HasSuffix(r, "=pending") && !strings.HasSuffix(r, "=not run") {
 			t.Errorf("a step ran before Proceed: %s", r)
 		}
+	}
+}
+
+// TestGUIGateDeclinedGoesBack (#333): Cancel at an action's first confirm,
+// with no earlier run to show, must not leave the blank Run page up: the
+// window goes back to the page the action was started from.
+func TestGUIGateDeclinedGoesBack(t *testing.T) {
+	needDisplay(t)
+	rep, _ := child(t, "gate-no")
+	if !slices.Equal(rep.Sent, []string{"confirm 1 false"}) || rep.Outcome != "cancelled" {
+		t.Fatalf("sent %q outcome %q; want the gate declined, cancelled", rep.Sent, rep.Outcome)
+	}
+	if rep.Page != "overview" {
+		t.Errorf("after Cancel the %q page is up, want the Overview it came from", rep.Page)
 	}
 }
 

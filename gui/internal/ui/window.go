@@ -532,6 +532,13 @@ func (w *Window) redraw(c runview.Change) {
 				w.current = w.model.Action
 				w.updateTitle()
 			}
+			if !w.pagePrev && len(w.model.Rows) == 0 && w.pageBefore != "" && w.pageBefore != "run" &&
+				w.stack.VisibleChildName() == "run" {
+				// Nothing to show on the Run page (no run before, no
+				// discovery or report of this one): go back to the page the
+				// action was started from, as Clear caches does (#333).
+				w.stack.SetVisibleChildName(w.pageBefore)
+			}
 		}
 		w.setBusy(false)
 		w.refreshLastRun()
