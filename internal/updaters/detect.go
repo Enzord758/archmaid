@@ -15,7 +15,8 @@ type DetectEnv struct {
 	Getenv func(string) string               // environment lookup
 	Stat   func(string) (fs.FileInfo, error) // os.Stat (follows symlinks)
 
-	// Folder reads for the DMS plugins updater; nil means the os one.
+	// Folder reads (nil means the os one). Detection only reads folders, for
+	// the DMS plugins and uv tools (SubDirs); it never starts a process.
 	ReadDir      func(string) ([]os.DirEntry, error)
 	ReadFile     func(string) ([]byte, error)
 	EvalSymlinks func(string) (string, error)
@@ -83,6 +84,27 @@ func (e DetectEnv) Expand(p string) string {
 func (e DetectEnv) Exists(p string) bool {
 	_, err := e.stat(e.Expand(p))
 	return err == nil
+}
+
+// SubDirs returns the names of the visible (not dot-named) subfolders of p
+// (expanded), or nil when p cannot be read. uv-tools uses it: a uv tools
+// folder holds one folder per tool and a ".lock" file.
+func (e DetectEnv) SubDirs(p string) []string {
+	rd := e.ReadDir
+	if rd == nil {
+		rd = os.ReadDir
+	}
+	ents, err := rd(e.Expand(p))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, d := range ents {
+		if d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
+			out = append(out, d.Name())
+		}
+	}
+	return out
 }
 
 // DataHome is $XDG_DATA_HOME, or ~/.local/share when unset or relative.

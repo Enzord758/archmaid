@@ -36,6 +36,9 @@ func TestRegistryTable(t *testing.T) {
 	}
 	cfg := Config{GitRepos: []string{"/r"}}
 	for _, s := range Registry {
+		if !slices.Contains(want, s.ID) {
+			continue // v1.2.0 groups: registry_lang_test.go and the editors' own table
+		}
 		got = append(got, s.ID)
 		if !kebab.MatchString(s.ID) || seen[s.ID] {
 			t.Errorf("%q: not kebab-case or duplicate", s.ID)

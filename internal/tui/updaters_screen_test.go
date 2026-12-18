@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -136,7 +137,7 @@ func TestUpdatersRowsAndTags(t *testing.T) {
 			missing++
 		}
 	}
-	if missing == 0 || !strings.Contains(v, "Not installed ("+string(rune('0'+missing))+")") {
+	if missing == 0 || !strings.Contains(v, fmt.Sprintf("Not installed (%d)", missing)) {
 		t.Errorf("want the group to count %d:\n%s", missing, v)
 	}
 }

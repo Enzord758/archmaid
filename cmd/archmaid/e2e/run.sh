@@ -65,6 +65,7 @@ MUTATING=(sudo yay paru paccache journalctl hyprpm systemd-tmpfiles su pkexec ru
 # TestE2EUpdaterShimsMatchRegistry keeps this list in step with the registry.
 UPDATER_SHIMS=(dms flatpak gh git zsh)
 UPDATER_SHIMS+=(code code-insiders codium codium-insiders npm pnpm tmux)  # #336
+UPDATER_SHIMS+=(cargo cargo-install-update mise pipx rustup uv)  # #335
 
 fail() { echo "FAIL: $*"; exit 1; }
 
