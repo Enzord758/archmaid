@@ -310,7 +310,7 @@ func TestSummaryOutcomeLineSaysWhatTheActionDid(t *testing.T) {
 		{actions.IDClearCaches, "✔ Caches cleared"},
 		{actions.IDRepair, "✔ Broken packages repaired"},
 		{actions.IDFullCleanup, "✔ Cleanup completed successfully"},
-		{actions.IDUpdate, "✔ Cleanup completed successfully"},
+		{actions.IDUpdate, "✔ Update completed successfully"},
 		{"", "✔ Cleanup completed successfully"},
 	} {
 		m := sizedModel()
@@ -319,6 +319,24 @@ func TestSummaryOutcomeLineSaysWhatTheActionDid(t *testing.T) {
 		m = feed(m, engine.Finished{Action: tc.action, Outcome: engine.OutcomeCompleted})
 		if v := m.View(); !strings.Contains(v, tc.want) {
 			t.Errorf("%q: want %q in\n%s", tc.action, tc.want, v)
+		}
+	}
+}
+
+// Every action that runs a queue says its own words on a clean run (#332:
+// Update system ended "Cleanup completed successfully"): no action but Full
+// Cleanup may end on the cleanup line.
+func TestSummaryOutcomeLineIsSpecificForEveryAction(t *testing.T) {
+	for _, a := range actions.Menu {
+		if a.ID == actions.IDViewLog || a.ID == actions.IDExit {
+			continue
+		}
+		got := doneHeadline(a.ID)
+		if a.ID != actions.IDFullCleanup && strings.Contains(got, "Cleanup completed") {
+			t.Errorf("%s ends on the Full Cleanup line %q", a.ID, got)
+		}
+		if got == "" {
+			t.Errorf("%s has no headline", a.ID)
 		}
 	}
 }

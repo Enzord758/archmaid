@@ -242,6 +242,21 @@ func (m model) checklistWhere(keep func(stepState) bool) string {
 	return b.String()
 }
 
+// doneHeadline is what a clean run of action says: the shared headline of an
+// action that has one (actions.DoneHeadlines), "Update completed
+// successfully" for Update system (it ended "Cleanup completed
+// successfully", #332), else the Full Cleanup wording, which an unknown or
+// empty id keeps.
+func doneHeadline(action string) string {
+	if h, ok := actions.DoneHeadlines[action]; ok {
+		return h
+	}
+	if action == actions.IDUpdate {
+		return "Update completed successfully"
+	}
+	return "Cleanup completed successfully"
+}
+
 func (m model) viewSummary() string {
 	var line string
 	switch {
@@ -256,11 +271,7 @@ func (m model) viewSummary() string {
 	case m.skipped > 0:
 		line = stepSkipStyle.Render(fmt.Sprintf("Completed — %d step(s) skipped", m.skipped))
 	default:
-		if h, ok := actions.DoneHeadlines[m.queueAction]; ok {
-			line = stepOKStyle.Render("✔ " + h)
-		} else {
-			line = stepOKStyle.Render("✔ Cleanup completed successfully")
-		}
+		line = stepOKStyle.Render("✔ " + doneHeadline(m.queueAction))
 	}
 	return m.summaryScreen(line)
 }
