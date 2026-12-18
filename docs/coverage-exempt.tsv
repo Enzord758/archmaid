@@ -103,7 +103,7 @@ internal/testenv/testenv.go	158-159	mkScratch	1	keep-exempt	no	setup failures (M
 internal/testenv/testenv.go	173-175	run	2	keep-exempt	no	setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)
 internal/testenv/testenv.go	179-181	run	2	keep-exempt	no	setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)
 internal/testenv/testenv.go	187-189	run	2	keep-exempt	no	setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)
-internal/testenv/testenv.go	163-165	run	2	keep-exempt	no	setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)
+internal/testenv/testenv.go	194-196	run	2	keep-exempt	no	setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)
 internal/testenv/testenv.go	199-201	run	2	keep-exempt	no	setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)
 internal/testenv/testenv.go	173-175	run	2	keep-exempt	no	setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)
 internal/testenv/testenv.go	187-189	run	2	keep-exempt	no	setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)
