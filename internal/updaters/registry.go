@@ -5,13 +5,28 @@ import (
 	"sort"
 )
 
-// Registry is the compiled-in list (v1.1.0: six entries). A new tool is one
-// Spec literal here plus a row in the table test; the testenv traps and the
-// Settings list follow from it.
+// Registry is the compiled-in list: the v1.1.0 core below, then the
+// language toolchains (registry_lang.go) and the editors and terminal tools
+// (registry_editors.go), in that order. A new tool is one Spec literal in the
+// file of its group plus a row in the table test; the testenv traps and the
+// Settings list follow from Registry.
+var Registry = joinSpecs(coreUpdaters, langUpdaters, editorUpdaters)
+
+// joinSpecs concatenates the groups into one new slice (no group's backing
+// array is shared with Registry).
+func joinSpecs(groups ...[]Spec) []Spec {
+	var all []Spec
+	for _, g := range groups {
+		all = append(all, g...)
+	}
+	return all
+}
+
+// coreUpdaters are the v1.1.0 entries.
 //
 // Sources: T = topgrade-rs/topgrade tag v18.0.0 (docs/design/topgrade-replacement.md
 // "Sources and conventions"), checked 2026-12-17.
-var Registry = []Spec{
+var coreUpdaters = []Spec{
 	{
 		ID: "flatpak-user", Title: "Flatpak user apps", Category: "Packages",
 		Detect: []Rule{Bin("flatpak"), Hook("flatpak apps or runtimes installed (user)", flatpakInstalled(false))},
