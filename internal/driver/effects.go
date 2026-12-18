@@ -161,6 +161,15 @@ func (d *Driver) refresh(off <-chan struct{}) {
 // the Helper (Polkit), anything else as a child through Priv's command.
 func (d *Driver) startStep(e engine.StartStep) {
 	st := e.Step
+	if d.dropped && !e.Env.DryRun && (st.Asks() || st.Verb != "" || st.Combine != "") {
+		// The root part of the queue ended at the drop step: no ticket and no
+		// kept password are left, and the user-level steps behind it run with
+		// the idea that nothing after the drop gets root. A step that wants it
+		// anyway (a queue builder that appended one) is refused, not started.
+		err := errors.New("refused: a step that needs root cannot run after the ticket drop (the updaters run without root)")
+		d.post(msg{in: engine.StepResult{Seq: e.Seq, Result: steps.Result{Err: err}}})
+		return
+	}
 	if st.NeedsPriv && !e.Env.DryRun {
 		d.rootRan = true
 	}

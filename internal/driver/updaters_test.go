@@ -237,3 +237,35 @@ func TestDetachedTicketDrop(t *testing.T) {
 		}
 	}
 }
+
+// TestRootStepAfterTheDropIsRefused: the drop ends the root part of a queue
+// for good. A step that asks for root (or goes through the root helper) that a
+// later change appends behind it is refused when it would start: it fails
+// with a reason and starts nothing, whatever the queue builder did. A
+// user-level step behind it still runs.
+func TestRootStepAfterTheDropIsRefused(t *testing.T) {
+	_, _ = fakeSudoRig(t)
+	marker := filepath.Join(t.TempDir(), "ran")
+	drop := steps.Step{ID: steps.IDDropTicket, Title: "dropping…", LogLabel: "dropped",
+		Run: func(context.Context, steps.Env) steps.Result { return steps.Result{} }}
+	late := shStep("late-root", "touch "+marker)
+	late.NeedsPriv = true
+	lateByName := shStep("late-by-name", "touch "+marker+"2")
+	lateByName.SudoByName = true
+	user := steps.Step{ID: "user", Title: "user…", LogLabel: "user", Argv: []string{"true"}, UserLevel: true}
+	r := newRig(t, engine.Options{}, Deps{Priv: privilege.Sudo{}}, action("q", drop, late, lateByName, user))
+	dones := stepDones(r.run("q", yes))
+	for _, id := range []string{"late-root", "late-by-name"} {
+		if dones[id].Status != steps.Failed || !strings.Contains(dones[id].Err, "after the ticket drop") {
+			t.Errorf("%s: %+v", id, dones[id])
+		}
+	}
+	for _, f := range []string{marker, marker + "2"} {
+		if _, err := os.Stat(f); err == nil {
+			t.Errorf("%s: the refused step ran", f)
+		}
+	}
+	if dones["user"].Status != steps.OK {
+		t.Errorf("user: %+v", dones["user"])
+	}
+}
