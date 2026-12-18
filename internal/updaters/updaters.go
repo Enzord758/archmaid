@@ -13,8 +13,10 @@ package updaters
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Root says how an updater gets the privilege it needs.
@@ -145,9 +147,26 @@ const GateTimeout = 30 * time.Second
 // reason to show. It starts nothing (Check may stat); the engine runs the
 // probe and calls it.
 func (g Gate) Eval(exit int, stdout string) (run bool, reason string) {
+	return g.EvalErr(exit, stdout, "")
+}
+
+// reasonLineMax is the most runes of the probe's own message a reason carries.
+const reasonLineMax = 160
+
+// EvalErr is Eval with the probe's stderr: when the probe fails (ExitOK), the
+// reason gains its first non-empty line (stderr, else stdout), so that the
+// tool's own words ("run pnpm setup") reach the row and the log.
+func (g Gate) EvalErr(exit int, stdout, stderr string) (run bool, reason string) {
 	name := strings.Join(g.Argv, " ")
 	if g.Pred.ExitOK && exit != 0 {
-		return false, fmt.Sprintf("%q failed (exit %d)", name, exit)
+		why := fmt.Sprintf("%q failed (exit %d)", name, exit)
+		if line := firstLine(stderr); line != "" {
+			return false, why + ": " + line
+		}
+		if line := firstLine(stdout); line != "" {
+			return false, why + ": " + line
+		}
+		return false, why
 	}
 	if g.Pred.StdoutHas != "" && !strings.Contains(stdout, g.Pred.StdoutHas) {
 		return false, fmt.Sprintf("%q does not mention %s", name, g.Pred.StdoutHas)
@@ -156,4 +175,36 @@ func (g Gate) Eval(exit int, stdout string) (run bool, reason string) {
 		return g.Check(stdout)
 	}
 	return true, ""
+}
+
+// ansiRe is a terminal escape: a CSI sequence, an OSC one (to BEL or ST) or a
+// two-byte ESC sequence.
+var ansiRe = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-Z\\-_])`)
+
+// firstLine is the first line of s that has text once terminal escapes and
+// control characters are gone: trimmed, runs of blanks folded, capped at
+// reasonLineMax runes. A program's output is untrusted: nothing that moves a
+// cursor or sets a title reaches the TUI or the GUI through it.
+func firstLine(s string) string {
+	s = ansiRe.ReplaceAllString(s, "")
+	for _, l := range strings.Split(s, "\n") {
+		l = strings.Map(func(r rune) rune {
+			if r == '\t' {
+				return ' '
+			}
+			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == '\u2028' || r == '\u2029' {
+				return -1
+			}
+			return r
+		}, l)
+		l = strings.Join(strings.Fields(l), " ")
+		if l == "" {
+			continue
+		}
+		if r := []rune(l); len(r) > reasonLineMax {
+			l = string(r[:reasonLineMax-1]) + "…"
+		}
+		return l
+	}
+	return ""
 }

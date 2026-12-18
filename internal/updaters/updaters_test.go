@@ -456,3 +456,48 @@ func TestEnvOverrideNone(t *testing.T) {
 		t.Error("with the override a binary was found")
 	}
 }
+
+// TestGateReasonCarriesTheToolsMessage: a failing probe's first non-empty
+// line (stderr, else stdout) is in the reason, cleaned of escapes and control
+// characters and capped (#339).
+func TestGateReasonCarriesTheToolsMessage(t *testing.T) {
+	g := Gate{Argv: []string{"pnpm", "root", "--global"}, Pred: Pred{ExitOK: true}}
+	long := strings.Repeat("é", 400)
+	for _, c := range []struct {
+		name, out, errOut, want string
+	}{
+		{"stderr", "", " ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH  Unable to find the global bin directory\nrun \"pnpm setup\"\n", `"pnpm root --global" failed (exit 1): ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH Unable to find the global bin directory`},
+		{"first non-empty", "", "\n \n\tsecond\nthird", `: second`},
+		{"stdout when stderr is empty", "usage: x\n", "  \n", `failed (exit 1): usage: x`},
+		{"stderr before stdout", "from out", "from err", `: from err`},
+		{"nothing", "", "", `"pnpm root --global" failed (exit 1)`},
+		{"ansi and controls", "", "\x1b[31mERR\x1b[0m \x1b]0;title\x07bad\x00\r\x08\u202e!\n", `: ERR bad!`},
+		{"cap", "", long, "…"},
+	} {
+		run, why := g.EvalErr(1, c.out, c.errOut)
+		if run || !strings.HasSuffix(why, c.want) && !strings.Contains(why, c.want) {
+			t.Errorf("%s: run=%v %q, want %q", c.name, run, why, c.want)
+		}
+		for _, r := range why {
+			if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x202e {
+				t.Errorf("%s: control %q in %q", c.name, r, why)
+			}
+		}
+		if n := len([]rune(why)); n > 200 {
+			t.Errorf("%s: reason of %d runes", c.name, n)
+		}
+	}
+	// exit 0 is untouched, and stderr never reaches a passing Gate's reason
+	if run, why := g.EvalErr(0, "", "warning"); !run || why != "" {
+		t.Errorf("a passing probe: %v %q", run, why)
+	}
+	// the existing Gates read well
+	vs := Gate{Argv: []string{"code", "--version"}, Pred: Pred{ExitOK: true}}
+	if _, why := vs.EvalErr(127, "", "code: command not found\n"); why != `"code --version" failed (exit 127): code: command not found` {
+		t.Errorf("vscode: %q", why)
+	}
+	dms := Gate{Argv: []string{"dms", "plugins", "update", "--help"}, Pred: Pred{StdoutHas: "x"}}
+	if _, why := dms.EvalErr(1, "no", "boom"); why != `"dms plugins update --help" does not mention x` {
+		t.Errorf("dms: %q", why)
+	}
+}

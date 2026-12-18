@@ -60,10 +60,10 @@ type UpdaterSource struct {
 	// updaters.DefaultConfigPath. An error means the run goes ahead with no
 	// updaters and says why.
 	Config func() (updaters.Config, error)
-	// Probe runs a Gate's argv under ctx and returns its exit code and
-	// stdout; err only when it could not run at all. Nil means the real one
+	// Probe runs a Gate's argv under ctx and returns its exit code, stdout
+	// and stderr (both bounded); err only when it could not run at all. Nil means the real one
 	// (stdin /dev/null, the user's PATH).
-	Probe func(ctx context.Context, argv []string) (exit int, stdout string, err error)
+	Probe func(ctx context.Context, argv []string) (exit int, stdout, stderr string, err error)
 	// TTYHeld is set by the TUI only: it reports whether the TUI holds its
 	// controlling terminal exclusive (internal/ttyguard), so that a step
 	// child cannot open /dev/tty. An updater whose tool asks polkit itself
@@ -97,7 +97,7 @@ func (u *UpdaterSource) config() (updaters.Config, error) {
 	return updaters.Load(updaters.DefaultConfigPath())
 }
 
-func (u *UpdaterSource) probe(ctx context.Context, argv []string) (int, string, error) {
+func (u *UpdaterSource) probe(ctx context.Context, argv []string) (int, string, string, error) {
 	if u.Probe != nil {
 		return u.Probe(ctx, argv)
 	}
@@ -108,9 +108,10 @@ func (u *UpdaterSource) probe(ctx context.Context, argv []string) (int, string, 
 	out, err := proc.QueryIn(ctx, "", env, argv[0], argv[1:]...)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
-		return exit.ExitCode(), string(out), nil
+		// os/exec keeps the head and tail of stderr (32 KiB): bounded.
+		return exit.ExitCode(), string(out), string(exit.Stderr), nil
 	}
-	return 0, string(out), err
+	return 0, string(out), "", err
 }
 
 // IDUpdatersConfig is the step that says updaters.json could not be used.
@@ -329,7 +330,7 @@ func gateStep(s updaters.Spec, next steps.Step, then []steps.Step, src *UpdaterS
 			}
 			pctx, cancel := context.WithTimeout(ctx, d)
 			defer cancel()
-			exit, out, err := src.probe(pctx, g.Argv)
+			exit, out, errOut, err := src.probe(pctx, g.Argv)
 			if err != nil {
 				why := fmt.Sprintf("%q could not run: %v", name, err)
 				if errors.Is(pctx.Err(), context.DeadlineExceeded) {
@@ -337,7 +338,7 @@ func gateStep(s updaters.Spec, next steps.Step, then []steps.Step, src *UpdaterS
 				}
 				return steps.Result{Skip: why}
 			}
-			if run, why := g.Eval(exit, out); !run {
+			if run, why := g.EvalErr(exit, out, errOut); !run {
 				return steps.Result{Skip: why}
 			}
 			return steps.Result{Output: name + ": ok", InsertNext: &next, InsertThen: then}

@@ -74,13 +74,13 @@ func (r *updaterRig) env() Env {
 			return updaters.DetectEnv{Path: r.bin, Home: r.home, Getenv: func(string) string { return "" }, Stat: os.Stat}
 		},
 		Config: func() (updaters.Config, error) { return r.cfg, r.cfgErr },
-		Probe: func(_ context.Context, argv []string) (int, string, error) {
+		Probe: func(_ context.Context, argv []string) (int, string, string, error) {
 			r.probed = append(r.probed, argv)
 			p, ok := r.probe[strings.Join(argv, " ")]
 			if !ok {
-				return 0, "", nil
+				return 0, "", "", nil
 			}
-			return p.exit, p.out, p.err
+			return p.exit, p.out, "", p.err
 		},
 	}
 	return e
@@ -312,9 +312,9 @@ func TestUpdaterGate(t *testing.T) {
 func TestUpdaterGateTimeout(t *testing.T) {
 	g := updaters.Gate{Argv: []string{"dms", "x"}, Pred: updaters.Pred{ExitOK: true}, Timeout: 20 * time.Millisecond}
 	spec := updaters.Spec{ID: "slow", Title: "Slow", Gate: &g}
-	src := &UpdaterSource{Probe: func(ctx context.Context, _ []string) (int, string, error) {
+	src := &UpdaterSource{Probe: func(ctx context.Context, _ []string) (int, string, string, error) {
 		<-ctx.Done()
-		return 0, "", ctx.Err()
+		return 0, "", "", ctx.Err()
 	}}
 	q := specSteps(spec, []updaters.Cmd{{Argv: []string{"dms", "y"}}}, src)
 	res := q[0].Run(context.Background(), steps.Env{})
@@ -562,12 +562,12 @@ func TestGateProbeRunsAsAUserLevelProgram(t *testing.T) {
 	src := &UpdaterSource{UserEnv: func() []string {
 		return privilege.UserEnv(os.Environ(), deny)
 	}}
-	exit, out, err := src.probe(context.Background(), []string{"sh", "-c", `echo "$PATH [$SUDO_ASKPASS]"`})
+	exit, out, _, err := src.probe(context.Background(), []string{"sh", "-c", `echo "$PATH [$SUDO_ASKPASS]"`})
 	if err != nil || exit != 0 || !strings.HasPrefix(out, deny+":") || !strings.Contains(out, " []") {
 		t.Errorf("probe: exit %d, %q, %v", exit, out, err)
 	}
 	// without it (a test's source) the environment is archmaid's less the askpass
-	exit, out, err = (&UpdaterSource{}).probe(context.Background(), []string{"sh", "-c", `echo "[$SUDO_ASKPASS]"`})
+	exit, out, _, err = (&UpdaterSource{}).probe(context.Background(), []string{"sh", "-c", `echo "[$SUDO_ASKPASS]"`})
 	if err != nil || exit != 0 || strings.TrimSpace(out) != "[]" {
 		t.Errorf("default probe: exit %d, %q, %v", exit, out, err)
 	}
@@ -619,5 +619,30 @@ func TestCustomEntryWithABuiltInIDRunsOnce(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("%d rustup steps in %v", n, updaterIDs(q))
+	}
+}
+
+// TestGateProbeKeepsStderr: the real Probe returns the failing tool's stderr
+// (bounded), and the Gate step's skip carries its first line (#339).
+func TestGateProbeKeepsStderr(t *testing.T) {
+	src := &UpdaterSource{}
+	argv := []string{"sh", "-c", `echo "ERR_X  it failed: run setup" >&2; echo out; exit 3`}
+	exit, out, errOut, err := src.probe(context.Background(), argv)
+	if err != nil || exit != 3 || out != "out\n" || !strings.Contains(errOut, "ERR_X") {
+		t.Fatalf("probe: exit %d, %q, %q, %v", exit, out, errOut, err)
+	}
+	// a flood on stderr is bounded
+	_, _, errOut, _ = src.probe(context.Background(), []string{"sh", "-c", `head -c 3000000 /dev/zero | tr '\0' x >&2; exit 1`})
+	if len(errOut) > 1<<20 {
+		t.Errorf("stderr is %d bytes", len(errOut))
+	}
+	g := updaters.Gate{Argv: []string{"sh", "x"}, Pred: updaters.Pred{ExitOK: true}}
+	q := specSteps(updaters.Spec{ID: "t", Title: "T", Gate: &g}, []updaters.Cmd{{Argv: []string{"sh", "y"}}}, src)
+	src.Probe = func(context.Context, []string) (int, string, string, error) {
+		return 1, "", "ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH  Unable to find\n", nil
+	}
+	res := q[0].Run(context.Background(), steps.Env{})
+	if want := `"sh x" failed (exit 1): ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH Unable to find`; res.Skip != want {
+		t.Errorf("skip %q, want %q", res.Skip, want)
 	}
 }
