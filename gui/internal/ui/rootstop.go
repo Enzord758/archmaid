@@ -26,17 +26,13 @@ func (w *Window) rootRunning() bool {
 // true: the window's X) that would end a root step: stopping pacman
 // mid-transaction can leave the package database locked or a package
 // half-installed, and a root child of a pacman hook outlives the stop (a
-// user cannot signal it). "Keep running" is the default and Escape. The
-// quit's question replaces the Stop button's if that is open. If the root
+// user cannot signal it). "Keep running" is the default and Escape. If the root
 // step ends while it is open (syncRootDialog) the dialog closes as "Keep
 // running": the user asked to stop a step that is gone, and the next one
 // was never asked about.
 func (w *Window) askRootStop(quit bool) {
-	if d := w.rootDialog; d != nil {
-		if w.rootQuits || !quit {
-			return
-		}
-		d.ForceClose() // the Stop button's: its response clears rootDialog
+	if w.rootDialog != nil {
+		return
 	}
 	d := alertDialog(adw.NewAlertDialog("Stop while pacman is working?",
 		"pacman is still working. Stopping now can leave the package database locked or a package half-installed. Wait for it to finish?"))

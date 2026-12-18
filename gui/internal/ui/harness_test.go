@@ -107,6 +107,7 @@ type report struct {
 	Frames              []time.Duration
 	DriverCloses        int32
 	Sent                []string // the prompt answers the Driver got
+	Aborts              int      // the Abort commands the Driver got
 	Buttons             []string // each confirm's "id yes/no" button labels
 	PwBodies            []string // each password dialog's body
 	// DriverOpts is each Driver's engine.Options, as made: dry run and
@@ -236,6 +237,7 @@ type countingDriver struct {
 	mu     *sync.Mutex
 	sent   *[]string
 	lines  *rowLines
+	aborts *int // the Abort commands sent (under mu)
 }
 
 // rowLines tees a Driver's events to record every row line they give,
@@ -314,6 +316,12 @@ func (d countingDriver) Send(c engine.Command) bool {
 		s = fmt.Sprintf("select %d %v", c.Prompt, c.Picked)
 	case engine.CancelPrompt:
 		s = fmt.Sprintf("cancel %d", c.Prompt)
+	case engine.Abort:
+		if d.aborts != nil {
+			d.mu.Lock()
+			*d.aborts++
+			d.mu.Unlock()
+		}
 	}
 	if s != "" {
 		d.mu.Lock()
@@ -461,7 +469,7 @@ func runChild(scenario, path string) int {
 				d = newRetouchDriver(d, smallPassword(scenario))
 			}
 		}
-		cd := countingDriver{Driver: d, closes: &closes, mu: &sentMu, sent: &rep.Sent}
+		cd := countingDriver{Driver: d, closes: &closes, mu: &sentMu, sent: &rep.Sent, aborts: &rep.Aborts}
 		if wiring != nil {
 			cd.lines = &rowLines{mu: &sentMu, got: &rep.Subtitles}
 		}
