@@ -116,6 +116,11 @@ type Window struct {
 	stayUntilQueue bool
 	// quitDialog is the open "Stop the run and quit?" dialog, or nil.
 	quitDialog *amDialog
+	// rootDialog is the open "pacman is still working" confirm (Stop, or
+	// Stop and Quit while a root step runs), or nil; rootQuits: it is the
+	// quit's, not the Stop button's (rootstop.go).
+	rootDialog *amDialog
+	rootQuits  bool
 	// The latest selection's check boxes and password entry, for the
 	// headless harness to tick and type into.
 	checks  []*gtk.CheckButton
@@ -387,9 +392,14 @@ func (w *Window) start(id string, dry bool) {
 
 // stop is the Stop button: Abort the running action.
 func (w *Window) stop() {
-	if w.busy {
-		w.send(engine.Abort{})
+	if !w.busy {
+		return
 	}
+	if w.rootRunning() {
+		w.askRootStop(false)
+		return
+	}
+	w.send(engine.Abort{})
 }
 
 // send hands c to the current Driver, retrying on the main loop while its
@@ -470,6 +480,7 @@ func (w *Window) apply(evs []engine.Event) {
 	}
 	evs, after := w.pkgTake(evs)
 	w.redraw(w.model.Apply(w.takeNothing(evs)))
+	w.syncRootDialog()
 	after()
 }
 
@@ -541,6 +552,7 @@ func (w *Window) redraw(c runview.Change) {
 			}
 		}
 		w.setBusy(false)
+		w.syncRootDialog()
 		w.refreshLastRun()
 		w.refreshUpdates() // a topgrade run starts the check by itself
 		w.heldRunEnded()   // a held update's install: check again, the list changed
@@ -685,6 +697,10 @@ func (w *Window) closeRequest() bool {
 		// aborted and recorded, and the waiting pkexec is killed (its
 		// dialog goes with it).
 		w.quitting = true
+	}
+	if w.busy && !w.quitting && w.rootRunning() {
+		w.askRootStop(true)
+		return true
 	}
 	if w.busy && !w.quitting {
 		if w.quitDialog != nil {

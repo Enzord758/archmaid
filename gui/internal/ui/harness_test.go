@@ -729,6 +729,11 @@ func runChild(scenario, path string) int {
 				case "stop":
 					stopped = true
 					w.stopBtn.Emit("clicked")
+					if w.rootDialog == nil {
+						fail("Stop during a root step asked nothing")
+						return
+					}
+					glib.TimeoutAdd(30, func() { stopAndQuit(w, fail) })
 				case "real-sigint", "real-sighup", "real-sigint-twice":
 					// As from the terminal or a kill: to this process,
 					// the GUI's, by the kernel.
@@ -754,7 +759,7 @@ func runChild(scenario, path string) int {
 				case "close-midrun", "real-close", "real-close-topgrade", "real-close-finished":
 					stopped = true
 					w.win.Close()
-					if w.quitDialog == nil || w.closed {
+					if w.stopQuestion() == nil || w.closed {
 						fail("closing mid-run didn't ask first")
 						return
 					}
@@ -770,7 +775,7 @@ func runChild(scenario, path string) int {
 			if !stopped && scenario == "real-close-polkit" && w.model.Auth != nil && w.model.Auth.Kind == engine.WaitPolkit && pkexecWaiting() {
 				stopped = true
 				w.win.Close()
-				if w.quitDialog != nil {
+				if w.stopQuestion() != nil {
 					fail("closing during the polkit wait asked, under polkit's dialog")
 					glib.TimeoutAdd(30, func() { stopAndQuit(w, fail) })
 					return
@@ -1016,12 +1021,21 @@ func runChild(scenario, path string) int {
 				if scenario == "real-close-finished" {
 					// The run ended under the open question: Stop and
 					// Quit must still quit.
-					if w.quitDialog == nil {
-						fail("the quit dialog went with the run's end")
+					// The question is the root step's (rootstop.go): it
+					// goes with that step's end, as "Keep running", and
+					// the window stays; closing it again quits at once.
+					if w.rootDialog != nil || w.quitDialog != nil || w.closed {
+						fail("root %v quit %v closed %v at the run's end", w.rootDialog != nil, w.quitDialog != nil, w.closed)
 						closeSoon()
 						return
 					}
-					glib.TimeoutAdd(50, func() { stopAndQuit(w, fail) })
+					glib.TimeoutAdd(50, func() {
+						w.win.Close()
+						if !w.closed {
+							fail("closing after the run ended didn't close the window")
+							closeSoon()
+						}
+					})
 					return
 				}
 				closeSoon()
@@ -1208,6 +1222,15 @@ func changeSettings(w *Window, rep *report) {
 	}
 }
 
+// stopQuestion is the open question a close or Stop asks mid-run: the root
+// step's (rootstop.go) or the plain quit one; nil if none.
+func (w *Window) stopQuestion() *amDialog {
+	if w.rootDialog != nil {
+		return w.rootDialog
+	}
+	return w.quitDialog
+}
+
 // stopAndQuit answers the open "Stop the run and quit?" the way a user
 // does: it clicks its Stop and Quit button (libadwaita then closes the
 // dialog first and emits its response after, which Emit("response") and
@@ -1215,17 +1238,24 @@ func changeSettings(w *Window, rep *report) {
 // is still up a second later, that fails and the harness closes it so
 // the child still ends.
 func stopAndQuit(w *Window, fail func(string, ...any)) {
-	d := w.quitDialog
+	d := w.stopQuestion()
 	if d == nil {
 		fail("no Stop the run and quit? dialog to answer")
 		return
 	}
-	b := findButton(&d.Widget, "Stop and Quit")
+	label := "Stop and Quit"
+	if d == w.rootDialog {
+		label = "Stop anyway" // the root step's question (rootstop.go)
+	}
+	b := findButton(&d.Widget, label)
 	if b == nil {
-		fail("the quit dialog has no Stop and Quit button")
+		fail("the quit dialog has no %s button", label)
 		return
 	}
 	b.Emit("clicked")
+	if !w.rootQuits && d == w.rootDialog {
+		return // the Stop button's: the run is aborted, the window stays
+	}
 	glib.TimeoutAdd(1000, func() {
 		if !w.closed {
 			fail("Stop and Quit left the window open")
