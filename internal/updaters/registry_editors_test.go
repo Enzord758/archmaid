@@ -114,6 +114,9 @@ func owners(uid int, m map[string]int) ownerFS {
 	return f
 }
 
+// noSuchDir is a folder name no machine has under /usr/lib.
+const noSuchDir = "archmaid-test-no-such-dir"
+
 func TestGlobalDirCheck(t *testing.T) {
 	const me, root = 1000, 0
 	// resolve first: the temp dir itself may sit behind a symlink (/tmp).
@@ -179,8 +182,12 @@ func TestGlobalDirCheck(t *testing.T) {
 	// The advice differs: the prefix is set, a link leads out of the user's
 	// tree, so no set-a-prefix hint (#339). A plain /usr path keeps it.
 	for _, tool := range []string{"npm", "pnpm"} {
-		run, why := globalDirCheck(usr, tool, "HINT")(filepath.Join(mine, "usrlink", "node_modules"))
-		want := "global " + tool + " dir " + filepath.Join(mine, "usrlink", "node_modules") + " is a link to /usr/lib (root's); point it at a folder you own"
+		// A folder under the link that exists on no machine, so the nearest
+		// existing target is /usr/lib itself (/usr/lib/node_modules exists
+		// wherever nodejs is installed, as in the test VM).
+		dir := filepath.Join(mine, "usrlink", noSuchDir, "node_modules")
+		run, why := globalDirCheck(usr, tool, "HINT")(dir)
+		want := "global " + tool + " dir " + dir + " is a link to /usr/lib (root's); point it at a folder you own"
 		if run || why != want {
 			t.Errorf("symlink into /usr: run=%v %q, want %q", run, why, want)
 		}
@@ -209,7 +216,7 @@ func TestGlobalDirCheckRealOwner(t *testing.T) {
 	}
 	link := filepath.Join(d, "to-usr")
 	os.Symlink("/usr/lib", link)
-	if run, why := check(filepath.Join(link, "node_modules")); run || !strings.Contains(why, "is a link to /usr/lib (root's); point it at a folder you own") || strings.Contains(why, "set a user prefix") {
+	if run, why := check(filepath.Join(link, noSuchDir, "node_modules")); run || !strings.Contains(why, "is a link to /usr/lib (root's); point it at a folder you own") || strings.Contains(why, "set a user prefix") {
 		t.Errorf("symlink to /usr/lib: run=%v %q", run, why)
 	}
 	// A root-owned directory outside /usr (the filesystem root is on any
