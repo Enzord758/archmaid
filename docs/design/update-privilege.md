@@ -174,7 +174,7 @@ yay v13.1.0 (`pkg/settings/parser/parser.go`, `doc/yay.8`, `doc/lua.md`), paru v
   keep-alive `sudo -n -v`). `CheckSudo` (proc.go) only forces `-n`/`-A`; both
   succeed with a ticket. The config refusal, the argv[0] check and
   `RootLauncher` below are accident guards; none of them is a boundary.
-- **GUI.** `Detach` is `Setsid`: no controlling terminal, so `tty_nr` is 0 and
+- **GUI** (corrected in Round 3 below: the GUI primes nothing, so only a sudo that a step is itself leaves a ticket). `Detach` is `Setsid`: no controlling terminal, so `tty_nr` is 0 and
   the record becomes `TS_PPID` (sudoers(5): "If no terminal is present, the
   behavior is the same as ppid"): keyed on the **parent pid and its start
   time**. `Authenticate`'s `sudo -S -v` is a child of the archmaid-gui process,
@@ -350,3 +350,171 @@ Helpers are in `internal/privilege`: `NewDenyDir`, `DenyDir.Path/Close`,
   (does the helper accept `--sudoflags -A` and `--config`; does the TUI prompt stay in
   archmaid's popup), and one `flatpak update --system -y` in the TUI with the system flatpak
   installed (no tty prompt, exit 0).
+
+# Round 3 (#329): review of the integrated wiring (v1.1.0)
+
+Reviewed `git log 5461ea6..14cce05` against the decisions above, with sudo
+1.9.17p2's `plugins/sudoers/timestamp.c` read from GitHub (never run). Each
+finding below has a test that failed before its fix, in a commit ending
+"(#329)".
+
+## Findings
+
+| # | Target | Severity | Verdict | Fix and test |
+|---|---|---|---|---|
+| 1 | Every updater step through `UserCommand` (TUI, GUI, dry run) | - | not a finding: only `cmdStep` makes `UserLevel` steps, `Driver.startStep` routes them to `userCommand`, the dry run builds the Spec the same way (`TestUserLevelRootLauncherFails`, `TestEveryRegistrySpecIsAUserStep`). One gap: the **gate probes** (`dms plugins update --help`, `gh extension list`) ran through `proc.Query` with archmaid's own PATH, no deny dir | low, confirmed: `UpdaterSource.UserEnv`, wired in the TUI (`userEnv`) and the GUI (`realdriver.env`); `TestGateProbeRunsAsAUserLevelProgram` |
+| 2a | Queue order: only the queue builders kept root steps ahead of the drop; a root step appended later would have started after it (the test only reads today's queues) | medium (defence in depth), confirmed | `Driver.startStep` refuses a `NeedsPriv`/`SudoByName`/`Verb`/`Combine` step once the drop step has started: it fails with "cannot run after the ticket drop" and starts nothing; `TestRootStepAfterTheDropIsRefused` |
+| 2b | The existing order test would catch a new root step at the end through `Asks()`/`Verb`/`Combine`, not an `Argv` step running `sudo` without `NeedsPriv`; now covered at run time by 2a and by `RootLauncher` | info | not changed |
+| 3a | Drop vs the keep-alive: a `sudo -n -v` already running when the drop step started could write the ticket back after `sudo -k`; `setKeepAlive(false)` did not wait or cancel it | low-medium, confirmed | the Refresh gets its own context, cancelled at stop, and `setKeepAlive(false)` waits for it; `TestDropWaitsForTheKeepAliveRefresh` |
+| 3b | Early end: the end-of-run drop ran only when a `NeedsPriv` step had *started*; an abort during the audit (before the update) left the primed ticket | low, confirmed | `rootRan` is set when the password is submitted and when the keep-alive starts; `TestTicketDroppedWhenTheRunEndsBeforeItsRootStep` |
+| 3c | Cancel, window close, panic: not findings. Abort and `Close` end in `Finished` -> `dropAtEnd`, whose worker `Close` waits for (`TestTicketDroppedWhenTheQueueEndsEarly`); a panic stops the keep-alive (`TestSessionPanicStopsTheKeepAlive`), the kept password is wiped at the drop step, at `Finished` and at teardown | - | residual: the GUI's forced exit (second quit signal) skips `Close` and so the drop; the only ticket the GUI can have is ppid-keyed on its own pid and dies with the process |
+| 3d | GUI `sudo -k` (Dev 1's open question) | - | not a finding, and the Q1 text above is corrected: see "The GUI drop" below. Pinned by `TestGUITicketDropIsADetachedChildOfTheGUI` (argv, parent pid, own session, no terminal, no askpass) |
+| 4a | Deny dir: per session (`NewDenyDir` once in the TUI's `startAskpassServer` and the GUI's `Wiring.Start`), `os.MkdirTemp` 0700 with a 0700 `deny` folder and 0700 scripts, removed by `Close` (TUI `stopAskpassServer`, GUI `Close` and `CloseAskpass`); first on PATH only through `UserEnv`, which only `UserCommand` and the probes use; the askpass steps' PATH has the sudo wrapper, not it | - | not a finding (`TestDenyDirRefuses`, `denydir_test.go`) |
+| 4b | A step's own variables (`Step.Env` -> `ExtraEnv`) come after `Spec.Env`, so a `PATH=` there replaced the deny dir's PATH. No registry or custom entry sets one today (custom has no env field), so unreachable now | low, confirmed | `Sudo.UserExtraEnv` keeps the deny dir first on any `PATH=` and drops `SUDO_ASKPASS=`; `TestUserStepEnvCannotPutSudoBeforeTheDenyDir` |
+| 5 | `RootLauncher` bypasses | low-medium, confirmed | see "RootLauncher" below; `TestRootLauncherBypasses`, `TestConfigRefusals` |
+| 6a | `HelperPins` order: the pins come right after the menu flags and before the colour flags; no config can add an argument, so no later arg overrides them (`TestUpdateArgvPerHelper`) | - | not a finding |
+| 6b | `--sudoflags -A` was pinned even when no askpass is wired up (TUI without a runtime dir, GUI `NoAskpass`): `-A` then falls back to whatever graphical program sudo.conf names (a prompt that is not archmaid's) instead of failing as `-n` does | low, confirmed | `HelperPinsFlag`, `Env.HelperNoAskpass`; `TestUpdatePinsNFlagWithoutAskpass` |
+| 6c | The e2e shim's `pins_check` accepted any absolute `.../sudo`, so the real `/usr/bin/sudo` (which bypasses the TUI's wrapper) passed, and accepted a later duplicate `--sudo`/`--makepkg` that the helper would honour (last wins) | low (test infrastructure), confirmed | `shim.sh` refuses the real sudo and any pin flag given twice; `shim-selftest.sh` cases `pins-real-sudo`, `pins-duplicate-sudo`, `pins-duplicate-makepkg` |
+| 7 | flatpak-system TUI gate: `terminalHeld` asked whether **stdin** is exclusive. `archmaid < /dev/pts/5` holds pts/5 and leaves the controlling terminal open: the gate passed and flatpak's text agent could prompt on the user's terminal | medium, confirmed | `terminalHeld` opens the controlling terminal (`/dev/tty`) as flatpak's agent does: EBUSY (held) or ENXIO (none) is held, any open that works is not; `TestTerminalHeldIsAboutTheControllingTerminal` |
+| 8 | `aur_helper`: Go `Validate` refuses anything but `paru`/`yay`/empty (`TestAURHelperValidate`). The script reads it with sed and then `case paru\|yay`, so a value reaches `/usr/bin/$want` only as one of the two fixed names; a quote, newline, `yay; rm` or a nested `"x":"aur_helper"` string cannot add anything. One divergence: a duplicate key took the **first** (multi-line) where archmaid's reader takes the last | info, confirmed | the script takes the last pair and then checks the name; three new cases in `TestUpdatesScriptAURHelperChoice`. Residual: a nested `"aur_helper"` in a custom entry's object (which `Load` rejects as an unknown key) can still be read by the script instead of the top-level one; it can only choose between the two fixed helpers |
+| 9 | `updaters.json` writes | - | not findings, now pinned: `Save` writes a temp file (`os.CreateTemp`, `O_EXCL`, 0600, same folder), syncs and renames, so a symlink at the target is replaced, never written through (`TestSaveReplacesASymlinkAndNeverFollowsIt`); concurrent TUI and GUI saves end with one whole file and no temp left (`TestConcurrentSavesNeverCorrupt`). An existing parent folder keeps its mode (only a missing one is made 0700). A GUI/TUI read-modify-write can lose the other's change (last write wins, by design) |
+| 10 | git-repos | - | not findings: a repo is `git -C <path>` and `Validate` accepts only an absolute path or `~/...`, so it can never begin with `-` (`TestGitRepoPathsCannotBeOptions`); `GIT_TERMINAL_PROMPT=0` is set |
+
+## The GUI drop (Dev 1's question), from sudo's source
+
+`timestamp.c` (1.9.17p2): `ts_init_key` makes a **tty** record when the process
+has a controlling terminal (`ctx->user.ttydev != NODEV`: key is the tty device
+and the session leader's start time) and a **ppid** record when it has none
+(key: parent pid and its start time). `timestamp_remove` (`sudo -k`) builds its
+key the same way from the *invoking* sudo and disables the records
+`ts_find_record` matches; `ts_match_record` compares the record type, then
+the tty device or the ppid with the start times, and not the sid ("We don't
+match on the sid", line 80).
+
+- **Does a detached `sudo -k` (own session, parent pid the GUI process) remove
+  a ticket keyed on the GUI's pid? Yes.** Both the ticket and the `-k` are
+  terminal-less, so both are `TS_PPID` records with the GUI's pid and start
+  time; the session difference does not matter.
+- **Correction to Q1 above: the GUI makes no ticket of its own.** It runs
+  `engine.AuthPolkit` (`realdriver.go`): no `Authenticate` (`sudo -S -v`), no
+  keep-alive, no `Probe`. The only tickets that can exist are those a step's
+  *own* sudo makes. With an AUR helper that sudo's parent is the helper (a
+  ppid record keyed on a pid that is gone when the step ends: useless to
+  anyone). With no helper (`sudo -A pacman -Syu`) the sudo is the step child
+  and its parent is the GUI process: that record, keyed on the GUI's pid, is
+  the one the later `sudo -k` must disable, since a user-level updater that
+  execs sudo without forking (`env sudo`, `nice sudo`) would have the GUI as
+  its parent too. That is what the drop does today; the detached form is also
+  what must stay: an attached `sudo` in a GUI started from a shell would have
+  the shell's controlling terminal (the GUI test `tty` rejects any sudo with
+  one), which a `-k` never needs.
+- A `-K` (remove all records) is not needed and would remove the owner's
+  tickets in other terminals.
+
+## RootLauncher (finding 5)
+
+Confirmed bypasses, all fixed: `env -S 'sudo id'`, `env -Ssudo`,
+`env --split-string=...`, `busybox su`/`sudo`, a backslash (`\sudo`), a launcher
+behind a launcher (`timeout 5 env sh -c 'sudo id'`: the shell string was only
+read when the shell was `argv[0]`), and the wrappers `setpriv`, `find -exec`,
+`strace`, `ltrace`, `parallel`, `bwrap`, `chroot`, `runuser`, `ssh`. Already
+caught and now pinned: `nice -n`, `ionice`, `chrt`, `setsid`, `stdbuf`, `flock`,
+`xargs`, `bash -lc`, `zsh -c`, `/usr/bin/sudo`, `doas`, `run0`, `pkexec`. The
+logic moved to `internal/rootlauncher` (a leaf both `privilege` and `updaters`
+use, since `updaters` is imported by `testenv`), and `updaters.Validate` calls
+it, so a custom updater that starts a root launcher is refused when the file is
+read or saved, not only when it runs.
+
+**Out of reach, by design:** a program that execs `sudo` inside (a script, a
+Makefile, an interpreter's `-c`/`-e` string, `python -c`, `perl -e`), a
+variable assembled from parts (`s=su; ${s}do`), a symlink or copy under
+another name, `ssh host sudo ...` to a machine that is not this one. The
+ticket drop is the boundary for all of them.
+
+## Residuals (written down, not fixed)
+
+1. **The drop is the boundary.** Layers 2 and 3 (deny dir, `RootLauncher`) are
+   text and PATH. A tool that execs `/usr/bin/sudo` after the drop gets a
+   password prompt, never a silent root; in the TUI that prompt is drawn on
+   the terminal under the UI (a setuid sudo can open `/dev/tty` through the
+   hold) and a malicious updater could dress it up. Same trust as running the
+   updater at all.
+2. **Deny dir on a `noexec` mount.** With no `XDG_RUNTIME_DIR` the deny dir is
+   made under `os.TempDir()`. On a `noexec` `/tmp` the scripts cannot run, and
+   a shell skips them and finds the real sudo (layer 2 silently off, layers 1
+   and 3 stay). `/run/user/UID` is not `noexec` by default.
+3. **A user's own startup files** (`.zshenv`, `BASH_ENV`, `ZDOTDIR`) run in the
+   updater and can reorder PATH (Oh My Zsh's `upgrade.sh` runs `zsh`, which
+   reads `~/.zshenv`). The first-on-PATH rule is for archmaid's environment, not
+   for what the updater's shell later does to it.
+4. **git-repos.** `git pull` in a user-chosen repo runs that repo's config and
+   hooks as the user: `core.fsmonitor`, `core.sshCommand`, `core.hooksPath`,
+   `post-merge`/`post-checkout`, `credential.helper`, aliases, and the owner's
+   `GIT_ASKPASS`/`SSH_ASKPASS`. The repo's `.git/config` is not fetched from the
+   remote, so only someone who can already write the owner's files can plant
+   it; and archmaid cannot disable all of git's exec points without breaking
+   normal repos. Accepted: same trust as the owner's own `git pull`. Not
+   added: `-c core.fsmonitor=false -c core.hooksPath=/dev/null` (it would stop
+   a legitimate hook and cover only two of many).
+5. **GUI forced exit** (second quit signal) skips the drop (see 3c); harmless: the ticket is keyed on the GUI process, which is gone.
+6. **The `aur_helper` script and `Load` disagree on nested keys** (finding 8),
+   harmless: only paru or yay by fixed path either way.
+7. **`updaters.json` is the owner's own file**: a custom entry is code run as
+   the user by design. Anything able to write it can run commands as the owner
+   without archmaid.
+
+## VM checklist (one list: #326's open items and this round's), for Dev 5
+
+Reset the VM first (`run.sh --reset`). Each item: steps, then the expected
+result. Everything goes through `vm.sh`.
+
+1. **Pins accepted (#326 Q3).** Install yay, run Update system from the TUI
+   (a real `yay -Syu`), then once more after `pacman -R yay` and installing paru
+   (`aur_helper` unset): both exit 0; the log shows the full argv with the
+   `--sudo <runtime dir>/.../sudo --sudoflags -A --pacman /usr/bin/pacman
+   --config /etc/pacman.conf --makepkg ... --gpg ...` pins (paru also
+   `--pacman-conf`); the password popup is archmaid's, nothing is drawn on the
+   terminal. Repeat in the GUI (`--sudo /usr/bin/sudo`): the polkit/askpass
+   dialog appears once, the update succeeds.
+2. **No askpass (#329 6b).** TUI with `XDG_RUNTIME_DIR` unset (so no askpass
+   server) and a usable ticket: the update's argv has `--sudoflags -n` and the
+   update still works while the ticket lives; with `timestamp_timeout=0` it
+   fails cleanly ("no ticket" refusal before the run, or sudo: a password is
+   required), never a prompt.
+3. **Ticket drop, TUI (#326 Q1).** Update system with one detected updater (a
+   custom `argv:["sh","-c"...]` is refused; use a script `mytool` that runs
+   `sudo -n true` by name and `/usr/bin/sudo -n true`): by name exits 126 with
+   the deny message; the absolute one fails with "a password is required" (exit
+   1), never succeeds and never prompts on the terminal. `sudo -n true` in the
+   same terminal afterwards also fails (ticket gone), before and after quitting.
+4. **Ticket drop, GUI (#326 Q1 / Dev 1's question).** With **no AUR helper
+   installed**, Update system in the GUI (`sudo -A pacman -Syu` as the step
+   child) plus an updater script that runs `/usr/bin/sudo -n true` through
+   `exec` (no fork: a script whose last line is `exec /usr/bin/sudo -n true`,
+   so sudo's parent is the GUI process): the updater's sudo fails ("a password
+   is required"), exit 1, no dialog. Do it from the desktop launcher and from a
+   shell. The same run with the drop step made to do nothing (a local build
+   without it, if the tester wants the contrast) succeeds silently: that
+   proves the drop is what stops it.
+5. **Early end.** TUI and GUI: start Update system, give the password, abort
+   during the AUR audit (before the update starts). `sudo -n true` in that
+   terminal (TUI) fails afterwards.
+6. **Close mid-run (GUI).** Close the window during the update: the update's
+   process group is gone and no sudo runs afterwards.
+7. **Refusal after the drop.** Nothing to run in the VM (needs a code change);
+   covered by `TestRootStepAfterTheDropIsRefused`.
+8. **flatpak-system, TUI (#326 Q2).** `flatpak update --system -y` with the
+   system flatpak installed: no tty prompt, exit 0. Then `archmaid < /dev/pts/N`
+   where N is a second terminal's pts (so stdin is not the controlling
+   terminal): the Flatpak system step is **skipped** with "the terminal is not
+   held" (before the fix it ran).
+9. **flatpak-system, GUI.** The step runs, no polkit text agent starts
+   (`/dev/tty` open fails with ENXIO), exit 0.
+10. **e2e shim sanity.** `/dev/tty` open from a step gets EBUSY in the TUI tape
+    and ENXIO in the GUI run (the e2e's `SHIM_TTY_PROBE`).
+11. **Config guard still bites.** Put `Sudo = /bin/true` in `~/.config/paru/paru.conf`,
+    run Update system: the pin overrides it (update works) and the kept
+    password is off for the run (the guard's notice).
+12. **paru/yay build with sudo.** One AUR package whose `build()` runs
+    `sudo -n true`: the dialog names the build chain, not the kept password
+    (unchanged behaviour, `TestKeepOnlyTheUpdateHelper`).
