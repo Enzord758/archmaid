@@ -48,3 +48,21 @@ func TestCheckForbidsConfirmAndInsert(t *testing.T) {
 		}
 	}
 }
+
+// TestInsertThen: InsertThen needs InsertNext, and Inserted lists InsertNext
+// first.
+func TestInsertThen(t *testing.T) {
+	if err := (Result{InsertThen: []Step{{ID: "b"}}}).Check(); !errors.Is(err, ErrThenWithoutNext) {
+		t.Fatalf("Check() = %v, want ErrThenWithoutNext", err)
+	}
+	r := Result{InsertNext: &Step{ID: "a"}, InsertThen: []Step{{ID: "b"}, {ID: "c"}}}
+	if err := r.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Inserted(); len(got) != 3 || got[0].ID != "a" || got[2].ID != "c" {
+		t.Errorf("Inserted() = %+v", got)
+	}
+	if (Result{}).Inserted() != nil {
+		t.Error("nothing inserted")
+	}
+}

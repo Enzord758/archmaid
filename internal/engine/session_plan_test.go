@@ -262,3 +262,44 @@ func TestSessionDownloadsConfirmListsItems(t *testing.T) {
 		t.Errorf("downloads confirm = %+v", nc)
 	}
 }
+
+// InsertThen puts more steps behind InsertNext, in order, one StepInserted
+// each (an updater with one step per item, behind its one gate); a duplicate
+// ID among them, or InsertThen without InsertNext, is refused and inserts
+// nothing.
+func TestSessionInsertThen(t *testing.T) {
+	h := newHarness(t, Options{DryRun: true}, queue("q", inproc("a"), child("z", "true")))
+	h.start("q")
+	one, two, three := child("n1", "true"), child("n2", "true"), child("n3", "true")
+	o := h.result(steps.Result{InsertNext: &one, InsertThen: []steps.Step{two, three}})
+	var got []StepInserted
+	for _, ev := range o.Events {
+		if si, ok := ev.(StepInserted); ok {
+			got = append(got, si)
+		}
+	}
+	if len(got) != 3 || got[0].Index != 1 || got[0].Step.ID != "n1" || got[1].Index != 2 || got[1].Step.ID != "n2" || got[2].Index != 3 || got[2].Step.ID != "n3" {
+		t.Fatalf("StepInserted = %+v", got)
+	}
+	for range 4 {
+		h.ok()
+	}
+	enginetest.CheckContract(t, h.evs)
+
+	for name, res := range map[string]steps.Result{
+		"duplicate": {InsertNext: &one, InsertThen: []steps.Step{two, two}},
+		"no next":   {InsertThen: []steps.Step{two}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, Options{DryRun: true}, queue("q", inproc("a"), child("z", "true")))
+			h.start("q")
+			o := h.result(res)
+			if _, ok := find[StepInserted](o.Events); ok {
+				t.Fatal("inserted")
+			}
+			if st := event[StepDone](t, o); st.Status != steps.Failed {
+				t.Errorf("StepDone = %+v", st)
+			}
+		})
+	}
+}

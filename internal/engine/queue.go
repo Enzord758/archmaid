@@ -621,16 +621,21 @@ func (s *Session) stepResult(o *Output, in StepResult) {
 	if err := res.Check(); err != nil {
 		refuse(err)
 	}
-	if res.Err == nil && res.InsertNext != nil && res.InsertNext.NeedsPriv &&
-		slices.ContainsFunc(r.plan[:r.cur+1], func(sl slot) bool { return sl.step.ID == steps.IDHyprpm }) {
-		refuse(errAfterHyprpm)
-	}
-	if ins := res.InsertNext; res.Err == nil && ins != nil {
-		switch {
-		case ins.ID == steps.IDHyprpm:
-			refuse(errInsertHyprpm)
-		case slices.ContainsFunc(r.plan, func(sl slot) bool { return sl.step.ID == ins.ID }):
-			refuse(fmt.Errorf("step %q is already in the plan", ins.ID))
+	if res.Err == nil {
+		seen := map[string]bool{}
+		for _, ins := range res.Inserted() {
+			switch {
+			case ins.NeedsPriv && slices.ContainsFunc(r.plan[:r.cur+1], func(sl slot) bool { return sl.step.ID == steps.IDHyprpm }):
+				refuse(errAfterHyprpm)
+			case ins.ID == steps.IDHyprpm:
+				refuse(errInsertHyprpm)
+			case seen[ins.ID] || slices.ContainsFunc(r.plan, func(sl slot) bool { return sl.step.ID == ins.ID }):
+				refuse(fmt.Errorf("step %q is already in the plan", ins.ID))
+			}
+			seen[ins.ID] = true
+			if res.Err != nil {
+				break
+			}
 		}
 	}
 	if p := st.step.Prefetch; p != "" && slices.Contains(r.prefetch, p) {
@@ -652,10 +657,11 @@ func (s *Session) stepResult(o *Output, in StepResult) {
 	} else {
 		s.settle(o, outcome(res.Err), errText(res.Err))
 	}
-	if res.Err == nil && res.InsertNext != nil {
-		next := *res.InsertNext
-		r.plan = slices.Insert(r.plan, r.cur+1, slot{step: next})
-		o.event(StepInserted{Index: r.cur + 1, Step: planStep(next)})
+	if res.Err == nil {
+		for i, next := range res.Inserted() {
+			r.plan = slices.Insert(r.plan, r.cur+1+i, slot{step: next})
+			o.event(StepInserted{Index: r.cur + 1 + i, Step: planStep(next)})
+		}
 	}
 	switch {
 	case res.ConfirmNext != "" && r.cur+1 < len(r.plan):

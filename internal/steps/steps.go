@@ -222,6 +222,10 @@ type Result struct {
 	// into the queue when the result is taken (the orphan probe's removal);
 	// it carries its own Confirm.
 	InsertNext *Step
+	// InsertThen, if set, are steps that go right behind InsertNext, in
+	// order (an updater with one step per item, behind its one gate). Only
+	// with InsertNext set; it takes the same refusals as InsertNext.
+	InsertThen []Step
 	// Skip, if set on a result without Err, ends the step Skipped instead
 	// of OK, with this text as the reason: the checklist shows it and a
 	// SKIP entry with it goes to the step's log (for an updater whose
@@ -258,9 +262,24 @@ var ErrResultTaken = errors.New("step result taken")
 // and the confirm would gate it instead of the step it was meant for.
 var ErrConfirmAndInsert = errors.New("steps: a result may not set both ConfirmNext and InsertNext")
 
+// ErrThenWithoutNext is Check's verdict on a result that sets InsertThen
+// without InsertNext.
+var ErrThenWithoutNext = errors.New("steps: InsertThen needs InsertNext")
+
+// Inserted is every step the result inserts, InsertNext first.
+func (r Result) Inserted() []Step {
+	if r.InsertNext == nil {
+		return nil
+	}
+	return append([]Step{*r.InsertNext}, r.InsertThen...)
+}
+
 // Check reports whether r is well formed. A front end fails the step on an
 // error rather than guess which step a ConfirmNext was meant to gate.
 func (r Result) Check() error {
+	if r.InsertNext == nil && len(r.InsertThen) > 0 {
+		return ErrThenWithoutNext
+	}
 	if r.ConfirmNext != "" && r.InsertNext != nil {
 		return ErrConfirmAndInsert
 	}
