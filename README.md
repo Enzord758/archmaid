@@ -162,10 +162,9 @@ can also write by hand. All keys are optional:
       "timeout": "20m"
     },
     {
-      "id": "npm-globals",
-      "title": "npm global packages",
-      "argv": ["npm", "update", "-g"],
-      "detect_bin": "npm"
+      "id": "tldr-pages",
+      "title": "tldr pages",
+      "argv": ["tldr", "--update"]
     }
   ]
 }
