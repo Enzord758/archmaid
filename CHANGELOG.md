@@ -41,6 +41,12 @@ If you have an old number, this is its new name:
 
 It was all merged into `main` (= `refactor/p0`) and passed the local gate, the test VM CI (`run.sh ci`: core, e2e, gui, bench) and a live run in the test VM.
 
+### Added
+
+- **Lensfun lens database** (#341): `lensfun` runs `lensfun-update-data` as you, which stores the new database in `~/.local/share/lensfun/updates` (never `/var/lib`, no sudo). "No newer database" (exit 1) counts as success. Found when `lensfun-update-data` is on your `PATH`; on by default.
+- **GitHub CLI skills** (#341): `gh-skills` runs `gh skill update --all`; skipped with a reason on a gh without the `skill` command (older than 2.90).
+- **Go tools (gup)** (#341): `go-tools` runs `gup update`, which rebuilds every binary `go install` put in `$GOBIN` (up to 30 minutes), so it is **off** until you switch it on. Found only when `gup` is on your `PATH`: `go` alone has no updater. A custom updater named `go-tools` replaces it; the README's custom example is now `my-tool`.
+
 ### Changed
 
 - **Stopping while pacman works asks first** (#342). Stop, Stop and Quit and closing the window now ask "Stop while pacman is working?" while a root step (the system update, a package install or remove, the cleanup steps) is running, because stopping pacman mid-transaction can leave the package database locked or a package half-installed. "Keep running" is the default (and Esc); if the root step ends while the question is open, it closes and the run goes on. During an updater, or with no step running, Stop and Quit work as before. The TUI's abort question (ctrl+c) warns the same way. This narrows the 1.1.0 known limitation: a stop can still leave a root hook's child running, but you are warned first. `TestGUICovRootStop`, `TestAbortPopupWarnsOnRootStep`.
