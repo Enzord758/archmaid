@@ -680,3 +680,59 @@ and `vscodium-bin` if wanted.
    (residual 5).
 8. **Nothing asks.** In every item above, no password popup, no text on the
    terminal under the TUI, and `sudo -n true` fails after the run.
+
+# Round 5 (#343): review of the Lensfun, Go tools and GitHub skills updaters (v1.3.0)
+
+`lensfun`, `go-tools`, `gh-skills` (`internal/updaters/registry_tier2.go`,
+#341). All Root None, none `SudoByName`, built behind the ticket drop like every
+updater. Read, nothing run: `/usr/bin/lensfun-update-data` and the lensfun
+Python module (0.3.4, Python 3.14 here), nao1215/gup `internal/cmd/update.go`,
+`internal/goutil/{paths,goutil}.go`, cli/cli `pkg/cmd/skills/update/update.go`,
+`internal/skills/installer/installer.go`, `internal/skills/registry/registry.go`
+(through `gh api`).
+
+## Findings
+
+| # | Entry | Finding |
+|---|---|---|
+| 1 | gh-skills: dirs | `scanAllAgents` walks every agent host's project dir (`<gitRoot>/<ProjectDir>`: `.claude/skills`, the shared `.agents/skills`, ...) and user dir (`$HOME/<UserDir>`; `$CLAUDE_CONFIG_DIR/skills` for claude-code). `gitRoot` is `git rev-parse --show-toplevel` of the **current directory**, or the cwd itself when that fails (outside git). It writes (swaps in the new skill folder, with a backup) only to the skill folders it found that carry GitHub metadata and whose repository id still matches; skills without metadata are skipped under `--all` |
+| 2 | gh-skills: cwd | **Fixed.** archmaid's cwd was inherited, so started from a project with checked-in skills (`.claude/skills/<x>` installed by `gh skill install`) the updater rewrote that project's files, and without git it treated any directory as a project. The Cmd now has `InHome`: the Driver starts the child with `$HOME` as cwd (a step with a non-absolute `$HOME` fails and starts nothing). In `$HOME` the project and user folders are the same set (gh scans each path once), also when `$HOME` is itself a git repo (toplevel = `$HOME`), so no no-git directory is needed. Tests: `TestInHomeStepRunsInHome`, `TestInHomeStepRefusesRelativeHome` (fail without the fix), the table in `registry_tier2_test.go` |
+| 3 | gh-skills: prompts, auth | With `--all` no prompt is ever shown (the only `Prompter` call is for metadata-less skills, guarded by `canPrompt && !All`), and stdin is `/dev/null`. It uses the gh token the way any gh command does (API reads: repository, ref, tree, blobs); it writes no auth state and no config. The Cmd now also sets `GH_PROMPT_DISABLED=1` and `GIT_TERMINAL_PROMPT=0` (the git call is only `rev-parse`) as the other gh and git entries do |
+| 4 | gh-skills: risk and default | Kept **Risk low, on by default**, a judgement call. What it fetches is only what the user already installed, from the repository recorded at install, refused when the repository id changed (rename hijack), pinned skills skipped. It is the same trust as `gh skill update` by hand and as the plugin/extension updaters (Round 4, residual 6): a skill is text an agent reads and may run, but it takes effect only when the user starts that agent. A one-line caveat in the README row is not needed; residual 1 records it |
+| 5 | lensfun: privilege | As non-root (`os.geteuid() != 0`) the script prints "updating user DB" and uses `lensfun.user_local_db_path/updates` = `$XDG_DATA_HOME/lensfun/updates`; no sudo, no pkexec, no subprocess. It reads `/usr/share/lensfun`, `/usr/local/share/lensfun`, `/var/lib/lensfun-updates` (only to compare timestamps) and writes (`rmtree`, `makedirs`, extract, `timestamp.txt`) only below `.../updates/version_N` |
+| 6 | lensfun: download | Plain **HTTP** (`http://lensfun.sourceforge.net/db/`, `http://wilson.bronger.org/lensfun-db/`), no checksum or signature; `versions.json` may name up to 50 more base URLs (any scheme urllib knows). Extraction is `tarfile.extractall(directory)` of a `bz2` stream. On Python 3.14 (this machine) the default extraction filter is `data`, which refuses absolute paths, `..` escapes and links outside the target, device files and setuid bits; on 3.12 and 3.13 it only warns, and older Pythons extract anything, so a hostile mirror or a man in the middle could write anywhere the user can. Upstream behaviour is not changed (residual 2) |
+| 7 | go-tools | `gup update` has no prompt (flags `-n -e -j -q`; no stdin read). It acts on `$GOBIN`, else `$GOPATH/bin` (from the env or `go env`: `~/go/bin` by default), as the user; with neither set it errors, it never falls back to a root path, and a `GOBIN=/usr/local/bin` can only be written if the user can. It runs `go install pkg@version`, which compiles downloaded module code but runs none of it at install time. Off by default, Risk medium, timeout 30 minutes bounded by the Step's `Timeout` (the process group is killed): right for a rebuild of every binary |
+| 8 | README, e2e | The README rows match the entries; the custom example now uses `my-tool`. `run.sh` adds `gup` and `lensfun-update-data` to the shims, `SHIM_EXIT_lensfun_update_data=1` (exit 1 is a success) and checks `gup` never ran; `sudo` stays in `MUTATING`, the deny and the trap list are untouched (`updaters.Binaries()` now lists `gup`, `gh`, `lensfun-update-data`: `TestEveryUpdaterBinaryTrapped`) |
+
+## Residuals (written down, not fixed)
+
+1. **A skill is third-party instructions.** `gh skill update --all` pulls the new
+   version of skills the user installed, from the same repository; the owner of
+   that repository can change what an agent will do next time the user runs
+   it. No code runs in the update itself, and none runs as root. `disabled`
+   in `updaters.json` switches it off.
+2. **Lensfun's download is unauthenticated HTTP.** A network attacker can
+   replace the database (the data is XML read by lensfun) and, on Python
+   before 3.14 (no `data` filter by default), write files as the user through
+   tar path traversal. It cannot reach root: nothing here is root. On Arch's
+   Python 3.14 the traversal is refused by the default filter (a failed row).
+   archmaid does not patch the script; users on an older Python can switch the
+   updater off.
+3. **The cwd is only pinned for gh-skills.** `gup` (`go install pkg@version`
+   ignores the cwd's `go.mod`, but `go env` reads `go.work` and `GOFLAGS` from
+   it) and lensfun do not depend on it in a way that writes outside their
+   targets.
+4. **`gh` may be gh-skills-aware but old.** The Gate (`gh skill --help`) skips
+   gh older than 2.90; nothing else is probed.
+
+## VM checklist, for Dev 5
+
+1. **gh-skills from a project.** Install gh >= 2.90, `gh auth login` is not needed
+   for public repos. In a scratch git repo run `gh skill install <public
+   repo> <skill> --scope project`, make the installed one outdated (edit
+   `github-tree-sha` in its `SKILL.md`), start archmaid from that folder
+   (shell and desktop launcher) and Update system: the project's skill is
+   **not** touched; an outdated skill in `~/.claude/skills` is.
+2. **lensfun.** Install `lensfun`, Update system: row "Lensfun lens database
+   updated", `~/.local/share/lensfun/updates/version_*` written, nothing under
+   `/var/lib/lensfun-updates`, no password dialog; offline, a failed row (exit 3).
