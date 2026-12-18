@@ -129,13 +129,18 @@ type Gate struct {
 	Argv    []string
 	Pred    Pred
 	Timeout time.Duration // 0 means 30 s
+	// Check, when set, judges the probe's stdout once Pred holds: what a
+	// predicate on text cannot say (npm's global directory is the user's, a
+	// version is new enough). It may stat but starts nothing.
+	Check func(stdout string) (run bool, reason string)
 }
 
 // GateTimeout is the Gate probe's timeout when the Gate sets none.
 const GateTimeout = 30 * time.Second
 
 // Eval decides from the probe's exit code and stdout: run, or skip with the
-// reason to show. It is pure; the engine runs the probe and calls it.
+// reason to show. It starts nothing (Check may stat); the engine runs the
+// probe and calls it.
 func (g Gate) Eval(exit int, stdout string) (run bool, reason string) {
 	name := strings.Join(g.Argv, " ")
 	if g.Pred.ExitOK && exit != 0 {
@@ -143,6 +148,9 @@ func (g Gate) Eval(exit int, stdout string) (run bool, reason string) {
 	}
 	if g.Pred.StdoutHas != "" && !strings.Contains(stdout, g.Pred.StdoutHas) {
 		return false, fmt.Sprintf("%q does not mention %s", name, g.Pred.StdoutHas)
+	}
+	if g.Check != nil {
+		return g.Check(stdout)
 	}
 	return true, ""
 }

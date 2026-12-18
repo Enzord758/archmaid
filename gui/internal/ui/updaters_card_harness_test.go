@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -153,7 +154,8 @@ func covUpdaters(c *covEnv) {
 			// not installed: listed, in a collapsed group, with its reason, no switch
 			c.ok(u.sw["oh-my-zsh"] == nil && u.sw["gh-extensions"] == nil, "a not installed updater has a switch")
 			all := strings.Join(labelsUnder(&u.body.Widget), "|")
-			c.ok(strings.Contains(all, "Not installed (3)"), "the group says %q", all)
+			// The machine has flatpak (two entries) and dms: every other registry entry is not installed.
+			c.ok(strings.Contains(all, "Not installed ("+strconv.Itoa(len(updaters.Registry)-3)+")"), "the group says %q", all)
 			for _, want := range []string{"Oh My Zsh", "GitHub CLI extensions", "Git repositories", "Not installed: "} {
 				c.ok(strings.Contains(all, want), "%q is not listed: %s", want, all)
 			}

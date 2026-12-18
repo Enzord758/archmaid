@@ -64,6 +64,7 @@ MUTATING=(sudo yay paru paccache journalctl hyprpm systemd-tmpfiles su pkexec ru
 # is shimmed too (generic updater branch of shim.sh). cmd/archmaid's
 # TestE2EUpdaterShimsMatchRegistry keeps this list in step with the registry.
 UPDATER_SHIMS=(dms flatpak gh git zsh)
+UPDATER_SHIMS+=(code code-insiders codium codium-insiders npm pnpm tmux)  # #336
 
 fail() { echo "FAIL: $*"; exit 1; }
 

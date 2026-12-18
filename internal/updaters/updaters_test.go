@@ -22,6 +22,18 @@ func TestRegistryTable(t *testing.T) {
 	f := newFake(t)
 	f.dmsPlugin(t, "alpha", true)
 	env := f.detect()
+	// A stat that also finds tpm's script (an executable temp file) wherever
+	// it is looked for, so tmux-tpm's Build has something to build from.
+	script := filepath.Join(t.TempDir(), "update_plugins")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env.Stat = func(p string) (fs.FileInfo, error) {
+		if strings.HasSuffix(p, "/bin/update_plugins") {
+			return os.Stat(script)
+		}
+		return os.Stat(p)
+	}
 	cfg := Config{GitRepos: []string{"/r"}}
 	for _, s := range Registry {
 		got = append(got, s.ID)
@@ -51,7 +63,8 @@ func TestRegistryTable(t *testing.T) {
 			if c.Timeout <= 0 {
 				t.Errorf("%s: no timeout", s.ID)
 			}
-			if !slices.Contains(bins, c.Argv[0]) {
+			// An absolute argv[0] is a script a Hook found (tpm's), not a PATH program.
+			if !filepath.IsAbs(c.Argv[0]) && !slices.Contains(bins, c.Argv[0]) {
 				t.Errorf("%s: argv[0] %q is not a Detect binary %v", s.ID, c.Argv[0], bins)
 			}
 			base := filepath.Base(c.Argv[0])
@@ -68,8 +81,9 @@ func TestRegistryTable(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(got, want) {
-		t.Errorf("registry ids = %v, want %v", got, want)
+	// The v1.1.0 core comes first; the v1.2.0 groups' own tests name theirs.
+	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
+		t.Errorf("registry ids = %v, want %v first", got, want)
 	}
 	// Root is justified in registry.go's comments: only flatpak-system is Polkit.
 	for _, s := range Registry {

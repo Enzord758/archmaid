@@ -16,8 +16,15 @@ Custom
   Repositories to pull  a add · x remove
       ~/src/a
 
-➤ ▾ Not installed (2)
+➤ ▾ Not installed (9)
       Oh My Zsh  zsh is not on PATH
       GitHub CLI extensions  gh is not on PATH
+      npm global packages  npm is not on PATH
+      pnpm global packages  pnpm is not on PATH
+      tmux plugins (tpm)  tmux is not on PATH
+      Visual Studio Code extensions  code is not on PATH
+      Visual Studio Code Insiders extensions  code-insiders is not on PATH
+      VSCodium extensions  codium is not on PATH
+      VSCodium Insiders extensions  codium-insiders is not on PATH
 
 ↑/↓ move · space on/off · a add repo · x remove repo · r rescan · s save · esc back

@@ -10,14 +10,19 @@ import (
 	"github.com/Enzord758/archmaid/internal/updaters"
 )
 
-// shArray is run.sh's NAME=(a b c) array.
+// shArray is run.sh's NAME=(a b c) array, with every later NAME+=(d e) line
+// (one per ticket, so that parallel tasks never edit the same line).
 func shArray(t *testing.T, script, name string) []string {
 	t.Helper()
-	m := regexp.MustCompile(`(?m)^` + name + `=\(([^)]*)\)`).FindStringSubmatch(script)
-	if m == nil {
+	ms := regexp.MustCompile(`(?m)^`+name+`\+?=\(([^)]*)\)`).FindAllStringSubmatch(script, -1)
+	if ms == nil {
 		t.Fatalf("run.sh has no %s=(...)", name)
 	}
-	return strings.Fields(m[1])
+	var out []string
+	for _, m := range ms {
+		out = append(out, strings.Fields(m[1])...)
+	}
+	return out
 }
 
 // TestE2EUpdaterShimsMatchRegistry: every program the updater registry runs
