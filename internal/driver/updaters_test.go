@@ -92,6 +92,15 @@ func TestUpdaterStepsThroughTheDriver(t *testing.T) {
 			t.Errorf("log lacks %q:\n%s", want, log)
 		}
 	}
+	// #332: each updater's entry starts with its command line, never its env.
+	if n := strings.Count(log, "\n$ "); n < 4 {
+		t.Errorf("the log has %d command lines, want one per updater command:\n%s", n, log)
+	}
+	for _, bad := range []string{"SUDO_ASKPASS", "ZSH=", "password"} {
+		if strings.Contains(log, bad) {
+			t.Errorf("the log mentions %q:\n%s", bad, log)
+		}
+	}
 }
 
 func allOutput(evs []engine.Event, id string) []string {

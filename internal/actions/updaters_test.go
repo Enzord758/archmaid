@@ -568,3 +568,20 @@ func TestUpdaterCmdStepHasAFailureLabelThatIsNotTheSuccessOne(t *testing.T) {
 		}
 	}
 }
+
+// #332: the system update and every updater command log their command line
+// (the pins were visible only in ps); the argv holds no env and no secret.
+func TestUpdateAndUpdaterStepsLogTheirArgv(t *testing.T) {
+	up := updateStep(Env{})
+	cmd := cmdStep(updaters.Spec{ID: "t", Title: "Tool"}, updaters.Cmd{Argv: []string{"x"}, Env: []string{"SECRET_TOKEN=abc"}}, 0, 1)
+	for _, st := range []steps.Step{up, cmd} {
+		if !st.LogArgv {
+			t.Errorf("%s does not log its argv", st.ID)
+		}
+		for _, a := range st.Argv {
+			if strings.Contains(a, "SECRET_TOKEN") || strings.Contains(strings.ToLower(a), "password") {
+				t.Errorf("%s argv carries %q", st.ID, a)
+			}
+		}
+	}
+}

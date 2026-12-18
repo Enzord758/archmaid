@@ -709,6 +709,9 @@ func (s *Session) logDone(o *Output, err error) {
 	r := s.run
 	st := r.plan[r.cur].step
 	var body strings.Builder
+	if st.LogArgv && !s.opts.DryRun && st.Verb == "" && len(st.Argv) > 0 {
+		body.WriteString("$ " + sanitize.OneLine(strings.Join(st.Argv, " ")) + "\n")
+	}
 	for _, l := range r.out {
 		body.WriteString(l)
 		body.WriteByte('\n')

@@ -267,7 +267,7 @@ func cmdStep(s updaters.Spec, c updaters.Cmd, i, n int) steps.Step {
 		ID: updaterStepID(s, i, n), Title: title + "…", LogLabel: label, FailLabel: fail,
 		Argv: slices.Clone(c.Argv), Env: updaterEnv(c),
 		OKExit: slices.Clone(c.OKExit), Timeout: timeout,
-		Category: logstore.Update, AlwaysLog: true,
+		Category: logstore.Update, AlwaysLog: true, LogArgv: true,
 		// Runs as the user through privilege's UserCommand, and only when the
 		// system update finished OK.
 		UserLevel: true, RequiresOK: steps.IDUpdate,

@@ -29,7 +29,13 @@ type Step struct {
 	// of LogLabel, which is worded for success ("Flatpak updated": "FAIL:
 	// Flatpak updated" read as if it had worked). The updater steps set it.
 	FailLabel string
-	Argv      []string // the command line, e.g. {"sudo", "paccache", "-r"}
+	// LogArgv puts the command line (Argv, never the Env) first in the step's
+	// log entry, "$ yay -Syu ... --sudo /run/...": what actually ran, pins
+	// included (docs/design/update-privilege.md). Set on the system update and
+	// the updaters; Argv carries paths and switches only, no secret. A dry
+	// run's entry already has it ("[dry-run] would run: ...").
+	LogArgv bool
+	Argv    []string // the command line, e.g. {"sudo", "paccache", "-r"}
 	// Env is what the step's child gets in its environment on top of
 	// what every child gets ("NAME=value" each; proc.Spec.ExtraEnv), never
 	// set in archmaid's own: a program's colour switch, so it colours its

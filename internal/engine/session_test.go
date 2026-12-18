@@ -788,3 +788,33 @@ func TestFailEntryUsesFailLabel(t *testing.T) {
 		t.Errorf("LogWritten = %+v", got)
 	}
 }
+
+// LogArgv (#332): the entry starts with the command line, and with nothing of
+// the step's env; a dry run's entry is its own echo, unchanged.
+func TestLogArgvPutsTheCommandFirstAndNeverTheEnv(t *testing.T) {
+	st := child("c", "tool", "--sudo", "/run/x/bin/wrap")
+	st.Env = []string{"SUDO_ASKPASS=/run/x/askpass", "TOKEN=hunter2"}
+	st.LogArgv, st.AlwaysLog = true, true
+	h := newHarness(t, Options{}, queue("q", st))
+	h.start("q")
+	seq := h.seq()
+	h.handle(StepOutput{Seq: seq, Lines: []string{"hello"}})
+	o := h.handle(StepExited{Seq: seq})
+	body := effect[WriteLog](t, o).Body
+	if body != "$ tool --sudo /run/x/bin/wrap\nhello\n" {
+		t.Errorf("body = %q", body)
+	}
+	for _, bad := range []string{"SUDO_ASKPASS", "hunter2", "TOKEN"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("body mentions %q", bad)
+		}
+	}
+	// A step without the flag keeps its body.
+	plain := child("p", "tool")
+	plain.AlwaysLog = true
+	h = newHarness(t, Options{}, queue("q", plain))
+	h.start("q")
+	if got := effect[WriteLog](t, h.ok()).Body; got != "" {
+		t.Errorf("plain body = %q", got)
+	}
+}

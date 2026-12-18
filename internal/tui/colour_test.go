@@ -77,7 +77,9 @@ func TestUpdateColourShownLogsPlain(t *testing.T) {
 		if strings.ContainsAny(string(b), "\x1b\x07\r") {
 			t.Errorf("update.log holds an escape: %q", b)
 		}
-		return result{pane, stamp.ReplaceAllString(string(b), "[T] ")}
+		// The entry's "$ <argv>" line (#332) names the command, whose
+		// --color flag differs with the switch; the output below it must not.
+		return result{pane, argvLine.ReplaceAllString(stamp.ReplaceAllString(string(b), "[T] "), "")}
 	}
 
 	for _, real := range []bool{false, true} {
@@ -101,3 +103,6 @@ func TestUpdateColourShownLogsPlain(t *testing.T) {
 		})
 	}
 }
+
+// argvLine is a log entry's command line (steps.Step.LogArgv).
+var argvLine = regexp.MustCompile(`(?m)^\$ .*\n`)

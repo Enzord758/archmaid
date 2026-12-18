@@ -195,7 +195,7 @@ func updateStep(env Env) steps.Step {
 		ID:    steps.IDUpdate,
 		Title: "Updating system…", LogLabel: "System updated",
 		Argv: updateArgv(env.aurHelper(), env.helperSudo(), env.helperSudoFlag(), aurColourArgs()), NeedsPriv: true,
-		Category: logstore.Update, AlwaysLog: true,
+		Category: logstore.Update, AlwaysLog: true, LogArgv: true,
 	}
 }
 
