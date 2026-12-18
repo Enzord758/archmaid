@@ -64,6 +64,17 @@ If you have an old number, this is its new name:
 - What topgrade did for Arch is now the system update (`yay`/`paru -Syu`, or `sudo pacman -Syu`) and the six updaters above. Anything else you had it run (cargo, pip, npm, vim plugins, your own commands) is not run any more unless you add it as a `custom` entry of `updaters.json`.
 - `[misc] disable`, `[git] repos`, `[linux] arch_package_manager` and the rest of the file have no effect. Your repositories go in `git_repos`, the helper in `aur_helper`, anything you disabled in `disabled`.
 
+### Fixed
+
+- **The TUI asks before it runs, also after the password** (#332). With no sudo ticket yet, the TUI's password prompt for Update system and Full Cleanup started the queue straight after the password, without showing "Update the system?" / "Proceed with full cleanup?" and its plan (the question was meant to be on the prompt, which the TUI never showed). The confirm now always comes after the password, as it does with a ticket. `TestGateIsAskedAfterThePasswordWithoutATicket`, `internal/engine/gateafterauth_test.go`.
+- **Cancel at an action's first confirm goes back** (#333). With no earlier run, declining left a blank Run page in the GUI; it now returns to the page you came from (also in 1.0.3, for every action). `TestGUIGateDeclinedGoesBack`.
+- **The GUI's Overview plan follows Settings › Updaters at once** (#333): a switch, Rescan or a repository change shows in the Full Cleanup plan without a restart; adding or removing a repository runs discovery again, so the git-repos switch comes and goes with it.
+- **Clearer run text** (#332). The TUI summary of Update system ends "Update completed successfully" (not "Cleanup completed successfully"); a failed updater is logged "FAIL: <tool> update failed" (not with the success wording); and `update.log` starts the system update's and each updater's entry with the command line that ran, pins included, never the environment.
+
+### Known limitations
+
+- "Stop and Quit" in the GUI during a pacman transaction ends paru, pacman, sudo and the GUI within seconds, but a root-owned child of a pacman hook keeps running to its end: a user cannot signal a root process, and sudo forwards signals only to its own child. It was the same with topgrade in 1.0.3 (#332). Stopping pacman mid-transaction is risky in itself; let a system update finish when you can.
+
 ### Security
 
 - **The boundary was reviewed and hardened before release** (#329). A step that needs root and comes after the drop is refused when it would start, whatever built the queue; the drop waits for a keep-alive refresh still in flight (which could otherwise write the ticket back), and a run that ends before its first root step still drops the ticket it primed. Custom updaters that start `sudo`, `su`, `pkexec`, `doas` or `run0` behind `env -S`, `busybox`, nested launchers and similar wrappers are refused when `updaters.json` is read. The updaters' probes and any `PATH` in an updater's own environment keep the refusing directory first. In the TUI, `flatpak-system` runs only while archmaid holds the controlling terminal (not only stdin), and the updates-check script reads `aur_helper` the way archmaid does (the last key wins; only `paru` or `yay`). The residual risks are written down in `docs/design/update-privilege.md`. `TestRootStepAfterTheDropIsRefused`, `TestDropWaitsForTheKeepAliveRefresh`, `TestRootLauncherBypasses`, `TestTerminalHeldIsAboutTheControllingTerminal`.

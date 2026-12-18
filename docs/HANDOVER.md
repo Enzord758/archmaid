@@ -1782,12 +1782,14 @@ gone with topgrade, #324).
   source says yes (see "That cancel still costs one faillock row"), but no live
   run has measured it: `docs/polkit-keep-session-check.md`, Part C. Until then
   the guide never closes the GUI or presses Stop while a polkit dialog is up.
-- **The new update path has had no live run yet (v1.1.0).** `yay -Syu` and `paru
-  -Syu` with the menu flags and `HelperPins` (does the helper accept `--sudoflags
-  -A` and `--config`; does the TUI's prompt stay in archmaid's popup), and
-  `flatpak update --system -y` in the TUI with a system flatpak installed (no
-  prompt on the tty, exit 0), are asserted against shims only. The VM tester
-  runs them before a release (`docs/design/update-privilege.md`, "Live check").
+- **The update path had its live run on 2026-12-18 (#331, v1.1.0 at 28fc0ad).**
+  Real `yay -Syu` and `paru -Syu` with the menu flags and `HelperPins` (both
+  accept `--sudoflags -A`/`-n` and `--config`; no menu, no hang), the ticket
+  drop in both front ends, and `flatpak update --system -y` in the TUI (no tty
+  prompt) all passed in the test VM; `docs/first-live-run.md` has the steps.
+  Not exercised live: a system flatpak update that really needs polkit
+  (nothing was out of date) and the DMS widget's label (the VM's upgrade swaps
+  dms-shell for dux-shell). Repeat the run for a new yay or paru major.
 - **yay's and paru's interfaces move under us.** The update's flags come from
   yay 13.1.0 and paru 2.2.1 (read, not run); the e2e shim is strict on exactly
   them (`sysupgrade_check`). A new major of either should get a VM live run.
