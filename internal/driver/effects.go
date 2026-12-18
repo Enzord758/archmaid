@@ -26,6 +26,7 @@ func (d *Driver) effect(e engine.Effect) {
 	case engine.Probe:
 		d.work(func() engine.Input { return engine.ProbeDone{Cached: d.cfg.Priv.Probe(d.root)} })
 	case engine.Authenticate:
+		d.rootRan = true         // a ticket may be minted from here on: the run's end drops it
 		pw := string(e.Password) // only in this closure, for privilege
 		d.work(func() engine.Input {
 			detail, err := d.cfg.Priv.Authenticate(d.root, pw)
@@ -33,6 +34,9 @@ func (d *Driver) effect(e engine.Effect) {
 				NoTicket: errors.Is(err, privilege.ErrNoTicket)}
 		})
 	case engine.KeepAlive:
+		if e.On {
+			d.rootRan = true // a cached ticket is being kept alive: the run's end drops it
+		}
 		d.setKeepAlive(e.On)
 	case engine.ReadFaillock:
 		d.work(func() engine.Input {

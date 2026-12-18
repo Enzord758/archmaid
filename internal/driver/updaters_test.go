@@ -312,3 +312,42 @@ func TestDropWaitsForTheKeepAliveRefresh(t *testing.T) {
 		t.Errorf("%d keep-alive Refresh calls were still running when sudo -k ran (-1: it never ran)", n)
 	}
 }
+
+// TestTicketDroppedWhenTheRunEndsBeforeItsRootStep: the password was given and
+// the ticket minted (the keep-alive runs), but the run is aborted during a step
+// before the first one that needs root. The run's end still drops the ticket.
+func TestTicketDroppedWhenTheRunEndsBeforeItsRootStep(t *testing.T) {
+	var drops atomic.Int32
+	first := shStep("first", "echo started; exec sleep 30")
+	root := shStep("root", "true")
+	root.NeedsPriv = true
+	r := newRig(t, engine.Options{}, Deps{KeepAliveEvery: time.Hour,
+		DropTicket: func(context.Context) error { drops.Add(1); return nil }}, action("q", first, root))
+	r.priv.cached = false
+	r.d.Send(engine.Start{Action: "q"})
+	aborted := false
+	for {
+		ev, ok := r.next()
+		if !ok {
+			t.Fatal("Events closed before Finished")
+		}
+		switch ev := ev.(type) {
+		case engine.NeedsConfirm:
+			r.d.Send(engine.Confirm{Prompt: ev.ID, Yes: true})
+		case engine.NeedsPassword:
+			r.d.Send(engine.SubmitPassword{Prompt: ev.ID, Password: "good"})
+		case engine.OutputChunk:
+			if !aborted && ev.ID == "first" {
+				aborted = true
+				r.d.Send(engine.Abort{})
+			}
+		}
+		if _, done := ev.(engine.Finished); done {
+			break
+		}
+	}
+	r.d.Close() // waits for the drop worker
+	if n := drops.Load(); n != 1 {
+		t.Errorf("sudo -k ran %d times, want once: the primed ticket outlived the aborted run", n)
+	}
+}
