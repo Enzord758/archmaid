@@ -42,6 +42,9 @@ type Step struct {
 	// output into the pipe. A sudo resets it for the command it runs as
 	// root. Nil for most steps.
 	Env []string
+	// InHome runs the child with $HOME as its working directory (a step
+	// fails, nothing starts, when HOME is not an absolute path).
+	InHome bool
 
 	// OKExit are exit codes, besides 0, that count as success for a child
 	// step (an updater that exits 2 for "nothing to do", say): the step ends

@@ -41,11 +41,17 @@ var tier2Updaters = []Spec{
 		Detect: []Rule{Bin("gh")},
 		// topgrade's probe: `gh skill` exists only in gh >= 2.90.0.
 		Gate: &Gate{Argv: []string{"gh", "skill", "--help"}, Pred: Pred{ExitOK: true}},
-		Cmds: []Cmd{{Argv: []string{"gh", "skill", "update", "--all"}, Timeout: DefaultTimeout}},
+		// InHome (#343): gh scans the skills folders of the current directory's
+		// git root (or the directory itself outside git) as well as the
+		// user's, and rewrites what it finds there: started from a project
+		// that has checked-in skills, it would update those. In $HOME the
+		// project and user folders are the same ones.
+		Cmds: []Cmd{{Argv: []string{"gh", "skill", "update", "--all"}, InHome: true,
+			Env: []string{"GH_PROMPT_DISABLED=1", "GIT_TERMINAL_PROMPT=0"}, Timeout: DefaultTimeout}},
 		// Root None: skills live under the user's agent folders (and the
 		// current project's). --all never prompts, and with no installed
 		// skills the command prints a note and exits 0.
 		Root: RootNone, Net: true, Default: true, Risk: RiskLow,
-		Verified: "G:1979-1994 (probe gh skill --help, gh skill update --all); cli/cli pkg/cmd/skills/skills.go:19 (`skill`, alias skills), pkg/cmd/skills/update/update.go:79-148 (--all updates without prompting; non-interactive without --all is an error), :577-601 (scans the agents' user and project dirs); first in gh v2.90.0",
+		Verified: "G:1979-1994 (probe gh skill --help, gh skill update --all); cli/cli pkg/cmd/skills/skills.go:19 (`skill`, alias skills), pkg/cmd/skills/update/update.go:79-148 (--all updates without prompting; non-interactive without --all is an error), :577-601 (scans the agents' user and project dirs; the project dir is the git toplevel of the cwd, or the cwd itself outside git: installer.go ResolveGitRoot, hence InHome); first in gh v2.90.0",
 	},
 }

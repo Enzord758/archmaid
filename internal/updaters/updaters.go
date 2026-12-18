@@ -60,6 +60,10 @@ type Cmd struct {
 	// Env is extra "KEY=VALUE" entries on top of the inherited environment
 	// (the tool's own no-prompt switch, e.g. GIT_TERMINAL_PROMPT=0).
 	Env []string
+	// InHome runs the command in the user's home folder, not in the folder
+	// archmaid was started from (a tool that treats the current directory's
+	// git root as a project to rewrite: gh skill update).
+	InHome bool
 	// OKExit lists the exit codes that count as success. Empty means {0}.
 	OKExit  []int
 	Timeout time.Duration

@@ -22,12 +22,13 @@ type tier2Row struct {
 	risk     Risk
 	timeout  time.Duration
 	ok       []int
+	env      []string
 }
 
 var tier2Rows = []tier2Row{
-	{"lensfun", "Other", "lensfun-update-data", "", []string{"lensfun-update-data"}, true, RiskLow, DefaultTimeout, []int{0, 1}},
-	{"go-tools", "Other", "gup update", "", []string{"gup"}, false, RiskMedium, 30 * time.Minute, nil},
-	{"gh-skills", "Packages", "gh skill update --all", "gh skill --help", []string{"gh"}, true, RiskLow, DefaultTimeout, nil},
+	{"lensfun", "Other", "lensfun-update-data", "", []string{"lensfun-update-data"}, true, RiskLow, DefaultTimeout, []int{0, 1}, nil},
+	{"go-tools", "Other", "gup update", "", []string{"gup"}, false, RiskMedium, 30 * time.Minute, nil, nil},
+	{"gh-skills", "Packages", "gh skill update --all", "gh skill --help", []string{"gh"}, true, RiskLow, DefaultTimeout, nil, []string{"GH_PROMPT_DISABLED=1", "GIT_TERMINAL_PROMPT=0"}},
 }
 
 func TestTier2RegistryTable(t *testing.T) {
@@ -48,8 +49,11 @@ func TestTier2RegistryTable(t *testing.T) {
 		if a := strings.Join(c.Argv, " "); a != r.argv {
 			t.Errorf("%s: argv %q, want %q", r.id, a, r.argv)
 		}
-		if c.Timeout != r.timeout || !slices.Equal(c.OKExit, r.ok) || len(c.Env) != 0 {
+		if c.Timeout != r.timeout || !slices.Equal(c.OKExit, r.ok) || len(c.Env) != len(r.env) || c.InHome != (r.id == "gh-skills") {
 			t.Errorf("%s: timeout %v ok %v env %v", r.id, c.Timeout, c.OKExit, c.Env)
+		}
+		if !slices.Equal(c.Env, r.env) {
+			t.Errorf("%s: env %v, want %v", r.id, c.Env, r.env)
 		}
 		if s.Default != r.def || s.Risk != r.risk {
 			t.Errorf("%s: default %v risk %s", r.id, s.Default, s.Risk)

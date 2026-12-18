@@ -452,3 +452,47 @@ func TestUserStepEnvCannotPutSudoBeforeTheDenyDir(t *testing.T) {
 		t.Errorf("got %q, want it to contain %q", out, want)
 	}
 }
+
+// TestInHomeStepRunsInHome (#343): a step with InHome gets $HOME as its
+// working directory, whatever archmaid's own is (gh skill update would
+// rewrite the skills of the git project it was started in); one without it
+// keeps archmaid's. With HOME not absolute nothing starts and the step fails.
+func TestInHomeStepRunsInHome(t *testing.T) {
+	home, other := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Chdir(other)
+	dd, err := privilege.NewDenyDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dd.Close()
+	mk := func(id string, inHome bool) steps.Step {
+		return steps.Step{ID: id, Title: id + "…", LogLabel: id, UserLevel: true, AlwaysLog: true, InHome: inHome,
+			Argv: []string{"sh", "-c", `echo "cwd=$(pwd -P)"`}}
+	}
+	r := newRig(t, engine.Options{}, Deps{Priv: privilege.Sudo{DenyDir: dd.Path()}}, action("q", mk("home", true), mk("plain", false)))
+	evs := r.run("q", yes)
+	realHome, _ := filepath.EvalSymlinks(home)
+	realOther, _ := filepath.EvalSymlinks(other)
+	if out := strings.Join(allOutput(evs, "home"), "\n"); !strings.Contains(out, "cwd="+realHome) {
+		t.Errorf("InHome step: %q, want cwd=%s", out, realHome)
+	}
+	if out := strings.Join(allOutput(evs, "plain"), "\n"); !strings.Contains(out, "cwd="+realOther) {
+		t.Errorf("plain step: %q, want cwd=%s", out, realOther)
+	}
+}
+
+func TestInHomeStepRefusesRelativeHome(t *testing.T) {
+	t.Setenv("HOME", "")
+	marker := filepath.Join(t.TempDir(), "ran")
+	st := steps.Step{ID: "home", Title: "home…", LogLabel: "home", UserLevel: true, AlwaysLog: true, InHome: true,
+		Argv: []string{"sh", "-c", "touch " + marker}}
+	r := newRig(t, engine.Options{}, Deps{Priv: privilege.Sudo{}}, action("q", st))
+	evs := r.run("q", yes)
+	if d := stepDones(evs)["home"]; d.Status != steps.Failed {
+		t.Errorf("status %+v, want failed", d)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("the command ran with an unusable HOME")
+	}
+}

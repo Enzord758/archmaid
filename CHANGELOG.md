@@ -53,6 +53,7 @@ It was all merged into `main` (= `refactor/p0`) and passed the local gate, the t
 
 ### Fixed
 
+- **GitHub CLI skills are updated from your home folder, not from wherever archmaid was started** (#343). `gh skill update --all` also scans the skills folders of the git project in its current directory and rewrites the skills it finds there; archmaid now starts it in `$HOME` (where the project and user folders are the same), and sets `GH_PROMPT_DISABLED=1` and `GIT_TERMINAL_PROMPT=0` for it.
 - **Every run gets its own log folder** (#340). Two runs in the same minute, a second action from the TUI's menu, or a TUI started in the minute the GUI ran in used to share one folder and one `update.log`. They now get `<stamp>`, `<stamp>-02` and so on; the Logs page lists each one. `TestEachRunOfOneDriverHasItsOwnFolder`, `TestTwoTUIProcessesInOneMinuteHaveTwoFolders`, `TestRunsInOneMinuteHaveTheirOwnFolders`.
 
 ## [1.2.0] - 2026-12-18

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -256,6 +258,15 @@ func (d *Driver) startStep(e engine.StartStep) {
 		}
 	} else {
 		spec = d.cfg.Priv.Command(st.Argv, st.Asks())
+	}
+	if st.InHome {
+		home := os.Getenv("HOME")
+		if !filepath.IsAbs(home) {
+			err := fmt.Errorf("HOME is %q, not an absolute path: %s is not run outside the home folder", home, st.Title)
+			d.post(msg{in: engine.StepResult{Seq: e.Seq, Result: steps.Result{Output: err.Error(), Err: err}}})
+			return
+		}
+		spec.Dir = home
 	}
 	spec.ExtraEnv = st.Env // the step's own variables (a program's colour switch), for its child only
 	if x, ok := d.cfg.Priv.(interface{ UserExtraEnv([]string) []string }); ok && st.UserLevel {

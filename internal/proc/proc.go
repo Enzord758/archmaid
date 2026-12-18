@@ -44,6 +44,8 @@ type Spec struct {
 	// Display is what a dry run reports it would run; empty means Name and
 	// Args joined by spaces.
 	Display string
+	// Dir is the child's working directory; empty inherits archmaid's.
+	Dir string
 }
 
 // ErrSudoMayPrompt refuses a sudo that could ask for a password on the
@@ -352,6 +354,7 @@ func (r Runner) Start(spec Spec, ch chan<- Msg, quit <-chan struct{}) *Child {
 	}
 	cmd := exec.Command(spec.Name, spec.Args...)
 	cmd.Env = spec.env()
+	cmd.Dir = spec.Dir
 	// Bound the wait on the pipe once the child itself is gone (see
 	// Options.WaitDelay). No SysProcAttr unless detached: the TUI's child
 	// must share archmaid's session for the sudo ticket (see the package
