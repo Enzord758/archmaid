@@ -127,7 +127,7 @@ have something to update. They run after the system update, as you:
 | `mise` | `mise upgrade --yes`. **Off by default, high risk**: it upgrades every tool in every config mise loads, within the version prefixes written there, and may compile. No self-update, no prune | `mise` |
 | `npm-global` | `npm update --location=global`, only when the global npm directory (`npm root -g`) is yours and not under `/usr`; on Arch the default prefix is `/usr`, so it is **skipped with the reason** ("set a user prefix: `npm config set prefix ~/.local`"), never run with sudo | `npm` |
 | `pnpm-global` | `pnpm update --global`, with the same rule for `pnpm root --global` | `pnpm` |
-| `tmux-tpm` | `<tpm>/bin/update_plugins all` | `tmux` and tpm in `$TMUX_PLUGIN_MANAGER_PATH/tpm`, `~/.config/tmux/plugins/tpm` or `~/.tmux/plugins/tpm` |
+| `tmux-tpm` | `<tpm>/bin/update_plugins all` | `tmux` and tpm in `$TMUX_PLUGIN_MANAGER_PATH/tpm`, `~/.config/tmux/plugins/tpm` or `~/.tmux/plugins/tpm`, and a `~/.tmux.conf` or `tmux/tmux.conf` that mentions tpm |
 | `vscode`, `vscode-insiders`, `vscodium`, `vscodium-insiders` | `code`, `code-insiders`, `codium` or `codium-insiders` `--update-extensions` (no window opens) | the editor, version 1.86 or newer |
 
 Tools found only through a folder your shell adds to `PATH` (`~/.cargo/bin`,
