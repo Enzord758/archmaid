@@ -173,3 +173,59 @@ func TestLangEntriesHaveNoGate(t *testing.T) {
 		}
 	}
 }
+
+// A v1.1-style updaters.json with a custom entry named like a built-in that a
+// later release added (the README's old example was "rustup") still loads:
+// the custom entry replaces the built-in, once, in its place.
+func TestCustomEntryWithABuiltInIDReplacesIt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "updaters.json")
+	body := `{"custom":[{"id":"rustup","title":"My rust","argv":["rustup","update","--no-self-update"],"timeout":"20m"}]}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("v1.1-style file refused: %v", err)
+	}
+	f := newFake(t, "rustup", "pipx")
+	got := Discover(f.detect(), cfg)
+	n := 0
+	for i, d := range got {
+		if d.Spec.ID != "rustup" {
+			continue
+		}
+		n++
+		if !d.Spec.Custom || !d.Spec.Replaces || !d.Enabled || d.Spec.Title != "My rust" {
+			t.Errorf("rustup: %+v", d.Spec)
+		}
+		if a := strings.Join(d.Spec.Commands(f.detect(), cfg)[0].Argv, " "); a != "rustup update --no-self-update" {
+			t.Errorf("argv %q", a)
+		}
+		if b, _ := ByID("rustup"); i != slices.IndexFunc(got, func(x Found) bool { return x.Spec.ID == b.ID }) || d.Spec.Category != b.Category {
+			t.Errorf("not in the built-in's place: index %d category %s", i, d.Spec.Category)
+		}
+	}
+	if n != 1 {
+		t.Errorf("discovery lists rustup %d times", n)
+	}
+	// disabled / enabled naming the id apply to the custom entry.
+	cfg.Disabled = []string{"rustup"}
+	if d := find(t, Discover(f.detect(), cfg), "rustup"); d.Enabled || !d.Spec.Custom {
+		t.Errorf("disabled: %+v", d)
+	}
+	// An unrelated custom entry is not a replacement.
+	other := Config{Custom: []CustomUpdater{{ID: "mine", Argv: []string{"rustup"}}}}
+	if d := find(t, Discover(f.detect(), other), "mine"); d.Spec.Replaces {
+		t.Error("a new id is not a replacement")
+	}
+	// Its refusals stay, and a duplicate custom id is still invalid.
+	for name, c := range map[string]Config{
+		"sudo":      {Custom: []CustomUpdater{{ID: "rustup", Argv: []string{"sudo", "x"}}}},
+		"sh -c":     {Custom: []CustomUpdater{{ID: "rustup", Argv: []string{"sh", "-c", "x"}}}},
+		"duplicate": {Custom: []CustomUpdater{{ID: "rustup", Argv: []string{"x"}}, {ID: "rustup", Argv: []string{"y"}}}},
+	} {
+		if c.Validate() == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}

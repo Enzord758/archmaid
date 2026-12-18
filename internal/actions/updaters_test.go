@@ -601,3 +601,23 @@ func TestUpdateAndUpdaterStepsLogTheirArgv(t *testing.T) {
 		}
 	}
 }
+
+// TestCustomEntryWithABuiltInIDRunsOnce: a custom entry named like a built-in
+// replaces it: one rustup step, running the custom argv.
+func TestCustomEntryWithABuiltInIDRunsOnce(t *testing.T) {
+	r := newUpdaterRig(t, "rustup")
+	r.cfg = updaters.Config{Custom: []updaters.CustomUpdater{{ID: "rustup", Argv: []string{"rustup", "update", "stable"}}}}
+	q := UpdaterSteps(r.env())
+	var n int
+	for _, s := range q {
+		if s.ID == "updater-rustup" {
+			n++
+			if !slices.Equal(s.Argv, []string{"rustup", "update", "stable"}) {
+				t.Errorf("argv %v", s.Argv)
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d rustup steps in %v", n, updaterIDs(q))
+	}
+}

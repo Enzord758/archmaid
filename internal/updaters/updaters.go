@@ -107,6 +107,9 @@ type Spec struct {
 	Verified string
 	// Custom marks an entry from the user's updaters.json.
 	Custom bool
+	// Replaces marks a custom entry whose id is a built-in's: it runs
+	// instead of that built-in, in its place (Discover).
+	Replaces bool
 }
 
 // Commands returns the processes to run for s: Build's result if set, else

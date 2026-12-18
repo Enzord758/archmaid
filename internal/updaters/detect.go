@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -201,7 +202,16 @@ type Found struct {
 // process.
 func Discover(env DetectEnv, cfg Config) []Found {
 	specs := append([]Spec{}, Registry...)
-	specs = append(specs, cfg.CustomSpecs()...)
+	for _, c := range cfg.CustomSpecs() {
+		// A custom entry with a built-in's id replaces it, in its place and
+		// in its category, so it never runs twice.
+		if i := slices.IndexFunc(specs, func(s Spec) bool { return s.ID == c.ID }); i >= 0 {
+			c.Category, c.Replaces = specs[i].Category, true
+			specs[i] = c
+			continue
+		}
+		specs = append(specs, c)
+	}
 	dis, en := idSet(cfg.Disabled), idSet(cfg.Enabled)
 	out := make([]Found, 0, len(specs))
 	for _, s := range specs {

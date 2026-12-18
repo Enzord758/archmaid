@@ -70,9 +70,8 @@ func (c Config) Validate() error {
 		if err := u.validate(); err != nil {
 			return fmt.Errorf("custom[%d] %q: %w", i, u.ID, err)
 		}
-		if _, ok := ByID(u.ID); ok {
-			return fmt.Errorf("custom[%d]: id %q clashes with a built-in updater", i, u.ID)
-		}
+		// An id that is a built-in's REPLACES it (Discover): a file written
+		// before a release added that built-in keeps working.
 		if seen[u.ID] {
 			return fmt.Errorf("custom[%d]: duplicate id %q", i, u.ID)
 		}

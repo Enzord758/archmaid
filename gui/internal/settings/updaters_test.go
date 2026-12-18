@@ -51,3 +51,19 @@ func TestRepos(t *testing.T) {
 		t.Errorf("%v / %v", got.GitRepos, c.GitRepos)
 	}
 }
+
+func TestRowTagsNoteAReplacedBuiltIn(t *testing.T) {
+	if got := RowTags(UpdaterRow{Custom: true, Replaces: true, Risk: "medium"}); got != "custom · replaces built-in · medium risk" {
+		t.Errorf("tags %q", got)
+	}
+	if got := RowTags(UpdaterRow{Custom: true, Risk: "medium"}); got != "custom · medium risk" {
+		t.Errorf("tags %q", got)
+	}
+	f := updaters.Discover(updaters.DetectEnv{Path: "/nonexistent", Home: "/nonexistent"},
+		updaters.Config{Custom: []updaters.CustomUpdater{{ID: "rustup", Argv: []string{"x"}}}})
+	for _, r := range BuildUpdaterList(f).Absent {
+		if r.ID == "rustup" && !r.Replaces {
+			t.Error("the replacing row lost its flag")
+		}
+	}
+}

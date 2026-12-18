@@ -20,6 +20,7 @@ type UpdaterRow struct {
 	Default             bool   // on when detected, unless switched off
 	Polkit              bool   // Root Polkit: the tool asks polkit itself
 	Custom              bool   // from updaters.json: shown read-only
+	Replaces            bool   // a custom entry that stands in for the built-in of its id
 	Reason              string // why it is not installed ("" when it is)
 }
 
@@ -44,7 +45,7 @@ func BuildUpdaterList(found []updaters.Found) UpdaterList {
 		r := UpdaterRow{
 			ID: f.Spec.ID, Title: f.Spec.Title, Category: f.Spec.Category, Risk: string(f.Spec.Risk),
 			Detected: f.Detected, Enabled: f.Enabled, Default: f.Spec.Default, Polkit: f.Spec.Root == updaters.RootPolkit,
-			Custom: f.Spec.Custom, Reason: f.Reason,
+			Custom: f.Spec.Custom, Replaces: f.Spec.Replaces, Reason: f.Reason,
 		}
 		if !f.Detected {
 			l.Absent = append(l.Absent, r)
@@ -120,6 +121,9 @@ func RowTags(r UpdaterRow) string {
 	var t []string
 	if r.Custom {
 		t = append(t, "custom")
+		if r.Replaces {
+			t = append(t, "replaces built-in")
+		}
 	}
 	if r.Polkit {
 		t = append(t, "asks polkit")

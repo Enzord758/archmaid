@@ -370,6 +370,9 @@ func tags(f updaters.Found) string {
 	}
 	if s.Custom {
 		out += stepSkipStyle.Render(" custom")
+		if s.Replaces {
+			out += stepSkipStyle.Render(" replaces built-in")
+		}
 	}
 	return out
 }
