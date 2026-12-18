@@ -35,7 +35,7 @@ If you have an old number, this is its new name:
 | 0.8.0-beta | 2.7.1 |
 | 0.8.1-beta | 2.8.0 |
 
-## [1.3.0] - UNRELEASED
+## [1.3.0] - 2026-12-18
 
 **Each run keeps its own log, archmaid warns before you stop pacman, and the Lensfun lens database is kept up to date.**
 
@@ -54,6 +54,11 @@ It was all merged into `main` (= `refactor/p0`) and passed the local gate, the t
 ### Fixed
 
 - **Every run gets its own log folder** (#340). Two runs in the same minute, a second action from the TUI's menu, or a TUI started in the minute the GUI ran in used to share one folder and one `update.log`. They now get `<stamp>`, `<stamp>-02` and so on; the Logs page lists each one. `TestEachRunOfOneDriverHasItsOwnFolder`, `TestTwoTUIProcessesInOneMinuteHaveTwoFolders`, `TestRunsInOneMinuteHaveTheirOwnFolders`.
+
+### Known limitations
+
+- **"Stop anyway" can't stop pacman itself.** Stopping closes archmaid, but a pacman that already runs as root finishes its transaction (and its hooks) on its own: archmaid runs as you and can't signal a root process. In the test VM pacman finished about 35 seconds later, the database lock went away and `pacman -Dk` found no errors. Wait for it (`/var/lib/pacman/db.lck` is gone) before you start another update.
+- npm 11 blocks a global package's install scripts unless you allowed them (`allow-scripts`); allowed scripts run as you and can't reach root, as before.
 
 ## [1.2.0] - 2026-12-18
 
