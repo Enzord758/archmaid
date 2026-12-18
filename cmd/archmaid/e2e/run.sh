@@ -452,7 +452,7 @@ if want update-updaters; then
 	# yay's -Syu checked its menu flags and pins (the shim fails the tape
 	# otherwise); each updater's argv is exact; the order is the point.
 	need "$SHIM_LOG" "^yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /.*/sudo --sudoflags -A --pacman /usr/bin/pacman " "update-updaters: the system update's argv"
-	in_order "$SHIM_LOG" update-updaters "^sudo -n -v" "^yay -Syu " "^sudo -k$" "^flatpak update --user -y$" "^alpha-up one$" "^beta-up two$"
+	in_order "$SHIM_LOG" update-updaters "^sudo -n -v" "^yay -Syu " "^sudo -k$" "^flatpak update --user -y$" "^rustup update$" "^pipx upgrade-all --include-injected$" "^alpha-up one$" "^beta-up two$"
 	# Every updater ran after the ticket was dropped; none needed root: no sudo
 	# beyond the probe and the drops.
 	need "$SHIM_LOG" "^SUDO_BY_NAME beta-up 126$" "update-updaters: sudo by name in an updater did not exit 126"
@@ -460,6 +460,12 @@ if want update-updaters; then
 	need "$SHIM_LOG" "^TTY_PROBE flatpak EBUSY$" "update-updaters: a step could open the TUI's terminal"
 	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-updaters: no update.log"
 	need "$UL" "Alpha tool updated" "update-updaters: Alpha is not in the log"
+	# #335: the language updaters are on PATH as shims (UPDATER_SHIMS): rustup
+	# and pipx are on by default and ran; cargo-update and mise ship off and
+	# uv-tools has no tools folder, so none of them ran.
+	need "$UL" "Rust toolchains \\(rustup\\) updated" "update-updaters: rustup is not in the log"
+	need "$UL" "pipx apps updated" "update-updaters: pipx is not in the log"
+	refuse "$SHIM_LOG" "^(cargo|mise|uv) " "update-updaters: an opt-in or tool-less language updater ran"
 	need "$UL" "Beta tool updated" "update-updaters: Beta is not in the log"
 	refuse "$UL" "FAIL" "update-updaters: a step failed"
 	need "$STATE_DIR/last-run.json" '"outcome": *"ok"' "update-updaters: the run is not ok"
@@ -527,8 +533,10 @@ if want update-updaters-dryrun; then
 	DL="$STATE_DIR/dryrun/update.log"; [[ -f "$DL" ]] || fail "update-updaters-dryrun: no dry-run update.log"
 	need "$DL" "would run: flatpak update --user -y$" "update-updaters-dryrun: flatpak's argv is not listed"
 	need "$DL" "would run: alpha-up one$" "update-updaters-dryrun: alpha's argv is not listed"
+	need "$DL" "would run: rustup update$" "update-updaters-dryrun: rustup's argv is not listed"
+	need "$DL" "would run: pipx upgrade-all --include-injected$" "update-updaters-dryrun: pipx's argv is not listed"
 	need "$DL" "would run: beta-up two --flag$" "update-updaters-dryrun: beta's argv is not listed"
-	refuse "$SHIM_LOG" "^(alpha-up|beta-up|flatpak update|yay -Syu)" "update-updaters-dryrun: a dry run started an updater or the update"
+	refuse "$SHIM_LOG" "^(alpha-up|beta-up|flatpak update|rustup|pipx|yay -Syu)" "update-updaters-dryrun: a dry run started an updater or the update"
 	echo "PASS: the dry run listed every updater's argv and started none"
 fi
 
