@@ -35,7 +35,7 @@ If you have an old number, this is its new name:
 | 0.8.0-beta | 2.7.1 |
 | 0.8.1-beta | 2.8.0 |
 
-## [1.2.0] - UNRELEASED
+## [1.2.0] - 2026-12-18
 
 **More of your tools are kept up to date, and a plugin you made yourself no longer stops the run.** Update system now also updates Rust toolchains, pipx and uv tools, npm and pnpm global packages, tmux plugins and VS Code or VSCodium extensions when they are installed, as you, after the system update. Two heavier ones (cargo-update and mise) are found but stay off until you switch them on.
 
