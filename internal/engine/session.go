@@ -27,6 +27,14 @@ type Options struct {
 	Env actions.Env
 	// Auth is how the run gets root (see AuthFlow).
 	Auth AuthFlow
+	// GateAfterAuth makes an action with a proceed-gate (Update system, Full
+	// Cleanup) ask its confirm after the up-front password too, as it does
+	// when a sudo ticket is already cached: the password prompt then stands
+	// in for nothing (NeedsPassword.Gate is empty) and a right password goes
+	// to the gate, not to the queue. The TUI sets it: its password popup
+	// cannot show the question, the GUI's dialog can (Gate). Additive; false
+	// keeps the frozen flow (the prompt doubles as the gate).
+	GateAfterAuth bool
 }
 
 // Validate reports what o leaves out that a Session needs: the required

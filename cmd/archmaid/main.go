@@ -54,7 +54,7 @@ func main() {
 	if srv != nil {
 		reqs = srv.Requests()
 	}
-	drv := tui.NewDriver(engine.New(engine.Options{DryRun: f.dryRun, Env: env}), reqs)
+	drv := tui.NewDriver(engine.New(tui.EngineOptions(f.dryRun, env)), reqs)
 	err := tui.Run(drv)
 	drv.Close() // stops what runs and waits for its workers
 	// What the Driver reported, then an aborted downloads deletion finishing

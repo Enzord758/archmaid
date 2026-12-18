@@ -49,6 +49,14 @@ var startAction string
 // with it and checks it with Validate. See actionEnv for what it reads when.
 func ActionEnv() actions.Env { return actionEnv() }
 
+// EngineOptions is how main builds the TUI's Session. GateAfterAuth: the
+// password popup cannot show a gated action's question, so Update system and
+// Full Cleanup ask their confirm after the password as they do with a cached
+// sudo ticket (#332).
+func EngineOptions(dryRun bool, env actions.Env) engine.Options {
+	return engine.Options{DryRun: dryRun, Env: env, GateAfterAuth: true}
+}
+
 // StartAskpass starts the session's askpass Server and wires its wrapper
 // up for the sudo steps; nil when askpass can't be wired up (sudo steps
 // then run -n). Stop it with StopAskpass after the Driver is closed.

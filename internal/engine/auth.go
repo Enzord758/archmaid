@@ -108,8 +108,12 @@ func faillockState(in FaillockRead) FaillockState {
 func (s *Session) askPassword(o *Output, why string) {
 	r := s.run
 	r.prompt, r.promptFor = s.promptID(), promptPassword
+	gate := sanitize.String(r.gate, sanitize.Plain)
+	if s.opts.GateAfterAuth {
+		gate = "" // the confirm follows the password (authorized)
+	}
 	o.event(NeedsPassword{ID: r.prompt, Kind: PasswordUpFront, AttemptsLeft: maxAttempts - r.attempts, Error: why,
-		Gate: sanitize.String(r.gate, sanitize.Plain)})
+		Gate: gate})
 }
 
 // submitUpFront hands the password to the Driver's two-stage check, with
@@ -144,7 +148,7 @@ func (s *Session) authDone(o *Output, in AuthDone) {
 			s.lateGo(o)
 			return
 		}
-		s.startQueue(o)
+		s.afterAuth(o)
 		return
 	}
 	if in.NoTicket {
@@ -178,6 +182,18 @@ func (s *Session) authDone(o *Output, in AuthDone) {
 		r.lateGoing = false
 		r.cur-- // the confirmed step, refused by advance
 		s.advance(o)
+		return
+	}
+	s.afterAuth(o)
+}
+
+// afterAuth goes on once the up-front password step is over: the queue, as
+// the prompt was the gate, unless GateAfterAuth wants the confirm first.
+// (Also after three wrong passwords: the queue's user-level steps would
+// otherwise run without any confirm.)
+func (s *Session) afterAuth(o *Output) {
+	if s.opts.GateAfterAuth {
+		s.authorized(o)
 		return
 	}
 	s.startQueue(o)
