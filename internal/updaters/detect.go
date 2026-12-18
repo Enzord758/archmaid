@@ -14,6 +14,11 @@ type DetectEnv struct {
 	Home   string                            // $HOME
 	Getenv func(string) string               // environment lookup
 	Stat   func(string) (fs.FileInfo, error) // os.Stat (follows symlinks)
+
+	// Folder reads for the DMS plugins updater; nil means the os one.
+	ReadDir      func(string) ([]os.DirEntry, error)
+	ReadFile     func(string) ([]byte, error)
+	EvalSymlinks func(string) (string, error)
 }
 
 // EnvOverride, set to "none", makes the real environment see no program on
@@ -86,6 +91,14 @@ func (e DetectEnv) DataHome() string {
 		return d
 	}
 	return filepath.Join(e.Home, ".local", "share")
+}
+
+// ConfigHome is $XDG_CONFIG_HOME, or ~/.config when unset or relative.
+func (e DetectEnv) ConfigHome() string {
+	if d := e.getenv("XDG_CONFIG_HOME"); filepath.IsAbs(d) {
+		return d
+	}
+	return filepath.Join(e.Home, ".config")
 }
 
 // Rule is one detection condition.

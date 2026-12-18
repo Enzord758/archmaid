@@ -19,7 +19,9 @@ func TestRegistryTable(t *testing.T) {
 	want := []string{"flatpak-user", "flatpak-system", "oh-my-zsh", "dms-plugins", "git-repos", "gh-extensions"}
 	var got []string
 	seen := map[string]bool{}
-	env := DetectEnv{Home: "/home/u"}
+	f := newFake(t)
+	f.dmsPlugin(t, "alpha", true)
+	env := f.detect()
 	cfg := Config{GitRepos: []string{"/r"}}
 	for _, s := range Registry {
 		got = append(got, s.ID)
@@ -42,6 +44,10 @@ func TestRegistryTable(t *testing.T) {
 			bins = append(bins, r.Bins()...)
 		}
 		for _, c := range cmds {
+			if len(c.Argv) == 0 {
+				t.Errorf("%s: a skip row where the fixture has only a git plugin", s.ID)
+				continue
+			}
 			if c.Timeout <= 0 {
 				t.Errorf("%s: no timeout", s.ID)
 			}
@@ -81,6 +87,12 @@ func TestRegistryArgvExact(t *testing.T) {
 		return ""
 	}}
 	cfg := Config{GitRepos: []string{"/r/a", "~/b"}}
+	// a real home for the DMS plugins folder: two git plugins, one by manifest id
+	fk := newFake(t)
+	fk.dmsPlugin(t, "alpha", true)
+	fk.dmsPlugin(t, "dankKDEConnect", true)
+	fk.writeManifest(t, "dankKDEConnect", `{"id":"dankKDEConnect-id"}`)
+	dmsEnv := fk.detect()
 	cases := map[string][]struct {
 		argv string
 		ok   []int
@@ -89,7 +101,7 @@ func TestRegistryArgvExact(t *testing.T) {
 		"flatpak-user":   {{argv: "flatpak update --user -y"}},
 		"flatpak-system": {{argv: "flatpak update --system -y"}},
 		"oh-my-zsh":      {{argv: "zsh /opt/omz/tools/upgrade.sh", ok: []int{0, 80}, env: []string{"ZSH=/opt/omz"}}},
-		"dms-plugins":    {{argv: "dms plugins update --all"}},
+		"dms-plugins":    {{argv: "dms plugins update alpha"}, {argv: "dms plugins update dankKDEConnect-id"}},
 		"git-repos": {
 			{argv: "git -C /r/a pull --ff-only --recurse-submodules", env: []string{"GIT_TERMINAL_PROMPT=0"}},
 			{argv: "git -C /home/u/b pull --ff-only --recurse-submodules", env: []string{"GIT_TERMINAL_PROMPT=0"}},
@@ -102,6 +114,9 @@ func TestRegistryArgvExact(t *testing.T) {
 			t.Fatalf("no %s", id)
 		}
 		cmds := s.Commands(env, cfg)
+		if id == "dms-plugins" {
+			cmds = s.Commands(dmsEnv, cfg)
+		}
 		if len(cmds) != len(w) {
 			t.Fatalf("%s: %d cmds, want %d", id, len(cmds), len(w))
 		}
@@ -140,9 +155,12 @@ func TestGateEval(t *testing.T) {
 		run    bool
 		reason string
 	}{
-		{*dms.Gate, 0, "Usage: dms plugins update --all", true, ""},
-		{*dms.Gate, 0, "Usage: dms plugins update [name]", false, "--all"},
-		{*dms.Gate, 1, "--all", true, ""}, // dms gate has no ExitOK: help may exit non-zero
+		{*dms.Gate, 0, "Usage:\n  dms plugins update [plugin-id] [flags]\n\nFlags:\n  -a, --all", true, ""},
+		{*dms.Gate, 0, "Usage:\n  dms plugins update [name]", false, "[plugin-id]"},
+		// --all alone does not prove the per-plugin form, the parent's help neither
+		{*dms.Gate, 0, "Usage: dms plugins update --all", false, "[plugin-id]"},
+		{*dms.Gate, 0, "Usage:\n  dms plugins [command]\n  update  Update a plugin", false, "[plugin-id]"},
+		{*dms.Gate, 1, "dms plugins update [plugin-id]", true, ""}, // dms gate has no ExitOK: help may exit non-zero
 		{*gh.Gate, 0, "", true, ""},
 		{*gh.Gate, 1, "", false, "exit 1"},
 		{Gate{Argv: []string{"x"}, Pred: Pred{ExitOK: true, StdoutHas: "y"}}, 0, "n", false, `does not mention y`},
@@ -179,6 +197,25 @@ func (f *fake) mkdir(t *testing.T, rel string) {
 	}
 }
 
+// dmsPlugin makes a plugin folder of the DMS plugins folder: a git checkout
+// (.git inside) or a plain folder.
+func (f *fake) dmsPlugin(t *testing.T, name string, git bool) {
+	t.Helper()
+	d := filepath.Join(".config", "DankMaterialShell", "plugins", name)
+	if git {
+		d = filepath.Join(d, ".git")
+	}
+	f.mkdir(t, d)
+}
+
+func (f *fake) writeManifest(t *testing.T, name, body string) {
+	t.Helper()
+	p := filepath.Join(f.home, ".config", "DankMaterialShell", "plugins", name, "plugin.json")
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (f *fake) detect() DetectEnv {
 	return DetectEnv{Path: f.bin, Home: f.home, Getenv: func(k string) string { return f.env[k] }, Stat: os.Stat}
 }
@@ -209,6 +246,7 @@ func TestDiscoverCases(t *testing.T) {
 	f.mkdir(t, ".oh-my-zsh/tools")
 	os.WriteFile(filepath.Join(f.home, ".oh-my-zsh/tools/upgrade.sh"), nil, 0o644)
 	f.mkdir(t, ".local/share/gh/extensions")
+	f.dmsPlugin(t, "alpha", true)
 	got := Discover(f.detect(), Config{GitRepos: []string{"/r"}})
 	for _, id := range []string{"flatpak-user", "oh-my-zsh", "dms-plugins", "git-repos", "gh-extensions"} {
 		if d := find(t, got, id); !d.Detected || !d.Enabled || d.Reason != "" {
@@ -306,6 +344,7 @@ func TestPathRules(t *testing.T) {
 func TestEnabledLogic(t *testing.T) {
 	f := newFake(t, "dms", "gh")
 	f.mkdir(t, ".local/share/gh/extensions")
+	f.dmsPlugin(t, "alpha", true)
 	got := Discover(f.detect(), Config{Disabled: []string{"dms-plugins"}, Enabled: []string{"dms-plugins", "gh-extensions"}})
 	if d := find(t, got, "dms-plugins"); !d.Detected || d.Enabled {
 		t.Errorf("disabled wins: %+v", d)

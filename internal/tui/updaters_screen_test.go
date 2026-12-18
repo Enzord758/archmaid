@@ -27,7 +27,7 @@ func newUpdatersRig(t *testing.T, config string) *updatersRig {
 	home := t.TempDir()
 	bin := filepath.Join(home, "bin")
 	sys := filepath.Join(home, "sysflatpak")
-	for _, d := range []string{bin, sys, filepath.Join(home, ".local/share/flatpak/app")} {
+	for _, d := range []string{bin, sys, filepath.Join(home, ".local/share/flatpak/app"), filepath.Join(home, ".config/DankMaterialShell/plugins/alpha/.git")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}

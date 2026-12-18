@@ -56,6 +56,17 @@ func (r *updaterRig) mkdir(rel string) {
 	}
 }
 
+// dmsPlugin makes a plugin of the DMS plugins folder: a git checkout, or a
+// plain folder made by hand.
+func (r *updaterRig) dmsPlugin(name string, git bool) {
+	r.t.Helper()
+	d := filepath.Join(".config", "DankMaterialShell", "plugins", name)
+	if git {
+		d = filepath.Join(d, ".git")
+	}
+	r.mkdir(d)
+}
+
 func (r *updaterRig) env() Env {
 	e := testEnv(false)
 	e.Updaters = &UpdaterSource{
@@ -170,6 +181,7 @@ func TestUpdaterStepsAreUserLevel(t *testing.T) {
 	r.mkdir(".local/share/flatpak/app")
 	r.mkdir(".oh-my-zsh/tools")
 	r.mkdir(".local/share/gh/extensions")
+	r.dmsPlugin("alpha", true)
 	if err := os.WriteFile(filepath.Join(r.home, ".oh-my-zsh/tools/upgrade.sh"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +253,9 @@ func TestUpdaterCmdFieldsReachTheStep(t *testing.T) {
 // the gate step Skipped with the reason and there is no command step.
 func TestUpdaterGate(t *testing.T) {
 	r := newUpdaterRig(t, "dms")
+	r.dmsPlugin("alpha", true)
+	r.dmsPlugin("beta", true)
+	r.dmsPlugin("wallPicker", false)
 	probe := "dms plugins update --help"
 	type p = struct {
 		exit int
@@ -252,8 +267,8 @@ func TestUpdaterGate(t *testing.T) {
 		probe    p
 		wantSkip string
 	}{
-		{"mentions --all", p{0, "usage: --all", nil}, ""},
-		{"an old dms", p{0, "usage: nothing", nil}, "does not mention --all"},
+		{"has the per-plugin form", p{0, "Usage:\n  dms plugins update [plugin-id] [flags]", nil}, ""},
+		{"an old dms (--all only)", p{0, "Usage:\n  dms plugins update --all", nil}, "does not mention dms plugins update [plugin-id]"},
 		{"cannot run", p{0, "", errors.New("exec format error")}, "could not run: exec format error"},
 	} {
 		r.probe = map[string]p{probe: c.probe}
@@ -274,9 +289,17 @@ func TestUpdaterGate(t *testing.T) {
 			t.Errorf("%s: probed %v", c.name, r.probed)
 		}
 		if c.wantSkip == "" {
-			if res.Skip != "" || res.Err != nil || res.InsertNext == nil ||
-				!slices.Equal(res.InsertNext.Argv, []string{"dms", "plugins", "update", "--all"}) || res.InsertNext.ID != "updater-dms-plugins" {
+			// one gate, then the three steps of the folder in name order: alpha,
+			// beta, and wallPicker's skipped row
+			ins := res.Inserted()
+			if res.Skip != "" || res.Err != nil || len(ins) != 3 ||
+				!slices.Equal(ins[0].Argv, []string{"dms", "plugins", "update", "alpha"}) || ins[0].ID != "updater-dms-plugins-1" ||
+				!slices.Equal(ins[1].Argv, []string{"dms", "plugins", "update", "beta"}) || ins[1].Title != "Updating DMS plugins (beta)…" ||
+				ins[2].Run == nil || len(ins[2].Argv) != 0 || ins[2].ID != "updater-dms-plugins-3" {
 				t.Errorf("%s: %+v", c.name, res)
+			}
+			if sk := ins[2].Run(context.Background(), steps.Env{}); sk.Err != nil || !strings.Contains(sk.Skip, "a local plugin (not a git checkout), left alone") {
+				t.Errorf("%s: the local plugin's row: %+v", c.name, sk)
 			}
 		} else if !strings.Contains(res.Skip, c.wantSkip) || res.InsertNext != nil || res.Err != nil {
 			t.Errorf("%s: %+v, want skip %q", c.name, res, c.wantSkip)
@@ -304,6 +327,7 @@ func TestUpdaterGateTimeout(t *testing.T) {
 // probe and puts the command step (its argv) behind itself.
 func TestUpdaterDryRun(t *testing.T) {
 	r := newUpdaterRig(t, "dms")
+	r.dmsPlugin("alpha", true)
 	r.probe = map[string]struct {
 		exit int
 		out  string
@@ -312,7 +336,7 @@ func TestUpdaterDryRun(t *testing.T) {
 	q := UpdaterSteps(r.env())
 	res := q[0].Run(context.Background(), steps.Env{DryRun: true})
 	if len(r.probed) != 0 || res.Skip != "" || res.InsertNext == nil || !strings.Contains(res.Output, "would check: dms plugins update --help") ||
-		!slices.Equal(res.InsertNext.Argv, []string{"dms", "plugins", "update", "--all"}) {
+		!slices.Equal(res.InsertNext.Argv, []string{"dms", "plugins", "update", "alpha"}) {
 		t.Errorf("dry run: probed %v, %+v", r.probed, res)
 	}
 }
@@ -356,17 +380,11 @@ func TestUpdatersConfigError(t *testing.T) {
 }
 
 // TestUpdaterSudoSpecRefused: a Spec that wanted sudo (none does) is never
-// built into a step that would start it without an askpass; a Gate with
-// several commands (not supported) the same.
+// built into a step that would start it without an askpass.
 func TestUpdaterSudoSpecRefused(t *testing.T) {
 	cmds := []updaters.Cmd{{Argv: []string{"x"}}}
 	q := specSteps(updaters.Spec{ID: "rooty", Title: "Rooty", Root: updaters.RootSudo}, cmds, nil)
 	if len(q) != 1 || q[0].Argv != nil || q[0].NeedsPriv || !strings.Contains(q[0].Run(context.Background(), steps.Env{}).Skip, "sudo") {
-		t.Errorf("%+v", q)
-	}
-	g := updaters.Gate{Argv: []string{"x"}}
-	q = specSteps(updaters.Spec{ID: "g", Title: "G", Gate: &g}, append(cmds, cmds...), nil)
-	if len(q) != 1 || q[0].Argv != nil || q[0].Run(context.Background(), steps.Env{}).Skip == "" {
 		t.Errorf("%+v", q)
 	}
 	if q := specSteps(updaters.Spec{ID: "e"}, nil, nil); q != nil {
@@ -375,16 +393,12 @@ func TestUpdaterSudoSpecRefused(t *testing.T) {
 }
 
 // TestRegistryFitsTheStepShape: what the queue builder relies on holds for
-// every built-in updater: no sudo, a Gate only with one command.
+// every built-in updater: no sudo (a Gate with several commands is fine: the
+// gate step inserts them all).
 func TestRegistryFitsTheStepShape(t *testing.T) {
-	env := updaters.DetectEnv{Home: "/h"}
 	for _, s := range updaters.Registry {
-		cmds := s.Commands(env, updaters.Config{GitRepos: []string{"/r", "/s"}})
 		if s.Root == updaters.RootSudo || s.SudoByName {
 			t.Errorf("%s: wants sudo", s.ID)
-		}
-		if s.Gate != nil && len(cmds) != 1 {
-			t.Errorf("%s: a Gate with %d commands", s.ID, len(cmds))
 		}
 	}
 }
@@ -426,6 +440,7 @@ func all(q []steps.Step, id string) []steps.Step {
 // a custom entry; none may name sudo (a custom one is refused at load).
 func TestUpdatersNeedTheUpdateAndRunAsTheUser(t *testing.T) {
 	r := newUpdaterRig(t, "flatpak", "zsh", "dms", "gh", "git", "mytool")
+	r.dmsPlugin("alpha", true)
 	r.mkdir(".local/share/flatpak/app")
 	r.mkdir(".oh-my-zsh/tools")
 	r.mkdir(".local/share/gh/extensions")
@@ -444,7 +459,7 @@ func TestUpdatersNeedTheUpdateAndRunAsTheUser(t *testing.T) {
 			if res.InsertNext == nil {
 				t.Fatalf("%s inserts nothing", s.ID)
 			}
-			q = append(q, *res.InsertNext)
+			q = append(q, res.Inserted()...)
 		}
 	}
 	for _, s := range q {
@@ -511,16 +526,17 @@ func TestPolkitUpdaterNeedsTheHeldTerminal(t *testing.T) {
 // check catch the rest at run time).
 func TestEveryRegistrySpecIsAUserStep(t *testing.T) {
 	cfg := updaters.Config{GitRepos: []string{"/a", "/b"}}
+	home := newUpdaterRig(t)
+	home.dmsPlugin("alpha", true)
+	home.dmsPlugin("wallPicker", false)
 	for _, s := range updaters.Registry {
-		cmds := s.Commands(updaters.DetectEnv{Home: "/home/x", Getenv: func(string) string { return "" }}, cfg)
+		cmds := s.Commands(updaters.DetectEnv{Home: home.home, Getenv: func(string) string { return "" }}, cfg)
 		for _, src := range []*UpdaterSource{{}, {TTYHeld: func() bool { return true }}} {
 			q := specSteps(s, cmds, src)
 			for i := 0; i < len(q); i++ {
 				st := q[i]
 				if st.Run != nil && strings.HasSuffix(st.ID, "-gate") {
-					if res := st.Run(context.Background(), steps.Env{DryRun: true}); res.InsertNext != nil {
-						q = append(q, *res.InsertNext)
-					}
+					q = append(q, st.Run(context.Background(), steps.Env{DryRun: true}).Inserted()...)
 					continue
 				}
 				if st.ID == IDUpdatersConfig || st.Run != nil {

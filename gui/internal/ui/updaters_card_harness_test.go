@@ -81,7 +81,7 @@ func updatersMachine(t *testing.T) (root string) {
 			t.Fatal(err)
 		}
 	}
-	for _, d := range []string{"home/.local/share/flatpak/app", "var/lib/flatpak/app", "home/src/proj"} {
+	for _, d := range []string{"home/.local/share/flatpak/app", "var/lib/flatpak/app", "home/src/proj", "home/.config/DankMaterialShell/plugins/alpha/.git"} {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o700); err != nil {
 			t.Fatal(err)
 		}

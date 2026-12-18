@@ -31,10 +31,10 @@ func TestUpdaterStepsThroughTheDriver(t *testing.T) {
 	}
 	script("zsh", "echo omz \"$ZSH\" \"$SUDO_ASKPASS\"; exit 80\n")               // OKExit {0, 80}
 	script("git", "echo git \"$@\"; case \"$*\" in *bad*) exit 3;; esac\n")       // fails on /bad
-	script("dms", "echo dms \"$@\"\n")                                            // gate says no: no --all
+	script("dms", "echo dms \"$@\"\n")                                            // gate says no: its help has no `update [plugin-id]`
 	script("gh", "echo gh \"$@\"; case \"$*\" in *hang*) exec sleep 30;; esac\n") // hangs: timeout
 	home := t.TempDir()
-	for _, d := range []string{".oh-my-zsh/tools", ".local/share/gh/extensions"} {
+	for _, d := range []string{".oh-my-zsh/tools", ".local/share/gh/extensions", ".config/DankMaterialShell/plugins/alpha/.git"} {
 		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -65,7 +65,7 @@ func TestUpdaterStepsThroughTheDriver(t *testing.T) {
 		"updater-oh-my-zsh":        steps.OK,      // exit 80 is accepted
 		"updater-git-repos-1":      steps.Failed,  // exit 3
 		"updater-git-repos-2":      steps.OK,      // the failure above did not stop it
-		"updater-dms-plugins-gate": steps.Skipped, // this dms does not know --all
+		"updater-dms-plugins-gate": steps.Skipped, // this dms has no per-plugin form
 		"updater-gh-extensions":    steps.OK,
 		"updater-hangs":            steps.Failed, // timed out
 	} {
@@ -99,6 +99,60 @@ func TestUpdaterStepsThroughTheDriver(t *testing.T) {
 	for _, bad := range []string{"SUDO_ASKPASS", "ZSH=", "password"} {
 		if strings.Contains(log, bad) {
 			t.Errorf("the log mentions %q:\n%s", bad, log)
+		}
+	}
+}
+
+// TestDMSPluginsPerPluginThroughTheDriver (#334): with a dms that has the
+// per-plugin form, the gate inserts one step per git plugin and a skipped row
+// for the hand-made one; the run has no failure, dms was started with
+// `plugins update alpha` only and never with --all.
+func TestDMSPluginsPerPluginThroughTheDriver(t *testing.T) {
+	bin, home := t.TempDir(), t.TempDir()
+	calls := filepath.Join(t.TempDir(), "calls")
+	dms := "#!/bin/sh\necho \"$@\" >> " + calls + "\ncase \"$*\" in *--help*) echo '  dms plugins update [plugin-id] [flags]';; *--all*) exit 9;; esac\n"
+	if err := os.WriteFile(filepath.Join(bin, "dms"), []byte(dms), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, d := range []string{"alpha/.git", "wallPicker"} {
+		if err := os.MkdirAll(filepath.Join(home, ".config/DankMaterialShell/plugins", d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := actions.Env{Updaters: &actions.UpdaterSource{
+		Detect: func() updaters.DetectEnv {
+			return updaters.DetectEnv{Path: bin, Home: home, Getenv: func(string) string { return "" }, Stat: os.Stat}
+		},
+		Config: func() (updaters.Config, error) { return updaters.Config{}, nil },
+	}}
+	ups := append([]steps.Step{shStep(steps.IDUpdate, "true")}, actions.UpdaterSteps(env)...)
+	r := newRig(t, engine.Options{}, Deps{KillGrace: 200 * time.Millisecond}, actions.Action{ID: "q", Label: "q",
+		Steps: func(actions.Env) []steps.Step { return ups }})
+	dones := stepDones(r.run("q", yes))
+	for id, want := range map[string]steps.Status{
+		"updater-dms-plugins-gate": steps.OK,
+		"updater-dms-plugins-1":    steps.OK,      // alpha
+		"updater-dms-plugins-2":    steps.Skipped, // wallPicker, left alone
+	} {
+		if got := dones[id]; got.Status != want {
+			t.Errorf("%s: %+v, want %v (all: %v)", id, got, want, dones)
+		}
+	}
+	got, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "plugins update --help\nplugins update alpha\n" {
+		t.Errorf("dms was started with:\n%s", got)
+	}
+	log, err := r.log.Read(logstore.Update)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"OK: DMS plugins (alpha) updated", "SKIP: DMS plugins (wallPicker) updated", "a local plugin (not a git checkout), left alone"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log lacks %q:\n%s", want, log)
 		}
 	}
 }

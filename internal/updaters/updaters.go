@@ -64,6 +64,9 @@ type Cmd struct {
 	// Label tells the Cmds of one Spec apart in the checklist (git-repos:
 	// the repository's path). Empty for a Spec with one Cmd.
 	Label string
+	// Skip, set on a Cmd with no Argv, is a row that shows a reason and runs
+	// nothing (a DMS plugin that is not a git checkout). It never fails.
+	Skip string
 }
 
 // OK reports whether exit code c counts as success.

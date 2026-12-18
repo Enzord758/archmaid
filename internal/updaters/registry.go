@@ -53,14 +53,16 @@ var Registry = []Spec{
 	},
 	{
 		ID: "dms-plugins", Title: "DMS plugins", Category: "Desktop",
-		Detect: []Rule{Bin("dms")},
-		// topgrade skips unless `dms plugins update --help` mentions --all
-		// (older dms lacked it).
-		Gate: &Gate{Argv: []string{"dms", "plugins", "update", "--help"}, Pred: Pred{StdoutHas: "--all"}},
-		Cmds: []Cmd{{Argv: []string{"dms", "plugins", "update", "--all"}, Timeout: DefaultTimeout}},
+		Detect: []Rule{Bin("dms"), Hook("a git-checkout plugin in the DMS plugins folder", dmsPluginsDetect)},
+		// One `dms plugins update <id>` per plugin (dmsplugins.go): --all stops
+		// at a hand-made plugin ("repository does not exist"). The Gate proves
+		// the installed dms has the per-plugin form: cobra prints the Use
+		// string "update [plugin-id]" in the usage line.
+		Gate:  &Gate{Argv: []string{"dms", "plugins", "update", "--help"}, Pred: Pred{StdoutHas: "dms plugins update [plugin-id]"}},
+		Build: dmsPluginsBuild,
 		// Root None: plugins live under ~/.config/DankMaterialShell.
 		Root: RootNone, Net: true, Default: true, Risk: RiskMedium,
-		Verified: "T/src/steps/os/linux.rs:1077-1094; DMS v2.1.2 core/cmd/dms/commands_common.go:54,610-661",
+		Verified: "T/src/steps/os/linux.rs:1077-1094; DMS core/cmd/dms/commands_common.go (pluginsUpdateCmd: Use \"update [plugin-id]\"), core/internal/plugins/manager.go (resolve, updateFound), read 2026-12-18",
 	},
 	{
 		ID: "git-repos", Title: "Git repositories", Category: "Shell",
@@ -168,7 +170,9 @@ func Binaries() []string {
 	for _, s := range Registry {
 		if s.Build != nil {
 			for _, c := range s.Build(DetectEnv{Home: "/h"}, Config{GitRepos: []string{"/r"}}) {
-				add(c.Argv[0])
+				if len(c.Argv) > 0 {
+					add(c.Argv[0])
+				}
 			}
 		}
 	}

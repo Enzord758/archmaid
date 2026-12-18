@@ -30,11 +30,15 @@ import (
 //     rule; an in-process step could do none of that for a child;
 //   - a Spec with a Gate gets one in-process step in front ("updater-<id>-gate")
 //     that runs the probe (updaters.Gate, with its timeout) and, when it
-//     passes, puts the Cmd step right behind itself (Result.InsertNext); when
+//     passes, puts the Cmd steps right behind itself (Result.InsertNext, and
+//     InsertThen for a Spec with several: DMS plugins has one per plugin); when
 //     it does not, it ends Skipped with the Gate's reason (Result.Skip) and
 //     the Cmd step never exists. A Spec without a Gate has no extra row. The
 //     probe is the only thing that is a step of its own, so a skipped
 //     updater shows one row with its reason, a gated one that ran two;
+//   - a Cmd with no Argv and a Skip reason is a row that only says why
+//     nothing runs for it (a DMS plugin that is a local folder): Skipped, no
+//     process, no failure;
 //   - a failed updater ends its own step only: the engine goes on to the next
 //     (only Packages and AUR queues stop at the first failure).
 //
@@ -226,16 +230,14 @@ func specSteps(s updaters.Spec, cmds []updaters.Cmd, src *UpdaterSource) []steps
 		// an updater: refuse rather than start sudo without one.
 		return []steps.Step{skippedUpdater(s, "needs sudo, which updaters do not get")}
 	}
-	if (s.Gate != nil || s.Root == updaters.RootPolkit) && len(cmds) > 1 {
-		// A gate step can put one step behind itself (Result.InsertNext).
-		return []steps.Step{skippedUpdater(s, "a gate with several commands is not supported")}
-	}
 	var out []steps.Step
 	for i, c := range cmds {
 		out = append(out, cmdStep(s, c, i, len(cmds)))
 	}
 	if needTTY := s.Root == updaters.RootPolkit && src != nil && src.TTYHeld != nil; s.Gate != nil || needTTY {
-		out = []steps.Step{gateStep(s, out[0], src)}
+		// The gate puts every step of the Spec behind itself (InsertNext,
+		// InsertThen): one probe, however many commands.
+		out = []steps.Step{gateStep(s, out[0], out[1:], src)}
 	}
 	return out
 }
@@ -251,6 +253,9 @@ func skippedUpdater(s updaters.Spec, why string) steps.Step {
 // cmdStep is the Argv step of command i of n. A zero Timeout is the default
 // one: no updater runs unbounded.
 func cmdStep(s updaters.Spec, c updaters.Cmd, i, n int) steps.Step {
+	if len(c.Argv) == 0 && c.Skip != "" {
+		return skippedCmd(s, c, i, n)
+	}
 	title, label, fail := "Updating "+s.Title, s.Title+" updated", s.Title+" update failed"
 	if c.Label != "" {
 		title += " (" + c.Label + ")"
@@ -274,10 +279,27 @@ func cmdStep(s updaters.Spec, c updaters.Cmd, i, n int) steps.Step {
 	}
 }
 
+// skippedCmd is the row of a Cmd that only says why nothing runs for it
+// (Cmd.Skip): Skipped with the reason, no process, never a failure.
+func skippedCmd(s updaters.Spec, c updaters.Cmd, i, n int) steps.Step {
+	title := "Updating " + s.Title
+	label := s.Title
+	if c.Label != "" {
+		title += " (" + c.Label + ")"
+		label += " (" + c.Label + ")"
+	}
+	why := c.Skip
+	return steps.Step{
+		ID: updaterStepID(s, i, n), Title: title + "…", LogLabel: label + " updated",
+		Category: logstore.Update,
+		Run:      func(context.Context, steps.Env) steps.Result { return steps.Result{Skip: why} },
+	}
+}
+
 // gateStep probes s's Gate and, when it says run, puts next behind itself.
 // In a dry run it starts nothing: it lists the probe and assumes yes, so
 // the dry run shows the updater's argv.
-func gateStep(s updaters.Spec, next steps.Step, src *UpdaterSource) steps.Step {
+func gateStep(s updaters.Spec, next steps.Step, then []steps.Step, src *UpdaterSource) steps.Step {
 	var g updaters.Gate
 	if s.Gate != nil {
 		g = *s.Gate
@@ -293,13 +315,13 @@ func gateStep(s updaters.Spec, next steps.Step, src *UpdaterSource) steps.Step {
 				if needTTY && s.Gate == nil {
 					what = "would check that the terminal is held"
 				}
-				return steps.Result{Output: "[dry-run] " + what, InsertNext: &next}
+				return steps.Result{Output: "[dry-run] " + what, InsertNext: &next, InsertThen: then}
 			}
 			if needTTY && !src.TTYHeld() {
 				return steps.Result{Skip: "the terminal is not held, " + s.Title + " could ask for a password on it"}
 			}
 			if s.Gate == nil {
-				return steps.Result{Output: "the terminal is held: no password prompt can reach it", InsertNext: &next}
+				return steps.Result{Output: "the terminal is held: no password prompt can reach it", InsertNext: &next, InsertThen: then}
 			}
 			d := g.Timeout
 			if d <= 0 {
@@ -318,7 +340,7 @@ func gateStep(s updaters.Spec, next steps.Step, src *UpdaterSource) steps.Step {
 			if run, why := g.Eval(exit, out); !run {
 				return steps.Result{Skip: why}
 			}
-			return steps.Result{Output: name + ": ok", InsertNext: &next}
+			return steps.Result{Output: name + ": ok", InsertNext: &next, InsertThen: then}
 		},
 	}
 }
