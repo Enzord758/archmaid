@@ -195,15 +195,22 @@ func globalDirCheck(f ownerFS, tool, hint string) func(string) (bool, string) {
 		if uid < 0 {
 			uid = os.Geteuid()
 		}
-		real, fi, err := nearestExisting(f, filepath.Clean(dir))
+		real, at, fi, err := nearestExisting(f, filepath.Clean(dir))
 		if err != nil {
 			return false, fmt.Sprintf("global %s dir %s cannot be checked: %v", tool, dir, err)
 		}
+		// linked: the path (or a part of it that exists) leads somewhere else.
+		// Then a set-a-prefix hint is wrong: the prefix is set, and a link
+		// points it at a place that is not the user's.
+		linked := real != at
 		note := ""
-		if real != dir {
+		if real != dir && !linked {
 			note = " (resolved: " + real + ")"
 		}
 		if real == "/usr" || strings.HasPrefix(real, "/usr/") {
+			if linked {
+				return false, fmt.Sprintf("global %s dir %s is a link to %s (root's); point it at a folder you own", tool, dir, real)
+			}
 			return false, fmt.Sprintf("global %s dir %s is under /usr, root's; %s to let archmaid update it%s", tool, dir, hint, note)
 		}
 		owner, ok := f.Owner(real, fi)
@@ -215,6 +222,9 @@ func globalDirCheck(f ownerFS, tool, hint string) func(string) (bool, string) {
 			if owner == 0 {
 				who = "root"
 			}
+			if linked {
+				return false, fmt.Sprintf("global %s dir %s is a link to %s (owned by %s); point it at a folder you own", tool, dir, real, who)
+			}
 			return false, fmt.Sprintf("global %s dir %s is owned by %s; %s to let archmaid update it%s", tool, dir, who, hint, note)
 		}
 		if !fi.IsDir() || fi.Mode().Perm()&0o200 == 0 {
@@ -224,31 +234,31 @@ func globalDirCheck(f ownerFS, tool, hint string) func(string) (bool, string) {
 	}
 }
 
-// nearestExisting resolves p's symlinks and returns the resolved path and its
-// stat, walking up to the nearest parent that exists. A symlink that leads
+// nearestExisting resolves p's symlinks and returns the resolved path, the
+// existing path it resolved (p or a parent of it) and its stat, walking up to the nearest parent that exists. A symlink that leads
 // nowhere is an error, not a reason to look at its parent.
-func nearestExisting(f ownerFS, p string) (string, fs.FileInfo, error) {
+func nearestExisting(f ownerFS, p string) (string, string, fs.FileInfo, error) {
 	for {
 		fi, err := f.Lstat(p)
 		switch {
 		case err == nil:
 			real, err := f.Eval(p)
 			if err != nil {
-				return "", nil, err
+				return "", "", nil, err
 			}
 			fi, err = f.Lstat(real)
 			if err != nil {
-				return "", nil, err
+				return "", "", nil, err
 			}
-			return real, fi, nil
+			return real, p, fi, nil
 		case errors.Is(err, fs.ErrNotExist):
 			parent := filepath.Dir(p)
 			if parent == p {
-				return "", nil, err
+				return "", "", nil, err
 			}
 			p = parent
 		default:
-			return "", nil, err
+			return "", "", nil, err
 		}
 	}
 }

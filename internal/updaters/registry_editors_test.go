@@ -143,7 +143,7 @@ func TestGlobalDirCheck(t *testing.T) {
 		{"user-owned, not created yet", filepath.Join(mine, "lib", "a", "b", "node_modules"), true, ""},
 		{"root-owned", filepath.Join(theirs, "lib", "node_modules") + "\n", false, "is owned by root; set a user prefix (npm config set prefix ~/.local) to let archmaid update it"},
 		{"root-owned, not created yet", filepath.Join(theirs, "lib", "new", "node_modules"), false, "owned by root"},
-		{"symlink to a root-owned dir reported user-owned", filepath.Join(mine, "lib", "link") + "\n", false, "is owned by root; set a user prefix (npm config set prefix ~/.local) to let archmaid update it (resolved: " + filepath.Join(theirs, "lib", "node_modules") + ")"},
+		{"symlink to a root-owned dir reported user-owned", filepath.Join(mine, "lib", "link") + "\n", false, "is a link to " + filepath.Join(theirs, "lib", "node_modules") + " (owned by root); point it at a folder you own"},
 		{"below the symlink", filepath.Join(mine, "lib", "link", "pkg"), false, "owned by root"},
 		{"dangling symlink", filepath.Join(mine, "lib", "dangling"), false, "cannot be checked"},
 		{"a parent that is the user's", filepath.Join(base, "mine") + "\n", true, ""},
@@ -176,8 +176,24 @@ func TestGlobalDirCheck(t *testing.T) {
 		t.Errorf("/usr: run=%v %q", run, why)
 	}
 	os.Symlink("/usr/lib", filepath.Join(mine, "usrlink"))
-	if run, why := globalDirCheck(usr, "npm", "h")(filepath.Join(mine, "usrlink", "node_modules")); run || !strings.Contains(why, "under /usr") {
-		t.Errorf("symlink into /usr: run=%v %q", run, why)
+	// The advice differs: the prefix is set, a link leads out of the user's
+	// tree, so no set-a-prefix hint (#339). A plain /usr path keeps it.
+	for _, tool := range []string{"npm", "pnpm"} {
+		run, why := globalDirCheck(usr, tool, "HINT")(filepath.Join(mine, "usrlink", "node_modules"))
+		want := "global " + tool + " dir " + filepath.Join(mine, "usrlink", "node_modules") + " is a link to /usr/lib (root's); point it at a folder you own"
+		if run || why != want {
+			t.Errorf("symlink into /usr: run=%v %q, want %q", run, why, want)
+		}
+		if _, why := globalDirCheck(usr, tool, "HINT")("/usr/lib/node_modules"); !strings.Contains(why, "under /usr, root's; HINT to let archmaid") {
+			t.Errorf("plain /usr lost its hint: %q", why)
+		}
+	}
+	// A link to a directory of another owner: the same wording, with the owner.
+	os.Mkdir(filepath.Join(mine, "otherdir"), 0o755)
+	os.Symlink(filepath.Join(mine, "otherdir"), filepath.Join(mine, "otherlink"))
+	oth := owners(me, map[string]int{filepath.Join(mine, "otherdir"): 0})
+	if _, why := globalDirCheck(oth, "npm", "HINT")(filepath.Join(mine, "otherlink")); !strings.Contains(why, "is a link to ") || !strings.Contains(why, "owned by root") || strings.Contains(why, "HINT") {
+		t.Errorf("link to a root-owned dir: %q", why)
 	}
 }
 
@@ -193,7 +209,7 @@ func TestGlobalDirCheckRealOwner(t *testing.T) {
 	}
 	link := filepath.Join(d, "to-usr")
 	os.Symlink("/usr/lib", link)
-	if run, why := check(filepath.Join(link, "node_modules")); run || !strings.Contains(why, "/usr") {
+	if run, why := check(filepath.Join(link, "node_modules")); run || !strings.Contains(why, "is a link to /usr/lib (root's); point it at a folder you own") || strings.Contains(why, "set a user prefix") {
 		t.Errorf("symlink to /usr/lib: run=%v %q", run, why)
 	}
 	// A root-owned directory outside /usr (the filesystem root is on any
