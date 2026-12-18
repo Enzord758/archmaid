@@ -462,7 +462,7 @@ if want update-updaters-fail; then
 		SHIM_EXIT_alpha_up=3 SHIM_OUT_alpha_up=alpha-broke SHIM_ASKS=beta-up
 	in_order "$SHIM_LOG" update-updaters-fail "^yay -Syu " "^alpha-up one$" "^beta-up two$"
 	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-updaters-fail: no update.log"
-	need "$UL" "FAIL: Alpha tool updated" "update-updaters-fail: Alpha's failure is not recorded"
+	need "$UL" "FAIL: Alpha tool update failed" "update-updaters-fail: Alpha's failure is not recorded"
 	need "$UL" "OK: Beta tool updated" "update-updaters-fail: Beta did not run after Alpha failed"
 	need "$STATE_DIR/last-run.json" '"outcome": *"(failed|partial)"' "update-updaters-fail: the run is not marked as failed"
 	echo "PASS: a failing updater failed alone; the next one ran, and the asking one got no answer"
@@ -477,7 +477,7 @@ if want update-updaters-timeout; then
 	REAL_RUN=1 run_tape update-updaters-timeout ARCHMAID_UPDATERS=on SHIM_UPDATERS=alpha-up,beta-up SHIM_SLEEP_alpha_up=30
 	in_order "$SHIM_LOG" update-updaters-timeout "^yay -Syu " "^alpha-up one$" "^beta-up two$"
 	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-updaters-timeout: no update.log"
-	need "$UL" "FAIL: Alpha tool updated" "update-updaters-timeout: the hung updater is not a failure"
+	need "$UL" "FAIL: Alpha tool update failed" "update-updaters-timeout: the hung updater is not a failure"
 	# The shim sleeps 30 s: only the Timeout (2 s) ends the step within the run's
 	# few seconds (the run took under 10 s, and one step failed).
 	need "$TXT" "Summary +· +took [0-9] s +· .* 1 failed" "update-updaters-timeout: the run did not end within seconds with one failed step"
