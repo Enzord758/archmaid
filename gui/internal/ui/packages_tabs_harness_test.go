@@ -77,6 +77,7 @@ func pkgStatus(c *covEnv) {
 			c.feed(engine.PhaseChanged{Phase: engine.PhaseDiscovering, Busy: "Checking the packages…"})
 			c.ok(strings.Contains(w.status.Text(), "Checking the packages"), "while checking the status is %q", w.status.Text())
 			_ = p.ctl.Now(firefox, pkgview.ModeInstall)
+			pkgAwaitSheet(p)
 		},
 		func() { p.ctl.Handle(pkgview.Preview{Prompt: 1, Plan: repoPlanFor("firefox")}) },
 		func() {

@@ -125,6 +125,7 @@ func pkgLive(c *covEnv) {
 		func() { // B7: the sheet says what happens with the kept password
 			paru := e.aur.info["paru-bin"]
 			c.ok(p.ctl.Now(paru, pkgview.ModeInstall) == nil, "Now")
+			pkgAwaitSheet(p)
 			w.current = actions.IDPackages
 			w.setBusy(true) // the window's own part of startPackages
 		},
@@ -145,6 +146,7 @@ func pkgLive(c *covEnv) {
 			c.ok(p.sheet == nil, "the sheet stays up after Cancel")
 			w.drvDry = true
 			c.ok(p.ctl.Now(e.aur.info["paru-bin"], pkgview.ModeInstall) == nil, "Now")
+			pkgAwaitSheet(p)
 		},
 		func() {
 			p.ctl.Handle(pkgview.Preview{Prompt: 3, Plan: aurPlanForLive()})
