@@ -128,27 +128,35 @@ func (d *Driver) cancelPrefetch(name string) {
 	d.goRun(func() { <-p.Done() })
 }
 
-// setKeepAlive turns the sudo ticket refresh on or off.
+// setKeepAlive turns the sudo ticket refresh on or off. Off waits for the
+// refresh to be over: its context is cancelled, so a `sudo -n -v` in flight
+// is killed, and none runs after this returns. Without that, one that was
+// running when the ticket was dropped could write it back.
 func (d *Driver) setKeepAlive(on bool) {
 	switch {
 	case on && d.keepAlive == nil:
 		off := make(chan struct{})
-		d.keepAlive = off
-		d.goRun(func() { d.refresh(off) })
+		done := make(chan struct{})
+		ctx, cancel := context.WithCancel(d.root)
+		d.keepAlive, d.keepAliveDone = off, done
+		d.keepAliveCancel = cancel
+		d.goRun(func() { defer close(done); d.refresh(ctx, off) })
 	case !on && d.keepAlive != nil:
 		close(d.keepAlive)
-		d.keepAlive = nil
+		d.keepAliveCancel()
+		<-d.keepAliveDone
+		d.keepAlive, d.keepAliveDone, d.keepAliveCancel = nil, nil, nil
 	}
 }
 
 // refresh extends the ticket every KeepAliveEvery until off closes.
-func (d *Driver) refresh(off <-chan struct{}) {
+func (d *Driver) refresh(ctx context.Context, off <-chan struct{}) {
 	t := time.NewTicker(d.cfg.KeepAliveEvery)
 	defer t.Stop()
 	for {
 		select {
 		case <-t.C:
-			d.cfg.Priv.Refresh(d.root)
+			d.cfg.Priv.Refresh(ctx)
 		case <-off:
 			return
 		case <-d.stop:

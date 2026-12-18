@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -267,5 +268,47 @@ func TestRootStepAfterTheDropIsRefused(t *testing.T) {
 	}
 	if dones["user"].Status != steps.OK {
 		t.Errorf("user: %+v", dones["user"])
+	}
+}
+
+// slowRefreshPriv is a Priv whose keep-alive Refresh is slow (a sudo -v that
+// takes its time) and honours its context, counting the ones in flight.
+type slowRefreshPriv struct {
+	fakePriv
+	inflight atomic.Int32
+}
+
+func (p *slowRefreshPriv) Refresh(ctx context.Context) {
+	p.inflight.Add(1)
+	defer p.inflight.Add(-1)
+	p.fakePriv.Refresh(ctx)
+	select {
+	case <-ctx.Done():
+	case <-time.After(3 * time.Second):
+	}
+}
+
+// TestDropWaitsForTheKeepAliveRefresh: a keep-alive `sudo -n -v` that is still
+// running when the drop step starts could write the ticket back after
+// `sudo -k` removed it. The drop therefore stops the keep-alive for good
+// first: the Refresh in flight is cancelled and has returned before
+// `sudo -k` runs.
+func TestDropWaitsForTheKeepAliveRefresh(t *testing.T) {
+	p := &slowRefreshPriv{fakePriv: fakePriv{cached: true, password: "good"}}
+	var atDrop atomic.Int32
+	atDrop.Store(-1)
+	root := shStep("root", "sleep 0.3")
+	root.NeedsPriv = true
+	drop := steps.Step{ID: steps.IDDropTicket, Title: "dropping…", LogLabel: "dropped",
+		Run: func(context.Context, steps.Env) steps.Result { return steps.Result{} }}
+	r := newRig(t, engine.Options{}, Deps{Priv: p, KeepAliveEvery: 5 * time.Millisecond,
+		DropTicket: func(context.Context) error { atDrop.Store(p.inflight.Load()); return nil }},
+		action("q", root, drop))
+	r.run("q", yes)
+	if p.refreshes.Load() == 0 {
+		t.Fatal("the keep-alive never refreshed: the test proves nothing")
+	}
+	if n := atDrop.Load(); n != 0 {
+		t.Errorf("%d keep-alive Refresh calls were still running when sudo -k ran (-1: it never ran)", n)
 	}
 }

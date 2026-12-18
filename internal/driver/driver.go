@@ -238,6 +238,10 @@ type Driver struct {
 	keepOffWhy string                  // why the kept password was turned off, for the prompt (NeedsPassword.KeepOff)
 	askedBy    map[sudoKey]bool        // sudo processes that asked this run
 	keepAlive  chan struct{}           // closed to stop the refresh; nil when off
+	// keepAliveDone is closed when the refresh goroutine has returned;
+	// keepAliveCancel cancels the Refresh in flight (setKeepAlive).
+	keepAliveDone   chan struct{}
+	keepAliveCancel context.CancelFunc
 }
 
 // msg is what reaches the loop besides Commands: an Input, or an askpass
