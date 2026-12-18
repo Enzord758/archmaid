@@ -1,9 +1,12 @@
 package updaters_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 
 	. "github.com/Enzord758/archmaid/internal/updaters"
@@ -172,5 +175,103 @@ func TestAURHelperValidate(t *testing.T) {
 	}
 	if c, err := Load(p); err == nil || c.AURHelper != "" {
 		t.Errorf("Load of a bad aur_helper: %+v %v", c, err)
+	}
+}
+
+// TestSaveReplacesASymlinkAndNeverFollowsIt: the file is replaced by rename,
+// so a symlink at the target is replaced, not written through, and the file
+// it pointed at is untouched; the new file is 0600 whatever the umask.
+func TestSaveReplacesASymlinkAndNeverFollowsIt(t *testing.T) {
+	dir := t.TempDir()
+	victim := filepath.Join(dir, "victim")
+	if err := os.WriteFile(victim, []byte("keep me"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "updaters.json")
+	if err := os.Symlink(victim, p); err != nil {
+		t.Fatal(err)
+	}
+	old := syscall.Umask(0)
+	defer syscall.Umask(old)
+	if err := Save(p, Config{Disabled: []string{"x"}}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(victim); string(b) != "keep me" {
+		t.Errorf("Save wrote through the symlink: %q", b)
+	}
+	fi, err := os.Lstat(p)
+	if err != nil || fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm() != 0o600 {
+		t.Errorf("target after Save: %v %v", fi, err)
+	}
+}
+
+// TestConcurrentSavesNeverCorrupt: the TUI and the GUI save at the same time;
+// the last rename wins and every read, during and after, is one whole config.
+func TestConcurrentSavesNeverCorrupt(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "archmaid", "updaters.json")
+	var wg sync.WaitGroup
+	stop := make(chan struct{})
+	bad := make(chan error, 1)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if _, err := Load(p); err != nil {
+				select {
+				case bad <- err:
+				default:
+				}
+			}
+		}
+	}()
+	for w := 0; w < 6; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 40; i++ {
+				c := Config{Disabled: []string{fmt.Sprintf("w%d", w), fmt.Sprintf("i%d", i)}, GitRepos: []string{"/r/" + strings.Repeat("x", 200)}}
+				if err := Save(p, c); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(stop)
+	select {
+	case err := <-bad:
+		t.Errorf("a read saw a broken file: %v", err)
+	default:
+	}
+	c, err := Load(p)
+	if err != nil || len(c.Disabled) != 2 {
+		t.Errorf("final: %+v %v", c, err)
+	}
+	if es, _ := os.ReadDir(filepath.Dir(p)); len(es) != 1 {
+		t.Errorf("temp files left: %v", es)
+	}
+}
+
+// TestGitRepoPathsCannotBeOptions: a repo is passed to `git -C <path>`; only an
+// absolute path or ~/... is accepted, so no path can start with "-".
+func TestGitRepoPathsCannotBeOptions(t *testing.T) {
+	for _, r := range []string{"-x", "--upload-pack=touch /x", "-C", "", "~", "~user/x", "repo", "$HOME/x", "./x"} {
+		if err := (Config{GitRepos: []string{r}}).Validate(); err == nil {
+			t.Errorf("git_repos %q accepted", r)
+		}
+	}
+	for _, r := range []string{"/a", "~/b", "/-x"} {
+		if err := (Config{GitRepos: []string{r}}).Validate(); err != nil {
+			t.Errorf("git_repos %q: %v", r, err)
+		}
+	}
+	// ~/ expands to the home folder, which is absolute
+	e := DetectEnv{Home: "/home/u", Getenv: func(string) string { return "" }}
+	if got := e.Expand("~/-x"); got != "/home/u/-x" {
+		t.Errorf("Expand = %q", got)
 	}
 }
