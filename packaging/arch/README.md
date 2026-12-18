@@ -88,7 +88,7 @@ updater ids (`flatpak-user`, `flatpak-system`, `oh-my-zsh`, `dms-plugins`,
 or a custom id); `git_repos` are absolute paths
 or start with `~/`; a `custom` entry is an `id` (lower-case words joined by
 `-`), an `argv` list (never a shell string, never `sudo`, `su`, `pkexec`,
-`doas` or `run0`) and optionally `title`, `detect_bin` and a `timeout` such as
+`doas` or `run0`; an `id` equal to a built-in's replaces that built-in) and optionally `title`, `detect_bin` and a `timeout` such as
 `"5m"`. A file with an unknown key or a bad value is refused as a whole: the
 update still runs, the updaters are skipped with a visible row. The full
 description is in the project README, "Updaters".

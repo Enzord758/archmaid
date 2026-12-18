@@ -178,7 +178,8 @@ can also write by hand. All keys are optional:
   updaters that ship off (`cargo-update` and `mise` do).
 - `git_repos`: absolute paths or paths starting with `~/`.
 - `custom`: your own updaters. `id` is lower-case words joined by `-`, and
-  must not be a built-in id; `argv` is the program and its arguments, never a
+  may be a built-in's id, and then it replaces that built-in (it runs instead,
+  once, in its place, shown as "custom · replaces built-in"); `argv` is the program and its arguments, never a
   shell string (`sh -c` is refused, and so are `sudo`, `su`, `pkexec`, `doas`
   and `run0`); `title` is what the run shows; `detect_bin` (a bare name) is
   what must be on `PATH` for it to show up, `argv[0]` by default; `timeout`
