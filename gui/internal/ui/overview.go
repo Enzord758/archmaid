@@ -232,6 +232,27 @@ func (w *Window) fillHeroPlan(preview overview.Preview, ok bool) {
 	}
 }
 
+// refreshHeroPlan redraws the hero's plan and kicker from the plan as it is
+// now: the queue reads updaters.json and looks for the tools each time it is
+// built, so the list after Settings changed it (a switch, a repository, a
+// Rescan) must be built again, or it keeps the old updaters until a restart
+// (#333). Its visibility is left to the breakpoint.
+func (w *Window) refreshHeroPlan() {
+	if w.heroSteps == nil || w.closed {
+		return
+	}
+	preview, ok := w.planPreview(actions.IDFullCleanup)
+	w.kickerText = [2]string{heroKicker(preview, ok, false), heroKicker(preview, ok, true)}
+	if w.heroKicker != nil {
+		i := 0
+		if w.narrow {
+			i = 1
+		}
+		w.heroKicker.SetText(w.kickerText[i])
+	}
+	w.fillHeroPlan(preview, ok)
+}
+
 // heroKicker is the hero's kicker (spec 1.11). Narrow, it doesn't fit one
 // line, so it breaks at its second separator instead of before its last
 // word or two.

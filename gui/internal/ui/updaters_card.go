@@ -83,6 +83,7 @@ func (w *Window) scanUpdaters() {
 			u.list = settings.BuildUpdaterList(found)
 			u.rescan.SetSensitive(true)
 			w.renderUpdaters()
+			w.refreshHeroPlan()
 		})
 	}()
 }
@@ -190,6 +191,7 @@ func (w *Window) toggleUpdater(r settings.UpdaterRow, row *adw.SwitchRow) {
 		return
 	}
 	u.cfg = next
+	w.refreshHeroPlan()
 }
 
 // reposBox is the git-repos updater's repositories, each with Remove, and
@@ -245,7 +247,9 @@ func (w *Window) addRepo() {
 	})
 }
 
-// changeRepos saves next and redraws; a failed save leaves the list as it
+// changeRepos saves next and runs discovery again, as Rescan does (the
+// git-repos updater is detected only while a repository is listed, so its
+// switch comes or goes with the list); a failed save leaves the list as it
 // was and says why.
 func (w *Window) changeRepos(next updaters.Config) {
 	u := w.set.upd
@@ -258,4 +262,5 @@ func (w *Window) changeRepos(next updaters.Config) {
 	}
 	u.cfg = next
 	w.renderUpdaters()
+	w.scanUpdaters()
 }

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -8,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Enzord758/archmaid/internal/actions"
+	"github.com/Enzord758/archmaid/internal/downloads"
+	"github.com/Enzord758/archmaid/internal/steps"
 	"github.com/Enzord758/archmaid/internal/updaters"
 )
 
@@ -41,6 +45,25 @@ func updatersFake(o *Options, _ *report) {
 			},
 		}
 	}
+	// An Env the Overview can plan from (#333): the hero's plan is built
+	// from the same fake machine and the same updaters.json as the card.
+	o.Engine.Env = actions.Env{
+		AuditStep:       func() steps.Step { return steps.Step{ID: steps.IDAURAudit, Title: "Auditing AUR packages…"} },
+		AuditReport:     func(context.Context) actions.Discovery { return actions.Notice{} },
+		Downloads:       func() downloads.Options { return downloads.Options{} },
+		DeleteDownloads: func(downloads.Plan) func(context.Context, steps.Env) steps.Result { return nil },
+		LookPath:        func(string) (string, error) { return "", fs.ErrNotExist },
+		Updaters: &actions.UpdaterSource{
+			Detect: o.UpdatersEnv,
+			Config: func() (updaters.Config, error) { return updaters.Load(updatersFile()) },
+		},
+	}
+}
+
+// heroPlan is the Overview's Full Cleanup plan as drawn, its step titles
+// joined.
+func heroPlan(w *Window) string {
+	return strings.Join(labelsUnder(&w.heroSteps.Widget), "|")
 }
 
 // updatersMachine makes the fake machine: flatpak (user and system
@@ -136,13 +159,18 @@ func covUpdaters(c *covEnv) {
 			}
 			c.ok(!u.open, "the Not installed group starts open")
 			c.ok(!u.banner.IsVisible(), "a banner for a good file: %q", u.banner.Text())
+			// the Overview's plan lists what is on (#333)
+			plan := heroPlan(w)
+			c.ok(strings.Contains(plan, "Flatpak user apps") && !strings.Contains(plan, "DMS plugins"), "the hero plan at the start: %s", plan)
 		}},
 		when{run: func() { // switches save at once, and back
 			u.sw["dms-plugins"].SetActive(true)
 			c.ok(!slices.Contains(load().Disabled, "dms-plugins"), "dms-plugins still disabled: %v", load().Disabled)
+			c.ok(strings.Contains(heroPlan(w), "DMS plugins"), "the hero plan lacks DMS plugins after its switch: %s", heroPlan(w))
 			u.sw["flatpak-user"].SetActive(false)
 			cfg := load()
 			c.ok(slices.Equal(cfg.Disabled, []string{"flatpak-user"}) && len(cfg.Custom) == 1, "file after the toggles: %+v", cfg)
+			c.ok(!strings.Contains(heroPlan(w), "Flatpak user apps"), "the hero plan keeps Flatpak user apps after its switch: %s", heroPlan(w))
 		}},
 		when{run: func() { // Add repository…: the folder dialog's answer is saved
 			c.ok(u.add != nil && u.add.Sensitive(), "no Add repository button")
@@ -151,14 +179,32 @@ func covUpdaters(c *covEnv) {
 			c.ok(u.repoRm[repo] != nil, "no Remove for %s", repo)
 			u.add.Emit("clicked") // the same folder again
 			c.ok(len(load().GitRepos) == 1 && strings.Contains(strings.Join(w.toasted, "|"), "already"), "a duplicate: %v %q", load().GitRepos, w.toasted)
-			u.rescan.Emit("clicked")
 		}},
+		// Adding runs discovery again by itself, as Rescan does (#333).
 		when{ready: waitScans(2), run: func() { // git-repos is detected once a repo is listed
 			c.ok(u.sw["git-repos"] != nil && u.sw["git-repos"].Active(), "git-repos is not on after a repo was added")
+			c.ok(strings.Contains(heroPlan(w), "Git repositories"), "the hero plan lacks the repository after Add: %s", heroPlan(w))
 			u.repoRm[repo].Emit("clicked")
 			c.ok(len(load().GitRepos) == 0, "repo not removed: %v", load().GitRepos)
 			raw, _ := os.ReadFile(updatersFile())
 			c.ok(!strings.Contains(string(raw), "git_repos"), "an empty list is written: %s", raw)
+		}},
+		// Removing the last repository drops the git-repos switch at once,
+		// as the TUI does, with no Rescan (#333).
+		when{ready: waitScans(3), run: func() {
+			c.ok(u.sw["git-repos"] == nil, "git-repos is still shown after its last repository was removed")
+			c.ok(!strings.Contains(heroPlan(w), "Git repositories"), "the hero plan keeps the repository after Remove: %s", heroPlan(w))
+			// updaters.json edited by hand, then Rescan: the plan follows
+			cfg := load()
+			cfg.Disabled = append(cfg.Disabled, "dms-plugins")
+			if err := updaters.Save(updatersFile(), cfg); err != nil {
+				c.fail("%v", err)
+			}
+			c.ok(strings.Contains(heroPlan(w), "DMS plugins"), "the plan changed before the Rescan: %s", heroPlan(w))
+			u.rescan.Emit("clicked")
+		}},
+		when{ready: waitScans(4), run: func() {
+			c.ok(!strings.Contains(heroPlan(w), "DMS plugins"), "the hero plan keeps DMS plugins after a Rescan: %s", heroPlan(w))
 		}},
 		when{run: func() { // a failed save: a toast, the switch goes back
 			dir := filepath.Dir(updatersFile())
