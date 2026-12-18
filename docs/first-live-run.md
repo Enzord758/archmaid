@@ -342,7 +342,7 @@ same file ended "2 failed" with the other updaters green.
 
 ## The screenshot
 
-`docs/wiki-draft/images/update-news.png`: the GUI's Update system confirm with
+the wiki's `images/update-news.png`: the GUI's Update system confirm with
 the Arch news post at the top ("NEWS Read before updating", "Delays in
 onboarding", "archlinux.org - posted 9 d ago - after your last update", "Open
 on archlinux.org"), above "6 steps, in this order" and the Cancel and Proceed

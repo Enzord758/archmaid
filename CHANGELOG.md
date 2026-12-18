@@ -2,7 +2,7 @@
 
 All notable changes to archmaid are recorded here, in the style of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each bullet ends with
-the commit or issue that made the change; the ranges are `5585358..v0.1.0-beta` (554 commits, tip 4fdc62b) `v0.1.0-beta..v0.1.1-beta` (31 commits, tip 3af0f37 before the release notes), `v0.1.1-beta..v0.1.2-beta`, `v0.1.2-beta..v0.2.0-beta` (9 commits, tip 508bf63 before the release notes) `v0.2.0-beta..v0.2.1-beta` (33 commits, tip ae47482 before the release notes), `v0.2.1-beta..v0.3.0-beta` (6 commits, tip 3952cc5 before the release notes), `v0.3.0-beta..v0.3.1-beta` and `v0.3.1-beta..v0.4.0-beta` (10 commits besides the release notes, tip ae61e00), `v0.4.0-beta..v0.4.1-beta`, `v0.4.1-beta..v0.5.0-beta`, `v0.5.0-beta..v0.5.1-beta`, `v0.5.1-beta..v0.5.2-beta`, `v0.5.2-beta..v0.6.0-beta`, `v0.6.0-beta..v0.6.1-beta`, `v0.6.1-beta..v0.7.0-beta`, `v0.7.0-beta..v0.7.1-beta`, `v0.7.1-beta..v0.8.0-beta`, `v0.8.0-beta..v0.8.1-beta`, `v0.8.1-beta..v1.0.0`, `v1.0.0..v1.0.1`, `v1.0.1..v1.0.2` and `v1.0.2..v1.0.3`.
+the commit or issue that made the change; the ranges are `5585358..v0.1.0-beta` (554 commits, tip 4fdc62b) `v0.1.0-beta..v0.1.1-beta` (31 commits, tip 3af0f37 before the release notes), `v0.1.1-beta..v0.1.2-beta`, `v0.1.2-beta..v0.2.0-beta` (9 commits, tip 508bf63 before the release notes) `v0.2.0-beta..v0.2.1-beta` (33 commits, tip ae47482 before the release notes), `v0.2.1-beta..v0.3.0-beta` (6 commits, tip 3952cc5 before the release notes), `v0.3.0-beta..v0.3.1-beta` and `v0.3.1-beta..v0.4.0-beta` (10 commits besides the release notes, tip ae61e00), `v0.4.0-beta..v0.4.1-beta`, `v0.4.1-beta..v0.5.0-beta`, `v0.5.0-beta..v0.5.1-beta`, `v0.5.1-beta..v0.5.2-beta`, `v0.5.2-beta..v0.6.0-beta`, `v0.6.0-beta..v0.6.1-beta`, `v0.6.1-beta..v0.7.0-beta`, `v0.7.0-beta..v0.7.1-beta`, `v0.7.1-beta..v0.8.0-beta`, `v0.8.0-beta..v0.8.1-beta`, `v0.8.1-beta..v1.0.0`, `v1.0.0..v1.0.1`, `v1.0.1..v1.0.2`, `v1.0.2..v1.0.3` and `v1.0.3..v1.1.0`.
 
 ## Versions
 
@@ -35,9 +35,11 @@ If you have an old number, this is its new name:
 | 0.8.0-beta | 2.7.1 |
 | 0.8.1-beta | 2.8.0 |
 
-## [Unreleased]
+## [1.1.0] - 2026-12-18
 
 **topgrade is gone.** archmaid updates the system itself now, and runs the other updaters on your machine (Flatpak, Oh My Zsh, DMS plugins, git repositories, GitHub CLI extensions and your own commands) as you, after one root drop. You can uninstall the `topgrade` package: archmaid no longer runs it, reads its config or needs it (see "Moving from topgrade" below).
+
+It was all merged into `main` (= `refactor/p0`) and passed the local gate, the test VM CI (`run.sh ci`: core, e2e, gui, bench) and a live run in the test VM with real `yay -Syu` and `paru -Syu`.
 
 ### Added
 
