@@ -176,7 +176,7 @@ inherited, and with `-y` passes only the flag listed (`config.yes(step)`,
 
 | Id | Detect | Command (src) | Root | Prompt | Net | Risk | Here |
 |---|---|---|---|---|---|---|---|
-| `dms_plugins` | `dms`; probe `dms plugins update --help` must contain `--all` `L:1077` | `dms plugins update --all` | no | none | Y | on a failed pull DMS deletes and re-clones the plugin repo (#321) | yes |
+| `dms_plugins` | `dms`; probe `dms plugins update --help` must contain `--all` `L:1077` (archmaid: `dms plugins update [plugin-id]`, #334) | `dms plugins update --all` (archmaid: `dms plugins update <id>` per git plugin, a skipped row per local one, #334) | no | none | Y | on a failed pull DMS deletes and re-clones the plugin repo (#321) | yes |
 | `gnome_shell_extensions` | `gdbus` + `org.gnome.Shell.Extensions` among the session bus's activatable names `U:336` | `gdbus call --session --dest org.gnome.Shell.Extensions ... CheckForUpdates` (`U:364`), after a `ListActivatableNames` probe (`U:343`) | no | none | Y | low | gdbus, no GNOME Shell |
 | `cinnamon_spices` | `cinnamon-spice-updater` `L:1268` | `cinnamon-spice-updater --update-all` | no | none (guess) | Y | low | no |
 | `sera` | `sera` (KDE Plasma add-ons, `CHANGELOG`) `U:1155` | `sera upgrade` | no | none (guess) | Y | low | no |
@@ -575,7 +575,7 @@ path-detectable install is cheap; a probe, parsing or root is not).
 |---|---|
 | `flatpak-user`, `flatpak-system` | the most common non-pacman updater on Arch; two argv, `-y`, no root of its own |
 | `oh-my-zsh` | most common zsh framework; present here; `zsh $ZSH/tools/upgrade.sh`, exit 80 ok |
-| `dms-plugins` | the owner's desktop shell; present here; one argv + a `--help` Gate |
+| `dms-plugins` | the owner's desktop shell; present here; one argv per git plugin (not `--all`, #334) + a `--help` Gate |
 | `git-repos` | present here (`~/dotfiles`); `git pull --ff-only`; list is a config key; `GIT_TERMINAL_PROMPT=0` |
 | `rustup` | very common among Arch developers; one argv |
 | `cargo-update` | very common; needs `cargo-install-update`; long, opt-in default |

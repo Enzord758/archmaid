@@ -177,7 +177,7 @@ plugin clones, "DankMaterialShell's plugin manager clones plugin source ...
 at runtime"). The log shows three plugins updated and the system `archmaid`
 plugin skipped.
 
-**Can archmaid do it.** Yes as one `Argv`: `dms plugins update --all`, after the
+**Can archmaid do it.** (Changed in v1.1.1, #334: `--all` stops at the first plugin that fails, and a hand-made plugin with no `.git` fails with "repository does not exist", so archmaid runs `dms plugins update <id>` once per git plugin and shows one skipped row per local plugin; the Gate checks for the usage line `dms plugins update [plugin-id]`. What follows is the v1.1.0 plan.) Yes as one `Argv`: `dms plugins update --all`, after the
 same `--help` gate (or, simpler, just run it and treat "unknown flag" as a
 skip). No prompt: it is a plain cobra command with no reads from stdin that I
 saw (I read the update path only, not every command in the file; guess for the

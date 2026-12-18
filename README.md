@@ -117,7 +117,7 @@ have something to update. They run after the system update, as you:
 | `flatpak-user` | `flatpak update --user -y` | `flatpak`, an app or runtime installed for you |
 | `flatpak-system` | `flatpak update --system -y` (flatpak asks polkit itself; in the TUI it runs only while archmaid holds the terminal, so a password prompt can never land on it) | `flatpak`, a system app or runtime |
 | `oh-my-zsh` | `zsh ~/.oh-my-zsh/tools/upgrade.sh` (`$ZSH` if set) | `zsh` and Oh My Zsh's folder |
-| `dms-plugins` | `dms plugins update --all` | `dms`, a version that has `--all` |
+| `dms-plugins` | `dms plugins update <id>` once for each plugin in `~/.config/DankMaterialShell/plugins` that is a git checkout or has a `.meta` (a hand-made plugin is one skipped row, left alone: `--all` would stop at it) | `dms` with the per-plugin form, and at least one such plugin |
 | `git-repos` | `git -C <repo> pull --ff-only --recurse-submodules` for each repository you list (never asks for credentials) | `git`, repositories in `git_repos` |
 | `gh-extensions` | `gh extension upgrade --all` | `gh` and an extensions folder |
 
