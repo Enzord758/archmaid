@@ -294,6 +294,21 @@ func recentButton(p *pkgPage, name string) *gtk.Button {
 	return gtk.NewButton()
 }
 
+// pkgHold is what the step just run is waiting on: the steps after it do not
+// start until ready() holds (what is named in the failure when it never
+// does). Review re-reads the databases off the main thread first (#314), so
+// the sheet begins when that has posted back, not when Now returns.
+var pkgHold struct {
+	what  string
+	ready func() bool
+	since time.Time
+}
+
+// pkgAwaitSheet makes the next step wait for the sheet to have begun.
+func pkgAwaitSheet(p *pkgPage) {
+	pkgHold.what, pkgHold.ready, pkgHold.since = "the sheet", p.ctl.Sheet.Open, time.Now()
+}
+
 // pkgSeq runs the steps one after another, 40 ms apart, each after the
 // page has settled: no search or request on its way to the main loop and
 // no redraw pending. A run that can't settle in 5 s fails.
@@ -334,6 +349,18 @@ func pkgSeq(c *covEnv, steps ...func()) {
 		}
 		tries := 0
 		coreglib.TimeoutAdd(120, func() bool {
+			if h := pkgHold; h.ready != nil {
+				if !h.ready() {
+					if time.Since(h.since) > covWaitLimit {
+						pkgHold.ready = nil
+						c.fail("%s did not begin", h.what)
+						c.finish()
+						return false
+					}
+					return true
+				}
+				pkgHold.ready = nil
+			}
 			if !idle() {
 				if tries++; tries > 125 {
 					c.fail("step %d: the page never settled", i)
@@ -483,6 +510,7 @@ func pkgList(c *covEnv) {
 			c.ok(b != nil && b.(*gtk.Button).Sensitive(), "the install button should give the reason and offer to clear the list over a removal list")
 			// The review asks for a removal with the box: -Rns.
 			p.trayReview.Emit("clicked")
+			pkgAwaitSheet(p)
 		},
 		func() {
 			be := e.be
@@ -507,6 +535,7 @@ func pkgSheet(c *covEnv) {
 			if err := p.ctl.Now(firefox, pkgview.ModeInstall); err != nil {
 				c.fail("Now: %v", err)
 			}
+			pkgAwaitSheet(p)
 		},
 		func() { // planning
 			c.ok(p.sheet != nil && p.sheet.Heading() == "Install 1 package", "sheet is up: %v", p.sheet != nil)
@@ -564,6 +593,7 @@ func pkgSheet(c *covEnv) {
 			firefox, _ := e.cat.Lookup("firefox")
 			w.stack.SetVisibleChildName("packages")
 			_ = p.ctl.Now(firefox, pkgview.ModeInstall)
+			pkgAwaitSheet(p)
 		},
 		func() {
 			// Review re-reads the databases off the main thread first (#314):
@@ -602,6 +632,7 @@ func pkgAUR(c *covEnv) {
 			if err := p.ctl.Now(paru, pkgview.ModeInstall); err != nil {
 				c.fail("Now: %v", err)
 			}
+			pkgAwaitSheet(p)
 		},
 		func() {
 			plan := steps.PkgPlan{Targets: []string{"paru-bin"}, Hash: "sha256:" + strings.Repeat("d", 64), Rows: []steps.PkgRow{
@@ -736,7 +767,7 @@ func pkgRefused(c *covEnv) {
 	p := showPackages(c)
 	gvim, _ := e.cat.Lookup("gvim")
 	pkgSeq(c,
-		func() { _ = p.ctl.Now(gvim, pkgview.ModeInstall) },
+		func() { _ = p.ctl.Now(gvim, pkgview.ModeInstall); pkgAwaitSheet(p) },
 		func() {
 			p.ctl.Handle(pkgview.Refused{Refusal: &steps.PkgRefusal{Reason: steps.RefuseConflict, Names: []string{"vim"}}})
 			p.ctl.Handle(pkgview.Done{})
@@ -768,6 +799,7 @@ func pkgRefused(c *covEnv) {
 			// The helper protects htop: the page learns it.
 			htop, _ := e.cat.Lookup("htop")
 			_ = p.ctl.Now(htop, pkgview.ModeRemove)
+			pkgAwaitSheet(p)
 		},
 		func() {
 			p.ctl.Handle(pkgview.Refused{Refusal: &steps.PkgRefusal{Reason: steps.RefuseProtected, Names: []string{"htop"}, Detail: "Needed to boot."}})
@@ -786,6 +818,7 @@ func pkgRefused(c *covEnv) {
 			p.modeSearch.SetActive(true)
 			firefox, _ := e.cat.Lookup("firefox")
 			_ = p.ctl.Now(firefox, pkgview.ModeInstall)
+			pkgAwaitSheet(p)
 		},
 		func() { p.ctl.Handle(pkgview.Preview{Prompt: 7, Plan: repoPlanFor("firefox")}) },
 		func() { c.press(p.sheet, "yes") },
@@ -854,6 +887,7 @@ func pkgTheme(c *covEnv) {
 			shoot(w, "cov-pkg-theme", "a2-light")
 			firefox, _ := e.cat.Lookup("firefox")
 			_ = p.ctl.Now(firefox, pkgview.ModeInstall)
+			pkgAwaitSheet(p)
 		},
 		func() { p.ctl.Handle(pkgview.Preview{Prompt: 1, Plan: repoPlanFor("firefox")}) },
 		func() {
@@ -866,6 +900,7 @@ func pkgTheme(c *covEnv) {
 			shoot(w, "cov-pkg-theme", "a2-dark")
 			firefox, _ := e.cat.Lookup("firefox")
 			_ = p.ctl.Now(firefox, pkgview.ModeInstall)
+			pkgAwaitSheet(p)
 		},
 		func() { p.ctl.Handle(pkgview.Preview{Prompt: 2, Plan: repoPlanFor("firefox")}) },
 		func() {
@@ -917,6 +952,7 @@ func pkgNarrow(c *covEnv) {
 			c.ok(!p.split.ShowContent(), "Back did not return to the list")
 			firefox, _ := e.cat.Lookup("firefox")
 			_ = p.ctl.Review()
+			pkgAwaitSheet(p)
 			_ = firefox
 		},
 		func() { p.ctl.Handle(pkgview.Preview{Prompt: 1, Plan: repoPlanFor("firefox")}) },
