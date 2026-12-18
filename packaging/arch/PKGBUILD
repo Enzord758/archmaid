@@ -123,9 +123,11 @@ package_archmaid-git() {
   depends=('glibc' 'pacman' 'pacman-contrib' 'fakeroot' 'polkit' 'systemd')
   optdepends=('archmaid-gui-git: GTK4/libadwaita window (the DMS widget opens it instead of the TUI)'
               'dux-shell: archmaid bar widget (installed under /etc/xdg/quickshell/dms-plugins; dux-shell replaces and provides dms-shell)'
-              'topgrade: system/AUR update step in the TUI'
-              'paru: an AUR helper (paru or yay): AUR updates and cache cleaning'
-              'yay: an AUR helper (paru or yay): AUR updates and cache cleaning')
+              'paru: an AUR helper (paru or yay): Update system runs it (with neither, sudo pacman -Syu), and the AUR cache step'
+              'yay: an AUR helper (paru or yay): Update system runs it (with neither, sudo pacman -Syu), and the AUR cache step'
+              'flatpak: the Flatpak user and system updaters'
+              'github-cli: the GitHub CLI extensions updater'
+              'git: the git-repos updater (repositories listed in updaters.json)')
   install=archmaid.install
   provides=("$_pkgname")
   conflicts=("$_pkgname")

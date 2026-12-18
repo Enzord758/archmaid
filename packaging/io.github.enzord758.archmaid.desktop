@@ -7,5 +7,5 @@ Exec=archmaid-gui
 Icon=io.github.enzord758.archmaid
 Terminal=false
 Categories=System;Settings;
-Keywords=maintenance;cleanup;pacman;orphans;update;topgrade;arch;
+Keywords=maintenance;cleanup;pacman;orphans;update;upgrade;aur;flatpak;arch;
 StartupNotify=true

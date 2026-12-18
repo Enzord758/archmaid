@@ -38,10 +38,59 @@ is a choice:
   GUI's makedepends (makepkg runs one `build()` for both).
 
 **Install the two packages together, from the same build.** The GUI runs on
-the real engine and Driver (root steps through polkit, topgrade's sudo
+the real engine and Driver (root steps through polkit, the update's sudo
 through its password dialog) and has been run live, on the owner's desktop
 and in the test VM. The DMS widget opens it when it is installed. On a
 machine where you want the TUI only, install `archmaid-git` alone.
+
+### Requirements and optional packages
+
+`archmaid-git` depends on `glibc`, `pacman`, `pacman-contrib`, `fakeroot`,
+`polkit` and `systemd`. archmaid also runs `sudo` for the system update and
+the TUI's root steps (it asks for your password in its own window, never on
+the terminal). topgrade is **not** needed any more (since 1.1.0): Update
+system runs `yay -Syu` or `paru -Syu`, or `sudo pacman -Syu` with neither.
+Optional dependencies, which the PKGBUILD lists:
+
+| Package | What it adds |
+|---|---|
+| `paru` or `yay` | the AUR: updates, the AUR cache step, the Packages page's builds (without one, Update system runs `sudo pacman -Syu`) |
+| `flatpak` | the Flatpak user and system updaters |
+| `github-cli` | the `gh extension upgrade --all` updater |
+| `git` | the git-repos updater (the GUI also installs AUR packages with it) |
+| `zsh` | the Oh My Zsh updater (Oh My Zsh itself is yours, in `~/.oh-my-zsh` or `$ZSH`) |
+| `dux-shell` / DankMaterialShell | the bar widget, and the DMS plugin updater (`dms plugins update --all`) |
+| `archmaid-gui-git` | the GTK4 window |
+
+### Configuration
+
+The updaters (what runs after the system update) are chosen in the TUI's
+Updaters screen or the GUI's Settings → Updaters, and saved to
+`~/.config/archmaid/updaters.json` (`$XDG_CONFIG_HOME` is honoured). The file
+is optional and plain JSON; every key is optional:
+
+```json
+{
+  "aur_helper": "paru",
+  "disabled": ["dms-plugins"],
+  "enabled": [],
+  "git_repos": ["~/dotfiles"],
+  "custom": [
+    {"id": "rustup", "title": "Rust toolchains", "argv": ["rustup", "update"], "timeout": "20m"}
+  ]
+}
+```
+
+`aur_helper` is `"paru"` or `"yay"` (left out: the first installed, paru
+first); the update-check timer reads it too. `disabled` and `enabled` list
+updater ids (`flatpak-user`, `flatpak-system`, `oh-my-zsh`, `dms-plugins`,
+`git-repos`, `gh-extensions`, or a custom id); `git_repos` are absolute paths
+or start with `~/`; a `custom` entry is an `id` (lower-case words joined by
+`-`), an `argv` list (never a shell string, never `sudo`, `su`, `pkexec`,
+`doas` or `run0`) and optionally `title`, `detect_bin` and a `timeout` such as
+`"5m"`. A file with an unknown key or a bad value is refused as a whole: the
+update still runs, the updaters are skipped with a visible row. The full
+description is in the project README, "Updaters".
 
 ## Build locally (no install)
 

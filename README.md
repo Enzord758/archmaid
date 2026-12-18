@@ -1,9 +1,9 @@
 # archmaid
 
 Housekeeping for Arch Linux. It cleans package caches, removes orphans,
-vacuums logs, updates the system through
-[topgrade](https://github.com/topgrade-rs/topgrade), audits your AUR packages
-and more, all from one menu. Every destructive step asks first, and
+vacuums logs, updates the system with your AUR helper (paru or yay) or
+pacman and then your other updaters (Flatpak, Oh My Zsh and more), audits
+your AUR packages and more, all from one menu. Every destructive step asks first, and
 `--dryrun` (or the GUI's Dry run setting) shows what would run without
 running it.
 
@@ -17,7 +17,7 @@ It comes in three parts that share one engine:
   Logs and Settings pages. Root steps go through **polkit** to a small root
   helper, `/usr/lib/archmaid/archmaid-helper`, which is never setuid
   ([`cmd/archmaid-helper/`](cmd/archmaid-helper/README.md)). One password
-  prompt covers the run: its polkit request and topgrade's `sudo`. Its
+  prompt covers the run: its polkit request and the AUR helper's `sudo`. Its
   **Packages** page searches the repositories and the AUR and installs or
   removes packages from a confirm sheet (an AUR package is built as you, after
   you have read its PKGBUILD); every run asks for your password.
@@ -91,17 +91,108 @@ binary would shadow the package's.
 
 | Option | What it does |
 | --- | --- |
-| **Full Cleanup** (recommended) | Runs every step in sequence. It audits your AUR packages first: if one changed maintainer or gained a co-maintainer since the last audit, it names it and asks before updating (declining skips just the update). Then it updates the system via topgrade and trims the package cache to 3 versions. It looks for orphaned packages *after* the update, so it also catches the ones the update left behind. When there are any, it asks before removing them, and the confirm gives both the orphan count and the total `pacman -Rns` would remove with their now-unneeded dependencies. Then it cleans the AUR cache, ages out temp files with `systemd-tmpfiles --clean` (by the system's tmpfiles.d rules: on Arch, 10 days in `/tmp` and 30 days in `/var/tmp`), vacuums logs older than 2 weeks and checks package integrity. Last, it updates Hyprland plugins via hyprpm, if installed. hyprpm comes last on purpose: it drops the sudo session on exit. In the GUI, the root steps come after the orphan confirm and run as one polkit call |
+| **Full Cleanup** (recommended) | Runs every step in sequence. It audits your AUR packages first: if one changed maintainer or gained a co-maintainer since the last audit, it names it and asks before updating (declining skips just the update). Then it updates the system (`yay -Syu` or `paru -Syu`, or `sudo pacman -Syu` with no AUR helper) and trims the package cache to 3 versions. It looks for orphaned packages *after* the update, so it also catches the ones the update left behind. When there are any, it asks before removing them, and the confirm gives both the orphan count and the total `pacman -Rns` would remove with their now-unneeded dependencies. Then it cleans the AUR cache, ages out temp files with `systemd-tmpfiles --clean` (by the system's tmpfiles.d rules: on Arch, 10 days in `/tmp` and 30 days in `/var/tmp`), vacuums logs older than 2 weeks and checks package integrity. Then it updates Hyprland plugins via hyprpm, if installed. hyprpm is the last step that needs root, on purpose: it drops the sudo session on exit. Last, it drops root access (`sudo -k`) and runs your [updaters](#updaters) as you. In the GUI, the root steps come after the orphan confirm and run as one polkit call |
 | Clear caches | Measures `~/.cache` (a bounded walk) and the package cache (a read-only dry run, `paccache -dk0`, as you), then shows a pick of two rows, nothing ticked: "~/.cache — 2.3 GiB" and "Entire package cache — 7.3 GiB (1398 files)", the latter with the warning that you can't reinstall or downgrade those packages without internet. The pick is the confirm: only what you tick runs, `~/.cache` as you and the package cache as root (`paccache -rk0`). The `~/.cache` row says "Hidden files are kept" (the step is `rm -rf ~/.cache/*`, which leaves dot entries alone, and the size doesn't count them). The password is asked only after the pick, and only if the package cache is ticked; with both ticked, `~/.cache` is cleared first and the password is asked right before the package cache, so a cancelled prompt leaves `~/.cache` cleared and says the run was aborted. An empty pick, or cancel, runs nothing. Not part of Full Cleanup, which keeps 3 versions of each package. TUI and GUI, not the bar widget |
 | Repair broken packages | Finds packages with missing files (`pacman -Qkq`, as you), rechecks them as root and reinstalls the confirmed ones |
 | Delete old downloads | Deletes files and folders not changed in 30 days from your downloads folder, listing them first. Age is by ctime, so a back-dated download isn't mistaken for an old one, and a folder goes only if nothing inside it is new. The folder is `--downloads <dir>` (or the GUI's setting), `$ARCHMAID_DOWNLOADS`, your XDG download dir, `~/Downloads` or `~/Download`, whichever comes first, and never `$HOME` itself (see [`cmd/archmaid/README.md`](cmd/archmaid/README.md#downloads-folder)) |
-| Run topgrade | Asks first ("Run a system update with topgrade?"; in the TUI the password prompt stands in for it when sudo needs one), then audits your AUR packages, exactly as Full Cleanup does, and runs a system update via topgrade, streaming its output live |
+| Update system | Asks first ("Update the system (repo and AUR packages)?"; in the TUI the password prompt stands in for it when sudo needs one), then audits your AUR packages, exactly as Full Cleanup does, and runs the system update: `yay -Syu --noconfirm …` or `paru -Syu --noconfirm …` (which update the repositories and the AUR together; the menus that would ask a question are switched off), or `sudo pacman -Syu --noconfirm` when no AUR helper is installed. The output streams live. Then it drops root access and runs your [updaters](#updaters). A declined audit confirm or a failed update skips the updaters |
 | Disable unused services | Lists systemd services that are enabled but not currently running, and lets you multi-select which to disable |
 | System health (TUI) | The eleven read-only checks of the GUI's Overview (failed services, a stale kernel, clock sync, crashes, a pacman lock, `.pacnew` files, AUR status, Arch news, the mirror, disk space, drive health), with a spinner while they run. On a row that needs attention: `c` copies its command (OSC 52) and prints it, `o` prints its link, `i` ignores it, `u` undoes that, `r` re-runs |
 | Held updates (TUI) | The AUR updates held back for the 72 h cooldown and the packages an AUR audit holds, as the GUI's Updates card lists them. For each held update it prints the command to run yourself after reading its PKGBUILD (the GUI's Packages page does the review and the update; the TUI never installs AUR packages) |
-| Edit topgrade config (TUI) | Opens `~/.config/topgrade.toml` in `$EDITOR`, creating it with sane defaults first if it doesn't exist |
+| Updaters (TUI) | Switches the updaters on and off, lists the git repositories to pull and rescans the machine; saves `~/.config/archmaid/updaters.json`. The GUI has the same list under Settings → Updaters. See [Updaters](#updaters) |
+
 | Audit AUR packages | A read-only check of your foreign packages against the AUR. It flags adopted or maintainer-changed packages and added co-maintainers (compared with your previous audit), removed co-maintainers, orphaned or out-of-date packages, very recent pushes, and packages no longer on the AUR |
-| View log | Pick a run and a category (topgrade, orphans, cleanup, AUR audit) and read its log. In the GUI, this is the Logs page |
+| View log | Pick a run and a category (update, orphans, cleanup, AUR audit; runs from before 1.1.0 list as "Topgrade (old runs)") and read its log. In the GUI, this is the Logs page |
+
+## Updaters
+
+topgrade is no longer used or needed (since 1.1.0). "Update system" and Full
+Cleanup update the system with `yay -Syu`, `paru -Syu` or `sudo pacman -Syu`
+(the AUR helper is the first of paru, yay that is installed, or the one
+`aur_helper` names), and then run the **updaters**: the user-level tools that
+have something to update. They run after the system update, as you:
+
+| Updater | Runs | Needs |
+| --- | --- | --- |
+| `flatpak-user` | `flatpak update --user -y` | `flatpak`, an app or runtime installed for you |
+| `flatpak-system` | `flatpak update --system -y` (flatpak asks polkit itself; in the TUI it runs only while archmaid holds the terminal, so a password prompt can never land on it) | `flatpak`, a system app or runtime |
+| `oh-my-zsh` | `zsh ~/.oh-my-zsh/tools/upgrade.sh` (`$ZSH` if set) | `zsh` and Oh My Zsh's folder |
+| `dms-plugins` | `dms plugins update --all` | `dms`, a version that has `--all` |
+| `git-repos` | `git -C <repo> pull --ff-only --recurse-submodules` for each repository you list (never asks for credentials) | `git`, repositories in `git_repos` |
+| `gh-extensions` | `gh extension upgrade --all` | `gh` and an extensions folder |
+
+archmaid looks at the machine (it only checks that files exist; it starts
+nothing) every time a run is built, so a tool you installed a minute ago is
+found. Only the system update is root: before the first updater archmaid
+drops root access (`sudo -k`), the updaters get no password prompt and no
+`sudo`, `su`, `doas`, `pkexec` or `run0` (a refusing stand-in is first on
+their `PATH`). A failed updater fails its own row only; the next one still
+runs. If the system update fails, is declined or is skipped, no updater runs.
+
+Which ones run is yours to choose: the TUI's Updaters screen and the GUI's
+Settings → Updaters list what was found, each with a switch, a risk tag, and
+a collapsed "Not installed" group. They save to
+`~/.config/archmaid/updaters.json` (`$XDG_CONFIG_HOME` is honoured), which you
+can also write by hand. All keys are optional:
+
+```json
+{
+  "aur_helper": "paru",
+  "disabled": ["dms-plugins"],
+  "enabled": [],
+  "git_repos": ["~/dotfiles", "/home/me/src/tools"],
+  "custom": [
+    {
+      "id": "rustup",
+      "title": "Rust toolchains",
+      "argv": ["rustup", "update"],
+      "timeout": "20m"
+    },
+    {
+      "id": "npm-globals",
+      "title": "npm global packages",
+      "argv": ["npm", "update", "-g"],
+      "detect_bin": "npm"
+    }
+  ]
+}
+```
+
+- `aur_helper`: `"paru"` or `"yay"`; left out, archmaid picks the first one
+  installed (paru first). It also picks the helper for the AUR cache step and
+  the update check behind the widget.
+- `disabled`: updater ids to switch off. `enabled`: ids to switch on for
+  updaters that ship off (none does in 1.1.0).
+- `git_repos`: absolute paths or paths starting with `~/`.
+- `custom`: your own updaters. `id` is lower-case words joined by `-`, and
+  must not be a built-in id; `argv` is the program and its arguments, never a
+  shell string (`sh -c` is refused, and so are `sudo`, `su`, `pkexec`, `doas`
+  and `run0`); `title` is what the run shows; `detect_bin` (a bare name) is
+  what must be on `PATH` for it to show up, `argv[0]` by default; `timeout`
+  is a duration such as `"5m"` (default 10 minutes, at most 24 hours). The
+  TUI and GUI show custom entries but don't edit them.
+- A file that can't be read, has an unknown key or an invalid value is never
+  trimmed or guessed at: the update still runs, the updaters are skipped with
+  a row that says why, and the Settings list shows the error.
+
+### Coming from topgrade
+
+archmaid no longer reads or writes `~/.config/topgrade.toml`, so you can
+uninstall the `topgrade` package (and delete the file, if nothing else uses it).
+What topgrade did for Arch is the system update (yay/paru/pacman, above) and,
+of its other steps, the six updaters. Anything else you had it run (cargo,
+pip, npm, vim plugins, your own commands) goes in `custom` if you still want
+archmaid to run it. Your old runs stay in the Logs, under "Topgrade (old
+runs)".
+
+## Optional packages
+
+archmaid needs only what `archmaid-git` depends on. These add features:
+`paru` or `yay` (the AUR; without one, Update system runs `sudo pacman -Syu`),
+`flatpak`, `github-cli` (`gh`), `git` (the git-repos updater and the GUI's AUR
+installs), `zsh` (the Oh My Zsh updater), a DankMaterialShell (`dms`) for the
+widget and the DMS plugin updater, and `archmaid-gui-git` for the GUI. The
+PKGBUILD lists them as optional dependencies.
 
 ## Versions
 
@@ -123,7 +214,7 @@ archmaid 1.0.0 is the first stable release and follows semantic versioning (tags
 - **GUI.** A run asks for your password once, in the GUI's own dialog,
   and keeps it in memory for that run only (an mlocked page, never written
   anywhere, wiped when the run ends however it ends, and after 60 minutes
-  at most). It then answers topgrade's and the AUR helper's (paru or yay) `sudo` prompts and the
+  at most). It then answers the AUR helper's (paru or yay) `sudo` prompts and the
   one polkit request of Full Cleanup's root steps: archmaid registers
   polkit's own text agent (`pkttyagent`) for the GUI, so the desktop's
   polkit dialog doesn't appear for archmaid's own calls. Anything else that
@@ -131,22 +222,22 @@ archmaid 1.0.0 is the first stable release and follows semantic versioning (tags
   name, never the kept password. Every answer is checked with `su` first,
   so a wrong password costs no `pam_faillock` attempt. The GUI reads the
   faillock state first: on a locked account it doesn't ask, and when one
-  more failure would lock the account it warns you. If topgrade's `PATH`
+  more failure would lock the account it warns you. If the update's `PATH`
   has a `sudo`, `su`, `pkexec`, `doas`, `run0`, `please` or `sudo-rs`
   (or a relative entry) before `/usr/bin/sudo`, the GUI keeps nothing
-  that run: every prompt asks you, and the run's output and topgrade log
+  that run: every prompt asks you, and the run's output and update log
   name the file. The details and the trust model are in
   [`docs/HANDOVER.md`](docs/HANDOVER.md) ("The GUI keeps the run's
   password", "archmaid doesn't trust PATH for privilege").
 - **Both.** archmaid itself runs `su`, `sudo`, `pkexec`, `pkttyagent` and
-  `topgrade` from `/usr/bin`, never from your `PATH`, so a program of that
+  the AUR helper (`paru` or `yay`) from `/usr/bin`, never from your `PATH`, so a program of that
   name earlier on `PATH` is never handed your password.
 
 ## Logs and state
 
 Each run gets a directory, `~/.local/state/archmaid/<YYYYMMDD-HHMM>/`, with
-one file per category (`topgrade.log`, `orphans.log`, `cleanup.log`,
-`packages.log`, `audit.log`). Ordinary steps log only failures. topgrade, the AUR audit and
+one file per category (`update.log`, `orphans.log`, `cleanup.log`,
+`packages.log`, `audit.log`; run folders from before 1.1.0 hold `topgrade.log`). Ordinary steps log only failures. The update and the updaters, the AUR audit and
 the steps that remove or overwrite something log their outcome even on
 success. A dry run logs to a reused `dryrun/` directory. The newest 5 runs
 are kept. The oldest goes when a real run writes its first entry, never at
@@ -165,8 +256,9 @@ Next to the run directories are:
 - `health-ignore.json`: what you chose to ignore in System health;
 - `aur-reviewed.json`: the AUR commit you last reviewed per package (the Packages page).
 
-The GUI's settings are in `~/.config/archmaid/gui.json`. Everything is
-private (0700/0600).
+The GUI's settings are in `~/.config/archmaid/gui.json`, and the updaters'
+in `~/.config/archmaid/updaters.json` (below). Everything is private
+(0700/0600).
 
 ## Safety and trust
 
