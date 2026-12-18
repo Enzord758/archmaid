@@ -135,9 +135,11 @@ run_tape() {
 		mkdir -p "$HOME_DIR/.config/DankMaterialShell/plugins/cavaVisualizer/.git" "$HOME_DIR/.config/DankMaterialShell/plugins/wallPicker"
 	fi
 	# SEED_TPM=1: tmux plugin manager's script in ~/.tmux/plugins/tpm, which
-	# only logs its argv to the shim log (the real one would run git).
+	# only logs its argv to the shim log (the real one would run git), and a
+	# ~/.tmux.conf that loads it (without one, tmux-tpm is not detected).
 	if [[ -n "${SEED_TPM:-}" ]]; then
 		mkdir -p "$HOME_DIR/.tmux/plugins/tpm/bin"
+		printf "set -g @plugin 'tmux-plugins/tpm'\nrun '~/.tmux/plugins/tpm/tpm'\n" >"$HOME_DIR/.tmux.conf"
 		printf '#!/bin/sh\necho "TPM_RAN $*" >>"$SHIM_LOG"\n' >"$HOME_DIR/.tmux/plugins/tpm/bin/update_plugins"
 		chmod +x "$HOME_DIR/.tmux/plugins/tpm/bin/update_plugins"
 	fi

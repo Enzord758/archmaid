@@ -333,14 +333,50 @@ func TestEditorDiscovery(t *testing.T) {
 	p := filepath.Join(home, ".tmux", "plugins", "tpm", "bin", "update_plugins")
 	os.MkdirAll(filepath.Dir(p), 0o755)
 	os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755)
-	var tpm Found
-	for _, f := range Discover(e, Config{}) {
-		if f.Spec.ID == "tmux-tpm" {
-			tpm = f
+	tpmRow := func() Found {
+		for _, f := range Discover(e, Config{}) {
+			if f.Spec.ID == "tmux-tpm" {
+				return f
+			}
 		}
+		return Found{}
 	}
-	if !tpm.Enabled {
-		t.Errorf("tmux-tpm: %+v", tpm)
+	// tpm is installed but no tmux.conf loads it: a skip with a reason, not
+	// a row that fails with tpm's FATAL (#339).
+	if f := tpmRow(); f.Enabled || f.Detected || f.Reason != "tpm is not loaded by a tmux.conf" {
+		t.Errorf("tpm without a tmux.conf: %+v", f)
+	}
+	conf := filepath.Join(home, ".tmux.conf")
+	os.WriteFile(conf, []byte("set -g mouse on\n# run '~/.tmux/plugins/tpm/tpm'\nset -g @plugin 'tmux-plugins/tmux-sensible'\n"), 0o644)
+	if f := tpmRow(); f.Enabled || f.Reason != "tpm is not loaded by a tmux.conf" {
+		t.Errorf("a tmux.conf that does not mention tpm (a comment does not count): %+v", f)
+	}
+	os.WriteFile(conf, []byte("set -g @plugin 'tmux-plugins/tpm'\n"), 0o644)
+	if f := tpmRow(); !f.Enabled {
+		t.Errorf("tmux-tpm with ~/.tmux.conf: %+v", f)
+	}
+	os.Remove(conf)
+	xdg := filepath.Join(home, "xdgcfg")
+	os.MkdirAll(filepath.Join(xdg, "tmux"), 0o755)
+	os.WriteFile(filepath.Join(xdg, "tmux", "tmux.conf"), []byte("run '~/.tmux/plugins/tpm/tpm'\n"), 0o644)
+	if f := tpmRow(); f.Enabled {
+		t.Errorf("an XDG_CONFIG_HOME nobody set: %+v", f)
+	}
+	e.Getenv = func(k string) string {
+		if k == "XDG_CONFIG_HOME" {
+			return xdg
+		}
+		return ""
+	}
+	if f := tpmRow(); !f.Enabled {
+		t.Errorf("tmux-tpm with $XDG_CONFIG_HOME/tmux/tmux.conf: %+v", f)
+	}
+	e.Getenv = func(string) string { return "" }
+	os.RemoveAll(xdg)
+	os.MkdirAll(filepath.Join(home, ".config", "tmux"), 0o755)
+	os.WriteFile(filepath.Join(home, ".config", "tmux", "tmux.conf"), []byte("run '~/.tmux/plugins/tpm/tpm'\n"), 0o644)
+	if f := tpmRow(); !f.Enabled {
+		t.Errorf("tmux-tpm with ~/.config/tmux/tmux.conf: %+v", f)
 	}
 	// tmux without tpm is not enough, and tpm without tmux is not either.
 	os.Remove(filepath.Join(bin, "tmux"))

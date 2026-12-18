@@ -55,10 +55,15 @@ var editorUpdaters = append([]Spec{
 	{
 		ID: "tmux-tpm", Title: "tmux plugins (tpm)", Category: "Shell",
 		Detect: []Rule{Bin("tmux"), Hook("tmux plugin manager (tpm) with bin/update_plugins", func(e DetectEnv, _ Config) (bool, string) {
-			if _, ok := tpmScript(e); ok {
-				return true, ""
+			if _, ok := tpmScript(e); !ok {
+				return false, "no tpm/bin/update_plugins in $TMUX_PLUGIN_MANAGER_PATH/tpm, ~/.config/tmux/plugins/tpm or ~/.tmux/plugins/tpm"
 			}
-			return false, "no tpm/bin/update_plugins in $TMUX_PLUGIN_MANAGER_PATH/tpm, ~/.config/tmux/plugins/tpm or ~/.tmux/plugins/tpm"
+			// update_plugins exits 1 with "Tmux Plugin Manager not configured
+			// in tmux.conf" when no config loads tpm: a skip, not a failed row.
+			if !tmuxConfMentionsTpm(e) {
+				return false, "tpm is not loaded by a tmux.conf"
+			}
+			return true, ""
 		})},
 		Build: func(e DetectEnv, _ Config) []Cmd {
 			script, ok := tpmScript(e)
@@ -155,6 +160,39 @@ func tpmScript(e DetectEnv) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// tmuxConfs are the user configuration files tmux loads, in its own order
+// (tmux.h TMUX_CONF, the man page's FILES: ~/.tmux.conf,
+// $XDG_CONFIG_HOME/tmux/tmux.conf, ~/.config/tmux/tmux.conf; every one that
+// exists is loaded, and /etc/tmux.conf is the system's).
+func tmuxConfs(e DetectEnv) []string {
+	out := []string{filepath.Join(e.Home, ".tmux.conf")}
+	if x := e.getenv("XDG_CONFIG_HOME"); filepath.IsAbs(x) {
+		out = append(out, filepath.Join(x, "tmux", "tmux.conf"))
+	}
+	return append(out, filepath.Join(e.Home, ".config", "tmux", "tmux.conf"))
+}
+
+// tmuxConfMentionsTpm reports whether a tmux config has a line that is not a
+// comment and mentions tpm (`run '~/.tmux/plugins/tpm/tpm'`, `set -g @plugin
+// 'tmux-plugins/tpm'`). A read only; `source-file` includes are not followed
+// (a config split over files shows as "not loaded": the row says so, and
+// nothing runs).
+func tmuxConfMentionsTpm(e DetectEnv) bool {
+	for _, p := range tmuxConfs(e) {
+		b, err := e.readFile(p)
+		if err != nil {
+			continue
+		}
+		for _, l := range strings.Split(string(b), "\n") {
+			l = strings.TrimSpace(l)
+			if !strings.HasPrefix(l, "#") && strings.Contains(l, "tpm") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ownerFS is what globalDirCheck looks at: tests give it a fake owner.
