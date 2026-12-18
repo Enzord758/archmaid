@@ -9,6 +9,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -108,16 +109,34 @@ func Run(drv engine.Driver) error {
 // termHold is the terminal Run holds exclusive; nil outside Run.
 var termHold atomic.Pointer[ttyguard.Guard]
 
+// controllingTTY is the path through which any process opens its controlling
+// terminal; a variable for the test.
+var controllingTTY = "/dev/tty"
+
 // terminalHeld reports whether the TUI holds its terminal exclusive, so that
 // no step child can open /dev/tty: what an updater whose tool asks polkit on
 // its own (flatpak's text agent) needs before it may run
 // (actions.UpdaterSource.TTYHeld).
+//
+// It asks the question flatpak's agent asks the kernel, not the one about
+// stdin: the agent opens the controlling terminal (ctermid, /dev/tty) and
+// that is the terminal a prompt would appear on. stdin is the held one
+// whenever archmaid was started normally, but `archmaid < /dev/pts/5` holds
+// pts/5 and leaves the controlling terminal, the one the user is looking at,
+// open to every child. So the open is tried here, as the child would: EBUSY
+// is the hold (TIOCEXCL, ttyguard), ENXIO is no controlling terminal at all
+// (nothing a child could prompt on); an open that works, or fails any other
+// way, is not held.
 func terminalHeld() bool {
 	if termHold.Load() == nil {
 		return false
 	}
-	on, err := ttyguard.Exclusive(os.Stdin)
-	return err == nil && on
+	f, err := os.OpenFile(controllingTTY, os.O_RDWR|syscall.O_NOCTTY, 0)
+	if err == nil {
+		f.Close()
+		return false
+	}
+	return errors.Is(err, syscall.EBUSY) || errors.Is(err, syscall.ENXIO)
 }
 
 // DropSudoTicket runs `sudo -k` once the TUI is done, however it ended
