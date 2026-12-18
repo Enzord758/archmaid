@@ -258,7 +258,10 @@ func (d *Driver) startStep(e engine.StartStep) {
 		spec = d.cfg.Priv.Command(st.Argv, st.Asks())
 	}
 	spec.ExtraEnv = st.Env // the step's own variables (a program's colour switch), for its child only
-	d.guardPath(e, spec)   // the kept password's PATH guard (pathguard.go)
+	if x, ok := d.cfg.Priv.(interface{ UserExtraEnv([]string) []string }); ok && st.UserLevel {
+		spec.ExtraEnv = x.UserExtraEnv(st.Env) // never a PATH without the refusing dir first
+	}
+	d.guardPath(e, spec) // the kept password's PATH guard (pathguard.go)
 	c := proc.New(opts).Start(spec, ch, nil)
 	if c != nil {
 		d.children[e.Seq] = c

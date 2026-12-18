@@ -125,6 +125,28 @@ func UserEnv(environ []string, denyDir string) []string {
 	return env
 }
 
+// UserExtraEnv is a user-level step's own variables (proc.Spec.ExtraEnv, which
+// the child gets after UserEnv, so a name in both takes this one's value) made
+// safe to follow it: no SUDO_ASKPASS, and a PATH= entry keeps the refusing
+// directory first. Without it a registry or custom entry that set PATH for
+// its tool would put the real sudo back in front of the refusing one.
+func (s Sudo) UserExtraEnv(extra []string) []string {
+	if len(extra) == 0 {
+		return extra
+	}
+	out := make([]string, 0, len(extra))
+	for _, kv := range extra {
+		switch {
+		case strings.HasPrefix(kv, "SUDO_ASKPASS="):
+		case s.DenyDir != "" && strings.HasPrefix(kv, "PATH="):
+			out = append(out, "PATH="+s.DenyDir+string(os.PathListSeparator)+strings.TrimPrefix(kv, "PATH="))
+		default:
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
 // UserCommand is how argv runs as a user-level step: its own argv, from
 // PATH (nothing is mapped to sysbin), with UserEnv. A launcher of root
 // (RootLauncher) is refused with ErrRootLauncher.

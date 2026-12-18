@@ -369,3 +369,23 @@ func TestTicketDroppedWhenTheRunEndsBeforeItsRootStep(t *testing.T) {
 		t.Errorf("sudo -k ran %d times, want once: the primed ticket outlived the aborted run", n)
 	}
 }
+
+// TestUserStepEnvCannotPutSudoBeforeTheDenyDir: a user-level step's own
+// variables (Step.Env) follow the deny dir's PATH in the child's environment,
+// so a PATH among them must still have the refusing directory first, and a
+// SUDO_ASKPASS among them never arrives.
+func TestUserStepEnvCannotPutSudoBeforeTheDenyDir(t *testing.T) {
+	dd, err := privilege.NewDenyDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dd.Close()
+	st := steps.Step{ID: "user", Title: "user…", LogLabel: "user", UserLevel: true, AlwaysLog: true,
+		Argv: []string{"sh", "-c", `echo "path=$PATH askpass=[$SUDO_ASKPASS]"`},
+		Env:  []string{"PATH=/usr/bin:/bin", "SUDO_ASKPASS=/evil"}}
+	r := newRig(t, engine.Options{}, Deps{Priv: privilege.Sudo{DenyDir: dd.Path()}}, action("q", st))
+	out := strings.Join(allOutput(r.run("q", yes), "user"), "\n")
+	if want := "path=" + dd.Path() + ":/usr/bin:/bin askpass=[]"; !strings.Contains(out, want) {
+		t.Errorf("got %q, want it to contain %q", out, want)
+	}
+}
