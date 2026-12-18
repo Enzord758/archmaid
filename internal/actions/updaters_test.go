@@ -115,7 +115,7 @@ func TestUpdatersRunAfterTheUpdateInBothQueues(t *testing.T) {
 	r.mkdir(".local/share/flatpak/app")
 	r.mkdir(".local/share/gh/extensions")
 	r.cfg = updaters.Config{GitRepos: []string{"/repo/a", "/repo/b"}}
-	want := []string{"updater-flatpak-user", "updater-gh-extensions-gate", "updater-git-repos-1", "updater-git-repos-2"}
+	want := []string{"updater-flatpak-user", "updater-gh-extensions-gate", "updater-gh-skills-gate", "updater-git-repos-1", "updater-git-repos-2"}
 	for _, polkit := range []bool{false, true} {
 		env := r.env()
 		env.Polkit = polkit
@@ -348,12 +348,12 @@ func TestUpdaterDisabledAndUndetected(t *testing.T) {
 	r := newUpdaterRig(t, "flatpak", "gh")
 	r.mkdir(".local/share/flatpak/runtime")
 	r.mkdir(".local/share/gh/extensions")
-	r.cfg = updaters.Config{Disabled: []string{"flatpak-user", "gh-extensions"}}
+	r.cfg = updaters.Config{Disabled: []string{"flatpak-user", "gh-extensions", "gh-skills"}}
 	if got := updaterIDs(UpdaterSteps(r.env())); len(got) != 0 {
 		t.Errorf("disabled updaters ran: %v", got)
 	}
 	r.cfg = updaters.Config{}
-	if got := updaterIDs(UpdaterSteps(r.env())); !slices.Equal(got, []string{"updater-flatpak-user", "updater-gh-extensions-gate"}) {
+	if got := updaterIDs(UpdaterSteps(r.env())); !slices.Equal(got, []string{"updater-flatpak-user", "updater-gh-extensions-gate", "updater-gh-skills-gate"}) {
 		t.Errorf("enabled: %v", got)
 	}
 }

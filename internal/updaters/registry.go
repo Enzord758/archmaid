@@ -7,10 +7,10 @@ import (
 
 // Registry is the compiled-in list: the v1.1.0 core below, then the
 // language toolchains (registry_lang.go) and the editors and terminal tools
-// (registry_editors.go), in that order. A new tool is one Spec literal in the
+// (registry_editors.go, registry_tier2.go), in that order. A new tool is one Spec literal in the
 // file of its group plus a row in the table test; the testenv traps and the
 // Settings list follow from Registry.
-var Registry = joinSpecs(coreUpdaters, langUpdaters, editorUpdaters)
+var Registry = joinSpecs(coreUpdaters, langUpdaters, editorUpdaters, tier2Updaters)
 
 // joinSpecs concatenates the groups into one new slice (no group's backing
 // array is shared with Registry).

@@ -16,7 +16,7 @@ Custom
   Repositories to pull  a add · x remove
       ~/src/a
 
-➤ ▾ Not installed (14)
+➤ ▾ Not installed (17)
       Oh My Zsh  zsh is not on PATH
       GitHub CLI extensions  gh is not on PATH
       Rust toolchains (rustup)  rustup is not on PATH
@@ -31,5 +31,8 @@ Custom
       Visual Studio Code Insiders extensions  code-insiders is not on PATH
       VSCodium extensions  codium is not on PATH
       VSCodium Insiders extensions  codium-insiders is not on PATH
+      Lensfun lens database  lensfun-update-data is not on PATH
+      Go tools (gup)  gup is not on PATH
+      GitHub CLI skills  gh is not on PATH
 
 ↑/↓ move · space on/off · a add repo · x remove repo · r rescan · s save · esc back

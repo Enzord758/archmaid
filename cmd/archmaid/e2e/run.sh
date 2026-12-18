@@ -66,6 +66,7 @@ MUTATING=(sudo yay paru paccache journalctl hyprpm systemd-tmpfiles su pkexec ru
 UPDATER_SHIMS=(dms flatpak gh git zsh)
 UPDATER_SHIMS+=(code code-insiders codium codium-insiders npm pnpm tmux)  # #336
 UPDATER_SHIMS+=(cargo cargo-install-update mise pipx rustup uv)  # #335
+UPDATER_SHIMS+=(gup lensfun-update-data)  # #341
 
 fail() { echo "FAIL: $*"; exit 1; }
 
@@ -450,11 +451,12 @@ if want update-updaters; then
 		{"id":"alpha","title":"Alpha tool","argv":["alpha-up","one"]},
 		{"id":"beta","title":"Beta tool","argv":["beta-up","two"]}]}' \
 	SEED_FLATPAK_USER=1 REAL_RUN=1 run_tape update-updaters ARCHMAID_UPDATERS=on SHIM_UPDATERS=alpha-up,beta-up \
-		SHIM_TTY_PROBE=flatpak SHIM_SUDO_BY_NAME=beta-up SHIM_ASKS=alpha-up
+		SHIM_TTY_PROBE=flatpak SHIM_SUDO_BY_NAME=beta-up SHIM_ASKS=alpha-up \
+		SHIM_EXIT_lensfun_update_data=1
 	# yay's -Syu checked its menu flags and pins (the shim fails the tape
 	# otherwise); each updater's argv is exact; the order is the point.
 	need "$SHIM_LOG" "^yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /.*/sudo --sudoflags -A --pacman /usr/bin/pacman " "update-updaters: the system update's argv"
-	in_order "$SHIM_LOG" update-updaters "^sudo -n -v" "^yay -Syu " "^sudo -k$" "^flatpak update --user -y$" "^rustup update$" "^pipx upgrade-all --include-injected$" "^alpha-up one$" "^beta-up two$"
+	in_order "$SHIM_LOG" update-updaters "^sudo -n -v" "^yay -Syu " "^sudo -k$" "^flatpak update --user -y$" "^gh skill update --all$" "^rustup update$" "^pipx upgrade-all --include-injected$" "^lensfun-update-data$" "^alpha-up one$" "^beta-up two$"
 	# Every updater ran after the ticket was dropped; none needed root: no sudo
 	# beyond the probe and the drops.
 	need "$SHIM_LOG" "^SUDO_BY_NAME beta-up 126$" "update-updaters: sudo by name in an updater did not exit 126"
@@ -468,6 +470,12 @@ if want update-updaters; then
 	need "$UL" "Rust toolchains \\(rustup\\) updated" "update-updaters: rustup is not in the log"
 	need "$UL" "pipx apps updated" "update-updaters: pipx is not in the log"
 	refuse "$SHIM_LOG" "^(cargo|mise|uv) " "update-updaters: an opt-in or tool-less language updater ran"
+	# #341: lensfun-update-data exits 1 ("no newer database", SHIM_EXIT_...=1):
+	# a success, not a failed row. gup is on PATH as a shim but ships off, so
+	# it never ran (go-tools).
+	need "$SHIM_LOG" "^gh skill --help$" "update-updaters: the gh skills Gate did not probe gh"
+	need "$UL" "Lensfun lens database updated" "update-updaters: lensfun is not in the log"
+	refuse "$SHIM_LOG" "^gup " "update-updaters: the opt-in Go tools updater ran"
 	need "$UL" "Beta tool updated" "update-updaters: Beta is not in the log"
 	refuse "$UL" "FAIL" "update-updaters: a step failed"
 	need "$STATE_DIR/last-run.json" '"outcome": *"ok"' "update-updaters: the run is not ok"
