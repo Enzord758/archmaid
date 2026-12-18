@@ -373,8 +373,8 @@ finding below has a test that failed before its fix, in a commit ending
 | 4b | A step's own variables (`Step.Env` -> `ExtraEnv`) come after `Spec.Env`, so a `PATH=` there replaced the deny dir's PATH. No registry or custom entry sets one today (custom has no env field), so unreachable now | low, confirmed | `Sudo.UserExtraEnv` keeps the deny dir first on any `PATH=` and drops `SUDO_ASKPASS=`; `TestUserStepEnvCannotPutSudoBeforeTheDenyDir` |
 | 5 | `RootLauncher` bypasses | low-medium, confirmed | see "RootLauncher" below; `TestRootLauncherBypasses`, `TestConfigRefusals` |
 | 6a | `HelperPins` order: the pins come right after the menu flags and before the colour flags; no config can add an argument, so no later arg overrides them (`TestUpdateArgvPerHelper`) | - | not a finding |
-| 6b | `--sudoflags -A` was pinned even when no askpass is wired up (TUI without a runtime dir, GUI `NoAskpass`): `-A` then falls back to whatever graphical program sudo.conf names (a prompt that is not archmaid's) instead of failing as `-n` does | low, confirmed | `HelperPinsFlag`, `Env.HelperNoAskpass`; `TestUpdatePinsNFlagWithoutAskpass` |
-| 6c | The e2e shim's `pins_check` accepted any absolute `.../sudo`, so the real `/usr/bin/sudo` (which bypasses the TUI's wrapper) passed, and accepted a later duplicate `--sudo`/`--makepkg` that the helper would honour (last wins) | low (test infrastructure), confirmed | `shim.sh` refuses the real sudo and any pin flag given twice; `shim-selftest.sh` cases `pins-real-sudo`, `pins-duplicate-sudo`, `pins-duplicate-makepkg` |
+| 6b | `--sudoflags -A` was pinned even when no askpass is wired up (TUI without a runtime dir, GUI `NoAskpass`): `-A` then falls back to whatever graphical program sudo.conf names (a prompt that is not archmaid's) instead of failing as `-n` does | low, confirmed | `HelperPinsFlag`, `Env.HelperNoAskpass` (TUI: no askpass wrapper; GUI: no Server); `TestUpdatePinsNFlagWithoutAskpass`, the tui `askpass_test` |
+| 6c | The e2e shim's `pins_check` accepted any absolute `.../sudo`, so the real `/usr/bin/sudo` (which bypasses the TUI's wrapper) passed, and accepted a later duplicate `--sudo`/`--makepkg` that the helper would honour (last wins) | low (test infrastructure), confirmed | `shim.sh` refuses any pin flag given twice, and the real sudo as `--sudo` when `SHIM_PINS_WRAPPER=1` (the e2e binary links a bare `sysbin.Sudo`, for which the server writes no sudo wrapper, so the tapes themselves pin `/usr/bin/sudo`: the wrapper path is pinned by `TestUpdateArgvPerHelper` and the tui `askpass_test`); `shim-selftest.sh` cases `pins-real-sudo`, `pins-duplicate-sudo`, `pins-duplicate-makepkg` |
 | 7 | flatpak-system TUI gate: `terminalHeld` asked whether **stdin** is exclusive. `archmaid < /dev/pts/5` holds pts/5 and leaves the controlling terminal open: the gate passed and flatpak's text agent could prompt on the user's terminal | medium, confirmed | `terminalHeld` opens the controlling terminal (`/dev/tty`) as flatpak's agent does: EBUSY (held) or ENXIO (none) is held, any open that works is not; `TestTerminalHeldIsAboutTheControllingTerminal` |
 | 8 | `aur_helper`: Go `Validate` refuses anything but `paru`/`yay`/empty (`TestAURHelperValidate`). The script reads it with sed and then `case paru\|yay`, so a value reaches `/usr/bin/$want` only as one of the two fixed names; a quote, newline, `yay; rm` or a nested `"x":"aur_helper"` string cannot add anything. One divergence: a duplicate key took the **first** (multi-line) where archmaid's reader takes the last | info, confirmed | the script takes the last pair and then checks the name; three new cases in `TestUpdatesScriptAURHelperChoice`. Residual: a nested `"aur_helper"` in a custom entry's object (which `Load` rejects as an unknown key) can still be read by the script instead of the top-level one; it can only choose between the two fixed helpers |
 | 9 | `updaters.json` writes | - | not findings, now pinned: `Save` writes a temp file (`os.CreateTemp`, `O_EXCL`, 0600, same folder), syncs and renames, so a symlink at the target is replaced, never written through (`TestSaveReplacesASymlinkAndNeverFollowsIt`); concurrent TUI and GUI saves end with one whole file and no temp left (`TestConcurrentSavesNeverCorrupt`). An existing parent folder keeps its mode (only a missing one is made 0700). A GUI/TUI read-modify-write can lose the other's change (last write wins, by design) |
@@ -510,11 +510,15 @@ result. Everything goes through `vm.sh`.
    held" (before the fix it ran).
 9. **flatpak-system, GUI.** The step runs, no polkit text agent starts
    (`/dev/tty` open fails with ENXIO), exit 0.
-10. **e2e shim sanity.** `/dev/tty` open from a step gets EBUSY in the TUI tape
+10. **The pinned sudo is the wrapper (6c).** In the TUI's real run, read the
+    update's argv in the run log (`update.log`): `--sudo` is
+    `$XDG_RUNTIME_DIR/archmaid-askpass-*/bin/sudo`, not `/usr/bin/sudo` (the e2e
+    cannot show it: its binary has a bare sudo and no wrapper).
+11. **e2e shim sanity.** `/dev/tty` open from a step gets EBUSY in the TUI tape
     and ENXIO in the GUI run (the e2e's `SHIM_TTY_PROBE`).
-11. **Config guard still bites.** Put `Sudo = /bin/true` in `~/.config/paru/paru.conf`,
+12. **Config guard still bites.** Put `Sudo = /bin/true` in `~/.config/paru/paru.conf`,
     run Update system: the pin overrides it (update works) and the kept
     password is off for the run (the guard's notice).
-12. **paru/yay build with sudo.** One AUR package whose `build()` runs
+13. **paru/yay build with sudo.** One AUR package whose `build()` runs
     `sudo -n true`: the dialog names the build chain, not the kept password
     (unchanged behaviour, `TestKeepOnlyTheUpdateHelper`).
