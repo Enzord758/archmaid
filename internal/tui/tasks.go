@@ -71,7 +71,7 @@ func actionEnv() actions.Env {
 		DryRun:        dryRun,
 		LookPath:      exec.LookPath,
 		HelperSudo:    helperSudo,
-		Updaters:      &actions.UpdaterSource{TTYHeld: terminalHeld},
+		Updaters:      &actions.UpdaterSource{TTYHeld: terminalHeld, UserEnv: userEnv},
 		RepairWorkers: repairScanWorkers,
 	})
 }

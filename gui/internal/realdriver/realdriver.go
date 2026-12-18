@@ -284,6 +284,11 @@ func (w *Wiring) env(base actions.Env, dry bool, store *logstore.Store) actions.
 	}
 	e.PlanAUR = w.cfg.PlanAUR
 	e.LookPath = w.cfg.LookPath
+	if e.Updaters == nil {
+		// the updaters' gate probes run as user-level programs too: the
+		// refusing sudo directory first on their PATH, no askpass
+		e.Updaters = &actions.UpdaterSource{UserEnv: func() []string { return privilege.UserEnv(os.Environ(), w.deny.Path()) }}
+	}
 	return frontend.Glue{
 		AuditConfig: func() audit.Config { return w.auditConfig(store, dry) },
 		Render:      nil, // plain text: the GUI draws the findings from Report.Audit

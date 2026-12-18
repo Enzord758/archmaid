@@ -67,6 +67,13 @@ type UpdaterSource struct {
 	// flatpak's text agent could prompt for a password on the terminal. Nil
 	// (the GUI: its children have no terminal at all) means no such gate.
 	TTYHeld func() bool
+	// UserEnv is the environment of a user-level program (privilege.Sudo.
+	// UserEnv: no SUDO_ASKPASS, the refusing sudo/su/pkexec directory first
+	// on PATH): the real Probe runs a Gate's argv with it, as the front ends'
+	// Driver runs every updater's own command. The probe runs behind the
+	// ticket drop like the updaters, so it gets no more than they do. Nil
+	// means archmaid's own environment less SUDO_ASKPASS (tests).
+	UserEnv func() []string
 }
 
 // RealUpdaters is the source for a real run.
@@ -90,7 +97,11 @@ func (u *UpdaterSource) probe(ctx context.Context, argv []string) (int, string, 
 	if u.Probe != nil {
 		return u.Probe(ctx, argv)
 	}
-	out, err := proc.Query(ctx, argv[0], argv[1:]...)
+	var env []string
+	if u.UserEnv != nil {
+		env = u.UserEnv()
+	}
+	out, err := proc.QueryIn(ctx, "", env, argv[0], argv[1:]...)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		return exit.ExitCode(), string(out), nil

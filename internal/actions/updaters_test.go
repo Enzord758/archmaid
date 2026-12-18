@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Enzord758/archmaid/internal/logstore"
+	"github.com/Enzord758/archmaid/internal/privilege"
 	"github.com/Enzord758/archmaid/internal/steps"
 	"github.com/Enzord758/archmaid/internal/updaters"
 )
@@ -533,5 +534,25 @@ func TestEveryRegistrySpecIsAUserStep(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestGateProbeRunsAsAUserLevelProgram: the real Probe runs a Gate's argv with
+// Source.UserEnv (the refusing sudo directory first on PATH, no askpass),
+// like the updaters' own commands, not with archmaid's environment.
+func TestGateProbeRunsAsAUserLevelProgram(t *testing.T) {
+	t.Setenv("SUDO_ASKPASS", "/must/not/reach/the/probe")
+	deny := t.TempDir()
+	src := &UpdaterSource{UserEnv: func() []string {
+		return privilege.UserEnv(os.Environ(), deny)
+	}}
+	exit, out, err := src.probe(context.Background(), []string{"sh", "-c", `echo "$PATH [$SUDO_ASKPASS]"`})
+	if err != nil || exit != 0 || !strings.HasPrefix(out, deny+":") || !strings.Contains(out, " []") {
+		t.Errorf("probe: exit %d, %q, %v", exit, out, err)
+	}
+	// without it (a test's source) the environment is archmaid's less the askpass
+	exit, out, err = (&UpdaterSource{}).probe(context.Background(), []string{"sh", "-c", `echo "[$SUDO_ASKPASS]"`})
+	if err != nil || exit != 0 || strings.TrimSpace(out) != "[]" {
+		t.Errorf("default probe: exit %d, %q, %v", exit, out, err)
 	}
 }

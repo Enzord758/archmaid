@@ -42,6 +42,10 @@ func privileged() privilege.Privileged {
 // stopAskpassServer.
 var denyDir *privilege.DenyDir
 
+// userEnv is the environment of a user-level program the TUI starts itself
+// (an updater's gate probe): privilege.UserEnv with the session's deny dir.
+func userEnv() []string { return privilege.UserEnv(os.Environ(), denyDir.Path()) }
+
 // helperSudo is the sudo the AUR helper is pinned to for the system update
 // (actions.Env.HelperSudo): the sudo wrapper's absolute path while askpass is
 // wired up, so that the helper's sudo asks through archmaid's popup; "" (the
