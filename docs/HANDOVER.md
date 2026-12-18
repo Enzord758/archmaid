@@ -15,19 +15,17 @@ than appending dated ones.
 
 ## Status
 
-As of v1.0.0 (092bf5a, the first stable release; `CHANGELOG.md` → 1.0.0). The
-TUI menu has twelve entries: the ten of `actions.Menu` (Full Cleanup, Clear
-caches, Repair broken packages, Delete old downloads, Run topgrade, Disable
-unused services, Audit AUR packages, Edit topgrade config, View log, Exit)
-plus the TUI's own System health and Held updates (`internal/tui/health.go`,
-`menu()`). `--dryrun` runs any of them end to end without changing anything.
+As of v1.1.0 (topgrade removed; code at 14cce05, `CHANGELOG.md` → 1.1.0). v1.0.0 was the first stable release. The
+TUI menu has twelve entries: the nine of `actions.Menu` (Full Cleanup, Clear
+caches, Repair broken packages, Delete old downloads, Update system, Disable
+unused services, Audit AUR packages, View log, Exit) plus the TUI's own System
+health, Held updates and Updaters (`internal/tui/health.go`, `menu()`). `--dryrun` runs any of them end to end without changing anything.
 The GUI has Overview, Packages, Run, Logs and Settings
 (`gui/internal/ui/shell.go`). The gate is `scripts/check.sh` (race tests,
 vet, gofmt, coverage floors; see `TESTING.md`) plus `make e2e`, and
 `make gui-test` when `gui/`, the helper, the driver or the engine change. CI
 is `~/archmaid-vmtest/run.sh ci <sha>` in the test VM, run once per release
-candidate. The release notes record that 1.0.0 passed the local gate and the
-VM CI (`CHANGELOG.md`); what the owner or the VM tester saw on a real run is
+candidate. The release notes record what each release passed (`CHANGELOG.md`); what the owner or the VM tester saw on a real run is
 not in the repo, only in the lead's record. Their step-by-step guide is
 `docs/first-live-run.md`.
 
@@ -42,7 +40,7 @@ charmbracelet (`check.sh` layering, which also bars every package under
 |---|---|
 | `cmd/archmaid/main.go` | package doc + `main()`: `startup` (the `--askpass` relay to `privilege.RunClient`, and `parseArgs`, which returns the `flags`: `--dryrun`, `-fc`/`--full-cleanup` (-> `tui.StartFullCleanup`: `model.Init` sends the same `engine.Start` the menu does, so the gate is the first thing shown and declining it lands on the menu), `--downloads`, `--version`, `--help`/`-h`; anything else exits 2 — it writes and deletes nothing), then through `internal/tui`'s API: `tui.Configure` with the flags, `engine.New` with `tui.ActionEnv()`, `tui.StartAskpass`, the Driver from `tui.NewDriver` (handed the askpass server's requests), `tui.Run`; after the program `Close`, then `tui.Finish` (the Driver's reports to stderr, `waitForDownloads`) |
 | `tui.go` | the package doc and the API main calls: `Configure`, `ActionEnv`, `StartAskpass`/`StopAskpass`, `NewDriver`, `Run` (the model on the Driver, `forwardEvents` into `tea.NewProgram`), `Finish` |
-| `adapter.go` | the TUI as an engine front end (E7): `newDriver` (`driver.New` with `driverDeps`: `privileged()`, `logs()`, `sigkillGrace`, `stepWaitDelay`, the askpass requests, `startPrefetch` and `driverReports.add`; the tests' `tuiDriverDeps` is the same), `forwardEvents` (then `engineStoppedMsg` once Events closes: a Driver that closed on its own — a Session panic — gets a notice with the newest report's first line, and any key quits), `engineState` (the Driver and the open prompts' IDs), `applyEvents` (every Event → the model's state: checklist, screen, prompt, output pane, summary), `engineKey` (a key on a prompt → a Command: confirm, password, selection, report, abort), `keyHeld`/`armKeys` (typed-ahead guard: a confirm or an audit report drops every key for `confirmArm`, 400 ms, after it is drawn or after the askpass popup over it closes, and each dropped key (not ctrl+c, which is never held, does not renew, and declines the confirm or audit at once) renews the window, so a password typed ahead of its prompt, its Enter included, never answers the next prompt — the topgrade confirm, default No, was declined that way (#158). Bubble Tea gives keys no timestamp and cannot drain the tty, hence time. The model tests set `confirmArm = 0` in an `init`; `typeahead_test.go` turns it on with its own clock), `openAskpass` (the askpass popup over whatever shows; the bg landmine below), and `reportLog` (what the Driver reports that no Event carries, printed after the program) |
+| `adapter.go` | the TUI as an engine front end (E7): `newDriver` (`driver.New` with `driverDeps`: `privileged()`, `logs()`, `sigkillGrace`, `stepWaitDelay`, the askpass requests, `startPrefetch` and `driverReports.add`; the tests' `tuiDriverDeps` is the same), `forwardEvents` (then `engineStoppedMsg` once Events closes: a Driver that closed on its own — a Session panic — gets a notice with the newest report's first line, and any key quits), `engineState` (the Driver and the open prompts' IDs), `applyEvents` (every Event → the model's state: checklist, screen, prompt, output pane, summary), `engineKey` (a key on a prompt → a Command: confirm, password, selection, report, abort), `keyHeld`/`armKeys` (typed-ahead guard: a confirm or an audit report drops every key for `confirmArm`, 400 ms, after it is drawn or after the askpass popup over it closes, and each dropped key (not ctrl+c, which is never held, does not renew, and declines the confirm or audit at once) renews the window, so a password typed ahead of its prompt, its Enter included, never answers the next prompt — the update's confirm, default No, was declined that way (#158). Bubble Tea gives keys no timestamp and cannot drain the tty, hence time. The model tests set `confirmArm = 0` in an `init`; `typeahead_test.go` turns it on with its own clock), `openAskpass` (the askpass popup over whatever shows; the bg landmine below), and `reportLog` (what the Driver reports that no Event carries, printed after the program) |
 | `glue.go` | the TUI's settings for the shared glue (`internal/frontend`): the audit's seams (`aurRPCURL`, `auditDeadline`) and `currentAuditConfig` (`frontend.AuditConfig` over them, read on main's goroutine or the Driver's loop), `startPrefetch` (`frontend.Prefetcher(currentAuditConfig)`, the Driver's `Deps.Prefetch`), the downloads flag and seams (`downloadsFlag`, `downloadsNow`, `downloadsEntryHook`) and `downloadsOptions`, `downloadsRunning` (a `frontend.Deletions`) and `waitForDownloads` |
 | `internal/downloads` | the resolver (`Resolve(Options)`), `Scan(dir, now, Options) Plan`, `Plan.Confirm()`, `Delete(ctx, Plan, Options) (Result, error)`; ctime, Lstat, `os.Root`, the mountinfo boundary and the per-node re-check; no UI, no logging, no env reads |
 | `model.go` | screens, the `model` struct (what the Events left it showing, plus the TUI's own menu, log viewer and pane state), `initialModel`, `Init` (the menu is `actions.Menu`) |
@@ -60,7 +58,7 @@ charmbracelet (`check.sh` layering, which also bars every package under
 
 | Package | Owns |
 |---|---|
-| `internal/frontend` | the glue every front end hands the engine, once for the TUI and the GUI (P5): `AuditConfig(store, AuditOptions{RPCURL, Deadline, DryRun, Foreign})` (zero fields are the real thing; `ForeignPackages` is `pacman -Qqm`), `MenuAudit(ctx, cfg, now, render)` (`Env.AuditReport`'s Notice or Report; a cancelled audit is "stopped" and writes no snapshot), `AuditStep(cfg)` (the topgrade gate and snapshot commit, with its `Prefetch`), `StartAuditFetch`/`AuditFetch` (a `driver.Prefetch`) and `Prefetcher(cfg func)` (`driver.Deps.Prefetch`), `DownloadsOptions(flag, dry)`, `Deletions` (`Step(plan, store, opts)`: the delete step's Run with its abort record; `Wait`), `StepAborted(ctx)` (any cancel but `steps.ErrResultTaken`), and `Glue{AuditConfig, Render, Downloads, Store, Deletions}.Env(base)` filling in the four `actions.Env` funcs; `TopgradeConfigPath`, `EnsureTopgradeConfig` and `DefaultTopgradeConfig` (Edit topgrade config: the TUI before `$EDITOR`, the GUI before its launcher; never overwrites, `O_EXCL`). Neither charmbracelet nor gotk4, named in `check.sh` |
+| `internal/frontend` | the glue every front end hands the engine, once for the TUI and the GUI (P5): `AuditConfig(store, AuditOptions{RPCURL, Deadline, DryRun, Foreign})` (zero fields are the real thing; `ForeignPackages` is `pacman -Qqm`), `MenuAudit(ctx, cfg, now, render)` (`Env.AuditReport`'s Notice or Report; a cancelled audit is "stopped" and writes no snapshot), `AuditStep(cfg)` (the update's gate and snapshot commit, with its `Prefetch`), `StartAuditFetch`/`AuditFetch` (a `driver.Prefetch`) and `Prefetcher(cfg func)` (`driver.Deps.Prefetch`), `DownloadsOptions(flag, dry)`, `Deletions` (`Step(plan, store, opts)`: the delete step's Run with its abort record; `Wait`), `StepAborted(ctx)` (any cancel but `steps.ErrResultTaken`), and `Glue{AuditConfig, Render, Downloads, Store, Deletions}.Env(base)` filling in the four `actions.Env` funcs. Neither charmbracelet nor gotk4, named in `check.sh` |
 | `internal/ttyguard` | `Hold(f)` → `*Guard` (`Release`, `Pause`): the TUI's terminal in exclusive mode (`TIOCEXCL`) so no step child can open it (see the landmine); `IsTerminal`, `Exclusive` |
 | `internal/sanitize` | `String(s, Mode)` with `KeepSGR`/`Plain`: the one filter for untrusted text (command output, logs); and the one-line text helpers `OneLine`, `Clip`, `ClipTail`, `Field`, `QuoteName`; `Hidden` (the format runes `String` drops, for `internal/vt`) |
 | `internal/vt` | a step child's output as a terminal shows it (#129, `docs/design/run-pty.md`): `New() *Screen`, `Write`, `Flush(complete) (replace, lines)` (the tail's redraws), `Rewrite`/`Ready`/`Partial`/`Backlog` for `proc`'s coalescing. CR, LF, BS, TAB, EL/ED 0–1, ECH/DCH/ICH, relative cursor moves within the last `MaxRows` (64) lines, save/restore, SGR per cell as the child wrote it (conceal never); every other escape dropped, an unterminated string (OSC, DCS…) ending at a newline or after 4096 bytes. Caps: `MaxRows`, `MaxCols`, `MaxLineBytes`, `MaxStyles`, a 256-byte control sequence; fuzzed (`FuzzScreen`) |
@@ -80,14 +78,14 @@ charmbracelet, except `internal/tui`, and any that imports gotk4):
 
 | Package | Owns |
 |---|---|
-| `internal/privilege` | getting root without prompting on the tty. `Privileged` (`Probe`, `Authenticate`, `Refresh`, `Command`) and its one implementation `Sudo{Wrapper, SudoDir}`: `sudo -n -v` probe and keep-alive, two-stage `Authenticate` (`CheckPassword` = `su -s /usr/bin/true <user>`, then `sudo -S -v`; lockout notices; then the ticket's reuse check `sudo -n -v`: without a reusable ticket `NoTicketNote` and no error when the sudo wrapper is wired, else `ErrNoTicket`), `Command` (sudo gets `-A` or `-n`; `Env` strips `SUDO_ASKPASS` and gives the wrapper only to privileged steps, with `SudoDir` first on their `PATH`). Askpass: `Listen(runtimeDir, exe, ServerOptions)` → `*Server` (`Requests`, `Wrapper`, `SudoDir`, `Close`; private 0700 dir, shell-quoted wrapper, per-client read deadline and `MaxPrompt` cap, `SO_PEERCRED` + start time per client; with `ServerOptions.SudoWrapper`, the TUI's, a `sudo` of its own in a 0700 `bin/` inside it: `sudowrap.go`, see "Nothing may prompt on the raw tty"), `*Request` (`Prompt`, `Peer`, `Verify(stepPid, stepStart)` → `Requester`, `Answer(pw)` — refused unless Verify passed, su-checked before anything is written —, `AnswerThen(pw, accepted)` (accepted runs between su's yes and the write: where the GUI's Driver keeps the password) and `Cancel`; only a Server makes one; other packages' tests use `privtest`), `RunClient(sock, prompt)` (the `--askpass` helper). `FaillockStatus(user, now)` → `Status{Failures, Locked, Unlock, Deny}` (`LastAttempt()`): pam_faillock's state, read before any password or polkit prompt (see the faillock landmine) |
+| `internal/privilege` | getting root without prompting on the tty. `Privileged` (`Probe`, `Authenticate`, `Refresh`, `Command`) and its one implementation `Sudo{Wrapper, SudoDir}`: `sudo -n -v` probe and keep-alive, two-stage `Authenticate` (`CheckPassword` = `su -s /usr/bin/true <user>`, then `sudo -S -v`; lockout notices; then the ticket's reuse check `sudo -n -v`: without a reusable ticket `NoTicketNote` and no error when the sudo wrapper is wired, else `ErrNoTicket`), `Command` (sudo gets `-A` or `-n`; `Env` strips `SUDO_ASKPASS` and gives the wrapper only to privileged steps, with `SudoDir` first on their `PATH`). Askpass: `Listen(runtimeDir, exe, ServerOptions)` → `*Server` (`Requests`, `Wrapper`, `SudoDir`, `Close`; private 0700 dir, shell-quoted wrapper, per-client read deadline and `MaxPrompt` cap, `SO_PEERCRED` + start time per client; with `ServerOptions.SudoWrapper`, the TUI's, a `sudo` of its own in a 0700 `bin/` inside it: `sudowrap.go`, see "Nothing may prompt on the raw tty"), `*Request` (`Prompt`, `Peer`, `Verify(stepPid, stepStart)` → `Requester`, `Answer(pw)` — refused unless Verify passed, su-checked before anything is written —, `AnswerThen(pw, accepted)` (accepted runs between su's yes and the write: where the GUI's Driver keeps the password) and `Cancel`; only a Server makes one; other packages' tests use `privtest`), `RunClient(sock, prompt)` (the `--askpass` helper). `FaillockStatus(user, now)` → `Status{Failures, Locked, Unlock, Deny}` (`LastAttempt()`): pam_faillock's state, read before any password or polkit prompt (see the faillock landmine). `userenv.go` (v1.1.0): `DenyDir`/`NewDenyDir` (a private dir of refusing `sudo`, `sudoedit`, `doas`, `pkexec`, `su`, `run0`, each exit 126), `Sudo.UserEnv`/`UserCommand` (a user-level step's env: no `SUDO_ASKPASS`, no wrapper, the deny dir first on `PATH`; `RootLauncher`/`ErrRootLauncher` refuse an argv that starts a root program, also behind `env`, `nice`, `timeout` or `sh -c`); `pins.go`: `HelperPins` (the update's `--sudo`/`--pacman`/`--makepkg`/`--git`/`--gpg` pins) |
 | `internal/proc` | child processes: `Runner.Start` (a `Spec` run with `Options{DryRun, WaitDelay, KillGrace, Detach, Pty, Cols, Redraw}`; `Spec.ExtraEnv` is added after its environment, without any `SUDO_ASKPASS`, its combined output streamed as `Msg`s on one ordered channel through `internal/vt` (`lines.go`: complete lines at once, a redraw — `Msg.Replace` — at most every `Redraw`, 50 ms), the dry-run echo, `ErrWaitDelay` → success on a clean exit; `Pty` (with `Detach`, the GUI's) gives the child a pty as stdout and stderr, never its controlling terminal: `pty.go`, see the `Setsid` landmine), `Next` (blocks for one message, drains up to `BatchMax` more into a `Batch`, folding `Replace` in), `Child.Stop` (SIGINT, SIGKILL after the grace), `Query` (run a read-only command, return stdout, keep the `*exec.ExitError` and stderr), `Read` (`/proc/<pid>`: parent, group, session, start time, euid, exe) |
 | `internal/steps` | what a unit of work is: `Step` (stable `ID`, the root helper's `Verb` where one exists, `Argv` or an in-process `Run(ctx, Env) Result`, `Env` (variables for its child alone: the Driver passes it as `proc.Spec.ExtraEnv`), `Confirm`/`Optional`/`OnAccept`, `Items`/`Cascade` (what a confirm lists, as data), `NeedsPriv`, `AlwaysLog`, log `Category`, `Prefetch`), `Result` (`Output`, `Err`, `ConfirmNext`, `Commit`, `InsertNext`; `Check` forbids gating and inserting at once), `ErrResultTaken` (the cause a front end releases an in-process step's ctx with once its result is taken; any other cancel is an abort), `Status` (`Pending` … `AuthRefused` — privilege not granted, one status whatever the reason, since pkexec exits 127 for every refusal — and `Aborted`) |
-| `internal/actions` | the menu as data: `Menu []Action` (`ID`, `Label`, `Icon`, `Gate`, `Busy`, `Steps func(Env) []steps.Step` or `Discover func(ctx, Env) Discovery`, `Record` — the discovery's log category), `ByID`; the queues (Full Cleanup, Run topgrade), the Clear caches discovery and pick (`clearcaches.go`), the orphan probe, Repair's user scan and root recheck, the services discovery and `DisableUnits`, the downloads discovery. `Discovery` is a typed union: `Notice{Text, Err, Details, Log}` (ends the action: nothing found, or with `Err` the look failed), `Pending`, `NeedsSelection{Items, Rows, Steps}` (`Rows []PickRow{Label, Note, Disabled}`, optional: one per item, for a pick whose rows need a warning or can be disabled), `Report{Text, Accept}` (`Accept func() error` accepts the flagged findings, nil when there is nothing to accept), `NeedsRoot{Items, Busy, AuthFailed, Rescan}`; `Pending`, `NeedsSelection` and `NeedsRoot` carry `Checked{Summary, Details, Log}`, what the discovery looked at (see "The discovery record"). `Env` carries the run's flags and what still lives in the TUI, as func values: the AUR audit (`AuditStep`, `AuditReport`) and the downloads delete step (`Downloads`, `DeleteDownloads`). Those four are required (a nil one panics mid-action); `Env.Validate` names any left out, and the TUI's `main` calls it on `actionEnv()` at startup. `DryRun`, `LookPath` and `RepairWorkers` may stay zero |
+| `internal/actions` | the menu as data: `Menu []Action` (`ID`, `Label`, `Icon`, `Gate`, `Busy`, `Steps func(Env) []steps.Step` or `Discover func(ctx, Env) Discovery`, `Record` — the discovery's log category), `ByID`; the queues (Full Cleanup, Update system; both end in `finishQueue`'s drop-ticket and the updater steps of `updaters.go`), the Clear caches discovery and pick (`clearcaches.go`), the orphan probe, Repair's user scan and root recheck, the services discovery and `DisableUnits`, the downloads discovery. `Discovery` is a typed union: `Notice{Text, Err, Details, Log}` (ends the action: nothing found, or with `Err` the look failed), `Pending`, `NeedsSelection{Items, Rows, Steps}` (`Rows []PickRow{Label, Note, Disabled}`, optional: one per item, for a pick whose rows need a warning or can be disabled), `Report{Text, Accept}` (`Accept func() error` accepts the flagged findings, nil when there is nothing to accept), `NeedsRoot{Items, Busy, AuthFailed, Rescan}`; `Pending`, `NeedsSelection` and `NeedsRoot` carry `Checked{Summary, Details, Log}`, what the discovery looked at (see "The discovery record"). `Env` carries the run's flags and what still lives in the TUI, as func values: the AUR audit (`AuditStep`, `AuditReport`) and the downloads delete step (`Downloads`, `DeleteDownloads`). Those four are required (a nil one panics mid-action); `Env.Validate` names any left out, and the TUI's `main` calls it on `actionEnv()` at startup. `DryRun`, `LookPath` and `RepairWorkers` may stay zero |
 | `internal/engine` | the run logic as a state machine with no IO, shared by the TUI and the GUI. **API frozen at E0: changes after this are additive only** (new types, fields, constants; nothing renamed, removed or given a new meaning). The package doc is the contract: event ordering within a step, prompt IDs (stale ones ignored), that only `OutputChunk` may be coalesced or dropped (by a Driver, never the engine) and that no Event carries a password. `Session` (`New(Options{DryRun, Now, Env, Auth})`, checked by `Options.Validate`; `Start`, `Confirm`, `SubmitPassword`, `CancelPrompt`, `Select`, `Abort`, `Handle(Input)`, each returning `Output{Events, Effects}`) runs, as of E1–E5, an action's discovery (a notice, a queue, a pick list or a report) and the whole queue core: the sudo probe and the proceed-gate, step confirms, steps' output and results, the logging policy, steps a result inserts (`InsertNext`) or gates (`ConfirmNext`, failing closed on a refused result), hyprpm kept last, the last-run record; auth (`auth.go`: the up-front password with three attempts and the give-up that refuses the queue's `NeedsPriv` steps, the faillock read before the prompt and before each polkit helper step — a locked account refuses the helper step without a dialog —, Repair's `NeedsRoot` probe/password/rescan, `WaitPolkit` until `PrivilegeGranted` or a `NotGranted` exit); askpass (`askpass.go`: only for the running sudo step, peer-checked by the Driver, on the run's attempt count). E5: `Abort` (`abort.go`: from a running step — `Stop`, then `Aborted` —, a prompt — `PromptClosed` — or a wait; pending steps get no event and count in `Finished.NotRun`; last-run.json as the TUI's abortRunning), the pick list (`select.go`: `NeedsSelection`/`Select`, matched by what was shown; nothing picked ends cancelled), reports (`report.go`: `OutputReport{Audit}`, accepted through `RunHook` then `ReportAccepted`), Repair's polkit recheck decided from the helper's check event (`repaircheck.go`, the `HelperCheck` input), the gate's plan preview and each confirm's `YesLabel`, and the discovery record (`discovery.go`: `DiscoveryResult`, the record's `WriteLog` and the `nothing-found`/`failed` last-run record; see "The discovery record"). Nothing panics (`queue.go` holds the run, `session.go` the API). Both front ends run on it through a `Driver` (`Events`, `Send(Command) bool` — never blocks — `Close`): the TUI since E7b and the GUI, each on `internal/driver`. Events mirror `internal/testtranscript`'s vocabulary so a `sessionTarget` maps them 1:1; privilege is one outcome (`steps.AuthRefused`) — except a Cancel in the GUI's own polkit dialog, which the Session sees and ends as the user's no (`askpass.go`, `cancelledByUser`; see "pkexec: one exit code" below) —, with `AuthWaiting`/`AuthResolved`/`FaillockState` for the polkit flow; passwords travel only as `Secret` (prints `<redacted>`) in Commands and Effects |
-| `internal/driver` `refresh.go` | the widget's update count after a topgrade run: `engine.RefreshUpdates` is an Effect the Session emits once in `finish` (a real run whose topgrade step started: OK, failed or aborted while running; never a dry run, a declined gate or confirm, an abort before topgrade, or an action without topgrade). The engine stays pure (the Effect is data); the Driver, which both front ends run on, carries it out on a worker through `Deps.RefreshUpdates` (nil: nothing; the TUI's `driverDeps` (through its `refreshUpdates` seam) and `realdriver.New` set `driver.RefreshUpdates`): `systemctl --user start --no-block archmaid-updates-check.service` (5 s timeout, ended by Close), else `installed.UpdatesScript` (`/usr/lib/archmaid/archmaid-updates-check`) in the background, niced 19, not waited for, else (no `systemctl` or user manager or unit, and no installed check: the TUI over ssh, a build without the package; or a hung `systemctl`) one `WARN` line in the run's topgrade log (`refreshFailed`): never a `Report`, which the TUI prints on the terminal after it quits; only a failed log write is reported. Never fails the run. Tests: `engine/refresh_test.go`, `driver/refresh_test.go` (shim systemctl on PATH, their own script in `installed.UpdatesScript`). **No other test may reach it**: every harness on a real Driver fakes `RefreshUpdates` (the TUI's `TestMain` swaps `refreshUpdates`; the GUI's `realdriver` tests and harness set `Config.RefreshUpdates`), and `testenv` traps the installed script (see `internal/installed`) |
+| `internal/driver` `refresh.go` | the widget's update count after an Update system run: `engine.RefreshUpdates` is an Effect the Session emits once in `finish` (a real run whose update step (`steps.IDUpdate`) started: OK, failed or aborted while running; never a dry run, a declined gate or confirm, an abort before the update, or an action without one). The engine stays pure (the Effect is data); the Driver, which both front ends run on, carries it out on a worker through `Deps.RefreshUpdates` (nil: nothing; the TUI's `driverDeps` (through its `refreshUpdates` seam) and `realdriver.New` set `driver.RefreshUpdates`): `systemctl --user start --no-block archmaid-updates-check.service` (5 s timeout, ended by Close), else `installed.UpdatesScript` (`/usr/lib/archmaid/archmaid-updates-check`) in the background, niced 19, not waited for, else (no `systemctl` or user manager or unit, and no installed check: the TUI over ssh, a build without the package; or a hung `systemctl`) one `WARN` line in the run's update log (`refreshFailed`): never a `Report`, which the TUI prints on the terminal after it quits; only a failed log write is reported. Never fails the run. Tests: `engine/refresh_test.go`, `driver/refresh_test.go` (shim systemctl on PATH, their own script in `installed.UpdatesScript`). **No other test may reach it**: every harness on a real Driver fakes `RefreshUpdates` (the TUI's `TestMain` swaps `refreshUpdates`; the GUI's `realdriver` tests and harness set `Config.RefreshUpdates`), and `testenv` traps the installed script (see `internal/installed`) |
 | `internal/version` | `Version` (set with `-ldflags -X github.com/Enzord758/archmaid/internal/version.Version=...` by `packaging/arch/PKGBUILD` and `install.sh`: `git describe --tags --dirty`, else `rN.sha`; both are allowed to set this one variable, `scripts/check.sh` refuses any other `-X` there), `String()` (it without a leading `v`, else `debug.ReadBuildInfo`'s `vcs.revision` short, `-dirty` when `vcs.modified`, else "unknown"). `archmaid --version` and the GUI's Settings "About" line read it; the helper does not (its argv is a root-side protocol). Imports nothing of archmaid's |
-| `internal/sysbin` | the system programs archmaid runs for privilege, by absolute `/usr/bin` path, never from `PATH`: `Su`, `Sudo`, `Pkexec`, `Pkttyagent`, `Topgrade`, `Paru`, `Yay` (`All()`; the AUR helper by package path too: `aurhelper.Detect` finds it there only, `privilege.Sudo.Command` runs it from there, the updates-check script runs `/usr/bin/$helper`), as variables in a package that imports nothing. `internal/testenv`'s `init` sets each back to its bare name in every process of a test binary (re-exec'd children too), so the `PATH` traps and shims decide as before; the e2e build does the same with `-ldflags -X`. Read at the call, never copied at init. See the landmine "archmaid doesn't trust PATH for privilege" |
+| `internal/sysbin` | the system programs archmaid runs for privilege, by absolute `/usr/bin` path, never from `PATH`: `Su`, `Sudo`, `Pkexec`, `Pkttyagent`, `Paru`, `Yay` (`All()`; the AUR helper by package path too: `aurhelper.Detect` finds it there only, `privilege.Sudo.Command` runs it from there, the updates-check script runs `/usr/bin/$helper`), as variables in a package that imports nothing. `internal/testenv`'s `init` sets each back to its bare name in every process of a test binary (re-exec'd children too), so the `PATH` traps and shims decide as before; the e2e build does the same with `-ldflags -X`. Read at the call, never copied at init. See the landmine "archmaid doesn't trust PATH for privilege" |
 | `internal/installed` | the programs archmaid's package installs that archmaid runs by absolute path (`UpdatesScript`; `All()`), as variables in a package that imports nothing: an absolute path bypasses `testenv`'s `PATH` traps, so `testenv.Run` points each at a trap of its own, and `TestNoAbsoluteInstalledExec` keeps their literals in this package. (archmaid-helper isn't one: archmaid only names it to pkexec.) The hole it closes: on 62f0606 `TestTranscriptRealDriver`, whose `PATH` is its shim dir alone, ran the owner's real installed check 12 times per run (#108) |
 | `internal/engine/enginetest` | test helpers shared by the engine's tests, the stub's and the transcript harness: `CheckContract(t, events)` holds an event sequence to the package doc's ordering rules |
 | `internal/engine/stub` | a `Driver` that replays a scripted event sequence (`Script` of `Cue{After, Event}`) on a `Clock` (the wall clock, or `FakeClock`, which jumps instead of sleeping): prompts wait for their answer, stale IDs and early commands are ignored, `Abort` withdraws the prompt and ends the run like the engine would. `FullCleanup(start)` is a ready-made run shaped like the orphan-cascade transcript. Only the GUI's `--stub` demo runs on it; real runs use `internal/driver` (E6) |
@@ -110,16 +108,16 @@ GTK-free; the DMS widget opens `archmaid-gui` when it is on PATH, else the TUI.
 | Path | Owns |
 |---|---|
 | `gui/cmd/archmaid-gui` | `main`: `realdriver.Relay` first (the SUDO_ASKPASS relay, `--askpass <sock> [prompt]` → `privilege.RunClient`, as the TUI's `startup`), then `ui.Main` |
-| `gui/internal/realdriver` | plain Go, no gotk4: the real Driver, wired. `Start(Config)` starts the askpass `Server` (best effort: without it topgrade's sudo runs `-n`); `Options()` is the base `engine.Options` (`AuthPolkit`, a complete `actions.Env`: `PlanOrphans` = `helperclient.PlanOrphans`, and the glue shared with the TUI, `internal/frontend` (`Glue.Env` with plain-text rendering, `AuditConfig`, `DownloadsOptions`, `Deletions`)); `New(engine.Options)` is the window's `NewDriver` (`driver.New` with `Polkit`, `Priv: privilege.Sudo{Wrapper}`, the Server's requests — the Driver verifies each — the AUR audit's prefetch as `Deps.Prefetch` — `frontend.Prefetcher` over the run's own store: started when the queue is planned, so it runs while the gate is up, awaited by the audit step, cancelled and reaped on a declined gate, an abort or `Close` —, and a fresh log store per Driver: the window makes one Driver per Start, so each real run gets its own `<stamp>` run directory, stamped at that Start (`Config.Now`), a dry run writes to the `dryrun` slot, a real run's first write rotates to `KeepRuns`, and `last-run.json` stays in the state dir's root); `Close` waits for a downloads deletion's abort record, then closes the Server. `Config` swaps in fakes (faillock, orphan plan, foreign packages, LookPath, state dir) for tests |
+| `gui/internal/realdriver` | plain Go, no gotk4: the real Driver, wired. `Start(Config)` starts the askpass `Server` (best effort: without it the update's sudo runs `-n`); `Options()` is the base `engine.Options` (`AuthPolkit`, a complete `actions.Env`: `PlanOrphans` = `helperclient.PlanOrphans`, and the glue shared with the TUI, `internal/frontend` (`Glue.Env` with plain-text rendering, `AuditConfig`, `DownloadsOptions`, `Deletions`)); `New(engine.Options)` is the window's `NewDriver` (`driver.New` with `Polkit`, `Priv: privilege.Sudo{Wrapper}`, the Server's requests — the Driver verifies each — the AUR audit's prefetch as `Deps.Prefetch` — `frontend.Prefetcher` over the run's own store: started when the queue is planned, so it runs while the gate is up, awaited by the audit step, cancelled and reaped on a declined gate, an abort or `Close` —, and a fresh log store per Driver: the window makes one Driver per Start, so each real run gets its own `<stamp>` run directory, stamped at that Start (`Config.Now`), a dry run writes to the `dryrun` slot, a real run's first write rotates to `KeepRuns`, and `last-run.json` stays in the state dir's root); `Close` waits for a downloads deletion's abort record, then closes the Server. `Config` swaps in fakes (faillock, orphan plan, foreign packages, LookPath, state dir) for tests |
 | `gui/internal/runview` | plain Go, no gotk4: `Model` (the Run page's state: checklist `Row`s keyed on step ID, the open confirm, phase/status, the output ring capped at `OutputCap` = 10k lines; `Apply(events) Change` says exactly what to redraw, including the output diff `OutTrim`/`OutRemove`/`OutAppend` so a batch bigger than the cap never inserts a line only to drop it, and a redraw (`OutputChunk.Replace`) takes the step's last lines back off the tail, never past its header, a dropped-lines note or what the ring let go), `Pump` (one goroutine reads `Driver.Events()`, merges adjacent `OutputChunk`s of a step (a redraw through `engine.Rewrite`), drops the oldest queued lines past `MaxPending` counting them in `Dropped`, and posts one flush at a time to the main thread; a flush applies at most `FlushLines` = 512 lines, so a flood is sliced into ~1–2 ms pieces; `PumpOptions.Ended` runs on the main thread after the last batch once Events has closed — the window takes it, for a Driver it did not close itself, as the engine having stopped: `Model.Stop` ends the action with `EngineStopped` in the status line and a toast, closes the dialogs and brings the controls back), `Flood`, `FloodColour` (the 50k-line stub scripts), `ParseSGR`/`StripSGR` (output SGR → text + styled spans; only SGR is interpreted, anything else is dropped), `Palette` (DMS's dank16 read from `$XDG_CACHE_HOME/DankMaterialShell/dms-colors.json`, by its `mode`, else the fixed `FallbackPalette`; 16–255 are the xterm cube and greys) |
 | `gui/internal/pkgview` | plain Go, no gotk4: the Packages page (docs/design/packages-contract.md, task #234). `Search` (term cleaned, repo search after `RepoDebounce` 120 ms on a worker, AUR after `AURDebounce` 500 ms at 2+ runes with the request in flight cancelled by the next term, a stale result dropped by generation; `MergeAUR`: repo names win, installed state merged, caps 50/40; `Select`/`Detail` with one AUR `Info` call), `List` (installs xor removals, orphans and protected refused, 32 names; `Request` is `-Rs`, `-Rns` with `WithConfig`), `Sheet` (the confirm sheet state machine: planning, review, refused, updates pending, stale, running; prompt count, DB age, the AUR review and the boxes that enable Install), `Controller` (list, sheet, gate and `Backend` joined; the gate reads `overview.ReadUpdates`: a fresh cache with repo updates blocks Install, never a removal), `InstalledView`, `Catalog` (what the page reads of `*pkgdb.DB`), `Backend` (StartPackages/Answer/Abort/UpdateSystem) and the `Event` types the engine events map onto |
-| `gui/internal/pkgview` live-check fixes (#244) | `Controller.Reload` (DB re-read off the main thread after any package run, after topgrade or a Full Cleanup (`Window.reloadPackages` from `redraw`'s Finished) and when the page is shown; coalesced; `Installed.Reload` + `Search.Refresh`, which keeps the selection), `ProtectedSet.UseHelperList` (the helper's list replaces the advisory one; `PackagesWiring.Protected`, bound to `protectedQuery` in `packages_wiring.go`), `Sheet.Dry`/`Kept` (the password note: kept = once, not kept = up to twice, dry = none), `RefusalTextFor`, `pkgdb.Satisfied` (a dependency is met by name or by a provide at a satisfying version). `ui`: `updateStop` (a Packages run has no Stop while its sheet or confirm is up or its root step runs), `polkitMessages` (the password dialog shows the policy's message, the id after it), `Window.dryOff` |
+| `gui/internal/pkgview` live-check fixes (#244) | `Controller.Reload` (DB re-read off the main thread after any package run, after an Update system or a Full Cleanup (`Window.reloadPackages` from `redraw`'s Finished) and when the page is shown; coalesced; `Installed.Reload` + `Search.Refresh`, which keeps the selection), `ProtectedSet.UseHelperList` (the helper's list replaces the advisory one; `PackagesWiring.Protected`, bound to `protectedQuery` in `packages_wiring.go`), `Sheet.Dry`/`Kept` (the password note: kept = once, not kept = up to twice, dry = none), `RefusalTextFor`, `pkgdb.Satisfied` (a dependency is met by name or by a provide at a satisfying version). `ui`: `updateStop` (a Packages run has no Stop while its sheet or confirm is up or its root step runs), `polkitMessages` (the password dialog shows the policy's message, the id after it), `Window.dryOff` |
 | `gui/internal/ui` Packages wiring (#237) | `packages_adapter.go` (the one adapter: `PackagesPreview`+`NeedsConfirm{ConfirmPackages}` -> `Preview`, `PackagesRefused/UpdatesPending/Stale`, `QueueStarted` -> `RunStarted`, `Finished` -> `Done`; these events and the sheet's confirm never reach the run model), `packages_run.go` (`Window.startPackages` on a fresh Driver, `busy`/`current` around the run, `pkgEngine` = the page's Backend: `engine.StartPackages`, `Confirm`, `Abort`), `packages_wiring.go` (`openRealPackages`: `pkgdb.Open` over `pacman-conf DBPath`, `aursearch.New`, `aurbuild.Planner` over the same DB with the audit (foreign packages from the DB, no log), `frontend.AURPlanner` as `realdriver.Config.PlanAUR`; `realOptions` sets `Options.Packages`), `packages_demo.go` (`--stub`'s catalog and AUR). A Packages run's report has `Action == actions.IDPackages`; the summary tells install from remove by the report |
 | `gui/internal/ui` glass skin (#254) | `glass.go` + `glass.css`: an opt-in second stylesheet over `style.css` (provider at APPLICATION + 1, added to and removed from the display live; nothing of it loaded with glass off). `glassModeFor(settings, getenv)` gives off, blur or fallback; `applyGlass` sets `am-glass` (and `am-glass-fb` in the fallback) on the window and, in `amDialog.show` (`dialogOpened`), on every dialog, so the selectors are `.archmaid.am-glass`. The window background is `alpha(@window_bg_color, 0.60/0.76)` (named colours stay libadwaita's and DMS's; only the alpha is ours; light and dark by `prefers-color-scheme`), the sidebar pane its own alpha, text surfaces (`am-text-surface`: Run output, logs, PKGBUILD) 0.93, sheets fully opaque in every mode (#301, #303: it was 0.72/0.78 over a blurred page and 0.94 without; on KDE, blur effect off, Auto saw the protocol and the thin sheet let the page through; 0.97 still ghosted on Plasma and GNOME); libadwaita's flat header bar and toolbar view paint nothing over the window (the test reads the screenshot's alpha to keep it so). The corner marks are eight background layers: glass.css replaces the image and resets size, position and repeat, or the sheen is drawn as one 10 by 1 strip (a test found it). Content blur: `am-under-dialog` on `am-content` (the split view) while any dialog is open (`w.openDialogs`), only in the blur skin on a non-cairo renderer (`contentBlurOK`, `rendererName`); GTK 4.24.1's `filter: blur()` draws (a GSK blur node), checked in the render node. The light state colours (`style_light.css`) and the dark glass tokens (`glass_dark.css`) are providers swapped by `syncScheme` on AdwStyleManager's `dark` flag, not `@media (prefers-color-scheme)`: GTK resolves a `@define-color` inside @media when the sheet is parsed and keeps it on a live switch (the KDE check, #255). Settings > Appearance (`settings.go` `appearanceCard`): the switch and the Auto/On/Off row apply live. Tests: `glass_test.go` (plain), `glass_harness_test.go` (`TestGUIGlass`, `TestGUIGlassShots`; their own part of `headless.sh`, built with `-tags shots`) |
-| `gui/internal/overview` | plain Go: `UpdatesCard` (#252, the Overview's Updates card: `View(Updates, now)` gives title, detail, tag and tone for waiting, up to date, not checked, unknown (older than `UpdatesFresh`), checking and failed; `Begin`/`Poll`/`Fail`/`Clear`: a check is done when `ReadUpdatesStamp`'s Checked or mtime changes, failed after `CheckTimeout` = 2 min or when `Options.RefreshUpdates` errors. The card's widgets are `ui/updates_card.go`: Check runs `Options.RefreshUpdates` (= `driver.RefreshUpdates`, as the user; nil in the stub, so the button is off) on a goroutine and polls the file every second; it rereads after a run and when the Overview is shown; Check and Run topgrade are off while `busy`), `Entries` (`actions.Menu` as the GUI shows it: Adwaita symbolic icons, `Busy`; View log opens the Logs page; Exit and Edit config are the TUI's), `StatusLine`, `ReadLastRun`/`Summarize` (last-run.json through logstore, read only; the DMS widget's rule: outcome issue first, stale past `StaleDays` = 14) |
+| `gui/internal/overview` | plain Go: `UpdatesCard` (#252, the Overview's Updates card: `View(Updates, now)` gives title, detail, tag and tone for waiting, up to date, not checked, unknown (older than `UpdatesFresh`), checking and failed; `Begin`/`Poll`/`Fail`/`Clear`: a check is done when `ReadUpdatesStamp`'s Checked or mtime changes, failed after `CheckTimeout` = 2 min or when `Options.RefreshUpdates` errors. The card's widgets are `ui/updates_card.go`: Check runs `Options.RefreshUpdates` (= `driver.RefreshUpdates`, as the user; nil in the stub, so the button is off) on a goroutine and polls the file every second; it rereads after a run and when the Overview is shown; Check and Update system are off while `busy`), `Entries` (`actions.Menu` as the GUI shows it: Adwaita symbolic icons, `Busy`; View log opens the Logs page; Exit is the TUI's), `StatusLine`, `ReadLastRun`/`Summarize` (last-run.json through logstore, read only; the DMS widget's rule: outcome issue first, stale past `StaleDays` = 14) |
 | `gui/internal/logview` | plain Go: `Runs` (the run directories under the state dir, newest first, the dry-run slot last, with the category logs each has) and `Run.Read` (through a `logstore.Store` whose clock reads the run's stamp). Read only: never creates, deletes or rotates |
 | `gui/internal/settings` | plain Go: the Settings page's `Settings` (downloads folder, dry run), `Path`/`Load`/`Save` (`$XDG_CONFIG_HOME/archmaid/gui.json`, never the state dir; written atomically, 0600), `CheckDownloads` (`downloads.Resolve` with the Flag set: refuses what the TUI's `--downloads` refuses) and `Apply` (the settings onto the `engine.Options` for the next run) `Glass` and `Blur` (#254: the glass look; `BlurBehind(getenv)` is the Auto rule, translucent only when `HYPRLAND_INSTANCE_SIGNATURE` is set) |
-| `gui/internal/ui` | the only gotk4 package: `Main` (the real Driver through `realdriver`, its base Options checked by `Validate` first; only `--stub` runs the stub instead, which touches nothing — no environment variable does, so a stray one never puts the real GUI on it (`parseLaunch`); a stub window always shows the banner "Demo — the stub, changes nothing", "(stub)" in its title and STUB in the status line, and runs as its own app id `StubAppID` (`AppID` + ".Stub"), so a demo and a real window never share an instance on the session bus. The stub plays its `Catalog`, a script per menu action with the declined paths; with `--stub`, `ARCHMAID_GUI_SCRIPT`: `flood`, `flood-colour` play a single script, `uncached`, `askpass` swap in the stub's password variants of Full Cleanup, and any other value is refused), `DefaultRenderer` (cairo unless `GSK_RENDERER` is set), `Run`, `Window` (a view stack: Overview — status line, last run, the menu, a row starts its action —, Run, Logs — runs as expanders, the log in a `ListView` —, Settings — dry run and the downloads folder, its error inline; they apply to the next Start; every Start makes a fresh Driver through `Options.NewDriver(engine.Options)` (closing the idle one), so a run never shares a Session or a log store with the one before; header with the view switcher and Stop; on the Run page a checklist `ListBox` of `AdwActionRow`s, output `ListView` over a `GtkStringList` whose rows get their SGR colour as Pango attributes at bind, status bar, toasts, close-mid-run confirm). An action that ends at its discovery (nothing found, or the look failed) is its own result: `engine.DiscoveryResult` (Nothing/Failed) makes the Run page this action's, a run of one "Discovery" step (`runview.DiscoveryStepID`) with the Summary as its line, the Details as its output, ok or failed, the kicker "Nothing found"/"Failed: ...", no "previous run" tag; a Found result changes nothing (its queue is the run). Its toast (`Model.EndToast`) and the status line say the Summary (cut at `runview.ShortMax`), until the next Start. An action that ends before its queue (a declined gate) leaves the page, its header and `Model.Finished` the last run's, tagged "previous run", but the status line says this action's end, its toast's words ("Run cancelled, nothing ran"), without the page's line count, until the next Start (`statusText`; Dev 5's VM round b6 read "Finished: completed · 14 lines" there). Its log is on the Logs page, and the Overview's last run cell reads `nothing-found` as NOTHING FOUND (ok tone). `dialogs.go`: one dialog per open prompt, an `amDialog` (`widedialog.go`: AdwAlertDialog's response API — labels, default and close response, `ConnectResponse` — over either a wide `AdwDialog` built by `newWideDialog`, heading in a top bar, the middle scrolling, the buttons in a bottom bar, its columns stacked under its own `max-width: 640sp` breakpoint, a bottom sheet in a narrow window; or an `AdwAlertDialog` through `alertDialog`, the password dialogs and the quit question) — confirm (wide: the gate 880 px with its steps beside "Before you start" and its notes, its steps tagged `asks` and by `runview.PrivTag` — `root` for a helper step, `sudo` for topgrade, which gets root through its own sudo, so the note's "6 steps run as root" counts the `root` tags —, the orphans 880 px with "Orphaned" beside "Removed with them" (430 px, ~48 monospace characters: one "name version" per line unbroken), a list 720 px, a question 640 px; Items, or the orphans' Direct and the cascade's extra, the gate's `Plan`; yes is `YesLabel` or "Yes", no is "Skip" for an Optional step else "Cancel"; no is the default for `Destructive` whatever `Default` says, else `Default`; yes red when destructive), password (an AdwAlertDialog with prefer-wide-layout, up to libadwaita's 600 px cap in a window over the narrow breakpoint; up front with `Gate` as heading; askpass naming `Requester` and sudo's prompt; `Error`, attempts left), selection (wide, 640 px; check boxes → `Select`), report (wide; audit findings, high ones flagged; "Accept" only with `CanAccept`). Every answer goes through `Window.answer`, which sends only when `Model.Answer` claims the ID, so a stale ID never reaches the engine. `secret.go` reads the password entry's text as C bytes (never a gotk4 Go string), wipes the entry, and zeroes the bytes after building the `Secret`. `harness_test.go` is the headless harness (see `TESTING.md` → GUI) |
+| `gui/internal/ui` | the only gotk4 package: `Main` (the real Driver through `realdriver`, its base Options checked by `Validate` first; only `--stub` runs the stub instead, which touches nothing — no environment variable does, so a stray one never puts the real GUI on it (`parseLaunch`); a stub window always shows the banner "Demo — the stub, changes nothing", "(stub)" in its title and STUB in the status line, and runs as its own app id `StubAppID` (`AppID` + ".Stub"), so a demo and a real window never share an instance on the session bus. The stub plays its `Catalog`, a script per menu action with the declined paths; with `--stub`, `ARCHMAID_GUI_SCRIPT`: `flood`, `flood-colour` play a single script, `uncached`, `askpass` swap in the stub's password variants of Full Cleanup, and any other value is refused), `DefaultRenderer` (cairo unless `GSK_RENDERER` is set), `Run`, `Window` (a view stack: Overview — status line, last run, the menu, a row starts its action —, Run, Logs — runs as expanders, the log in a `ListView` —, Settings — dry run and the downloads folder, its error inline; they apply to the next Start; every Start makes a fresh Driver through `Options.NewDriver(engine.Options)` (closing the idle one), so a run never shares a Session or a log store with the one before; header with the view switcher and Stop; on the Run page a checklist `ListBox` of `AdwActionRow`s, output `ListView` over a `GtkStringList` whose rows get their SGR colour as Pango attributes at bind, status bar, toasts, close-mid-run confirm). An action that ends at its discovery (nothing found, or the look failed) is its own result: `engine.DiscoveryResult` (Nothing/Failed) makes the Run page this action's, a run of one "Discovery" step (`runview.DiscoveryStepID`) with the Summary as its line, the Details as its output, ok or failed, the kicker "Nothing found"/"Failed: ...", no "previous run" tag; a Found result changes nothing (its queue is the run). Its toast (`Model.EndToast`) and the status line say the Summary (cut at `runview.ShortMax`), until the next Start. An action that ends before its queue (a declined gate) leaves the page, its header and `Model.Finished` the last run's, tagged "previous run", but the status line says this action's end, its toast's words ("Run cancelled, nothing ran"), without the page's line count, until the next Start (`statusText`; Dev 5's VM round b6 read "Finished: completed · 14 lines" there). Its log is on the Logs page, and the Overview's last run cell reads `nothing-found` as NOTHING FOUND (ok tone). `dialogs.go`: one dialog per open prompt, an `amDialog` (`widedialog.go`: AdwAlertDialog's response API — labels, default and close response, `ConnectResponse` — over either a wide `AdwDialog` built by `newWideDialog`, heading in a top bar, the middle scrolling, the buttons in a bottom bar, its columns stacked under its own `max-width: 640sp` breakpoint, a bottom sheet in a narrow window; or an `AdwAlertDialog` through `alertDialog`, the password dialogs and the quit question) — confirm (wide: the gate 880 px with its steps beside "Before you start" and its notes, its steps tagged `asks` and by `runview.PrivTag` — `root` for a helper step, `sudo` for the update step, which gets root through the AUR helper's own sudo (or `sudo pacman`), so the note's "6 steps run as root" counts the `root` tags —, the orphans 880 px with "Orphaned" beside "Removed with them" (430 px, ~48 monospace characters: one "name version" per line unbroken), a list 720 px, a question 640 px; Items, or the orphans' Direct and the cascade's extra, the gate's `Plan`; yes is `YesLabel` or "Yes", no is "Skip" for an Optional step else "Cancel"; no is the default for `Destructive` whatever `Default` says, else `Default`; yes red when destructive), password (an AdwAlertDialog with prefer-wide-layout, up to libadwaita's 600 px cap in a window over the narrow breakpoint; up front with `Gate` as heading; askpass naming `Requester` and sudo's prompt; `Error`, attempts left), selection (wide, 640 px; check boxes → `Select`), report (wide; audit findings, high ones flagged; "Accept" only with `CanAccept`). Every answer goes through `Window.answer`, which sends only when `Model.Answer` claims the ID, so a stale ID never reaches the engine. `secret.go` reads the password entry's text as C bytes (never a gotk4 Go string), wipes the entry, and zeroes the bytes after building the `Secret`. `harness_test.go` is the headless harness (see `TESTING.md` → GUI) |
 | `gui/scripts/headless.sh` | runs a command on a private headless display (GTK's Broadway backend against `gui/scripts/nullbroadway`, one Unix socket in a 0700 temp dir, no compositor, no IP socket) and a private, activation-free D-Bus, so GUI tests never open a window on the desktop |
 | `gui/scripts/nullbroadway` | a Broadway display server that shows nothing (broadwayd's no-browser behaviour, every roundtrip answered as a browser does, nodes and textures dropped); why not `gtk4-broadwayd`: `TESTING.md` → GUI |
 
@@ -127,29 +125,29 @@ GTK-free; the DMS widget opens `archmaid-gui` when it is on PATH, else the TUI.
 
 - **Held updates in the GUI (#280).** The Updates card's "N held ›" is a link button (`ui/updates_card.go`: classes `link` and `am-held-link`, always underlined in `style.css`, shown by `overview.Held.LinkText`: the cache's `aur_held` while the cache is fresh plus the packages `audit-state.json` holds). `overview/held.go` reads the held entries of `updates-cache.json` v3 (`packages` with `src: aur`, `held: true`; name and versions validated, a bad entry is left out of the list but not of the count) and audit-state.json read-only (`audit.ReadState`); `HeldPkg.FreeIn` is 72 h minus the age tag rounded up ("free soon" with no readable age). `ui/held.go` is the sheet (a wide dialog like System health's, its list scrolling with a non-overlay scrollbar). "Review and update" is `pkgview.Controller.ReviewAUR(name)`: one AUR `PkgRequest` through the normal planning, PKGBUILD review and helper install, without the page's list (a finished run does not clear it) and gated like any install (`ErrBlocked`); `Window.heldRun` makes the card's check run again when that run ends. "Open audit" is `startAction(IDAURAudit)`.
 - **Updaters after the system update (#327).** `internal/updaters` is the registry (flatpak user and system, Oh My Zsh, DMS plugins, git repos, gh extensions: `Spec` with Detect rules, Gate, Cmds, Root, Risk) plus the user's `~/.config/archmaid/updaters.json` (`Config`: `disabled`, `enabled`, `git_repos`, `custom`, `aur_helper`; `Load` refuses what is malformed and never trims it, `Save` writes atomically 0600). `internal/actions/updaters.go` turns the detected and enabled ones into steps at each queue build, in both Update system and Full Cleanup: one Argv step per Cmd (`updater-<id>`), an in-process `-gate` step in front for a Spec with a Gate (it inserts the Cmd step, or skips with the reason), and one skipped `updaters-config` step ("updaters.json is invalid: ...") for a broken file. Every one is `UserLevel` (the Driver builds it with `Privileged.UserCommand`: no askpass, no sudo wrapper, the deny dir first on PATH, `ErrRootLauncher` fails the step), `NeedsPriv` and `SudoByName` false, `RequiresOK: update` (a failed or skipped system update skips them), category Update. `finishQueue` puts the single `drop-ticket` step (in-process; the Driver stops the keep-alive, wipes the kept password, runs `sudo -k`) after hyprpm and in front of the updaters; with no updaters there is no step and the Driver drops at the run's end (`dropAtEnd`). The update argv carries `privilege.HelperPins` (`Env.HelperSudo`: the TUI's sudo wrapper, else `sysbin.Sudo`). flatpak-system (Root Polkit) runs in the TUI only while ttyguard holds the terminal (`UpdaterSource.TTYHeld`). The TUI's Updaters screen is `internal/tui/updaters_screen.go`. `ARCHMAID_UPDATERS=none` (testenv) makes detection see no PATH; the e2e tapes set `on`. Landmines: a new registry binary needs a line in `UPDATER_SHIMS` of `cmd/archmaid/e2e/run.sh` (`TestE2EUpdaterShimsMatchRegistry`); every registry step must stay `NeedsPriv=false` (`TestUpdatersNeedTheUpdateAndRunAsTheUser`, the sudo-reach scan).
+- **Update system is archmaid's own `yay`/`paru`/`pacman -Syu` (#324, v1.1.0; topgrade is gone).** `actions.updateStep` is `steps.IDUpdate` (`"update"`; the action `actions.IDUpdate`, label "Update system", log `update.log`, `logstore.Update`). Its argv is `updateArgv`: yay `-Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false`, paru `-Syu --noconfirm --skipreview --noupgrademenu`, each plus `privilege.HelperPins` and `--color always` (not under `NO_COLOR`); with no helper `sudo pacman -Syu --noconfirm`. `NeedsPriv`, `AlwaysLog`. **Never drop a menu flag:** a step cannot be answered (stdin is `/dev/null`, no tty), so an open menu is a hang; `--noconfirm` alone is not enough (the sources are in `updateArgv`'s comment and `docs/design/update-privilege.md`), and the e2e shim fails a tape (exit 97) when one is missing. **Old names stay readable:** `actions.IDTopgrade` (`"topgrade"`) and `steps.IDTopgrade` are deprecated aliases (`actions.Canonical`, `ByID`), so old `last-run.json` files, the DMS widget's state and old callers resolve to the update action; `logstore.Topgrade` stays a valid, read-only category ("Topgrade (old runs)": `topgrade.log` of earlier run folders still opens, nothing new is written to it). archmaid never reads or writes `topgrade.toml` any more, and no code execs `topgrade` (`testenv` still traps the name, so a stray exec fails the package).
+- **The user-level updaters never get root: queue order, the drop-ticket and the deny dir (#326, #327).** `finishQueue` (`internal/actions/updaters.go`) is the one place that decides the tail: update, every other root step, hyprpm, then the single in-process `drop-ticket` step (`steps.IDDropTicket`), then the updaters. `engine.hyprpmLast` keeps hyprpm in front of the drop. The Driver, at that step, stops the keep-alive, wipes the kept password (GUI) and runs `sudo -k` (`privilege.DropTicket`; the GUI's `detachedSudoK`), so no ticket exists when the first updater starts. Why a ticket matters: the default `timestamp_type` is `tty`, and the TUI's step children share archmaid's terminal and session (`TestNoSetsid`), so in the TUI every descendant of a step, `/usr/bin/sudo` by absolute path included, would reuse the primed ticket silently; in the GUI the ticket is keyed on the parent pid, which only a step that is itself sudo or execs it without forking can match. Everything else is a second layer: each updater step is built with `Sudo.UserCommand` (no askpass, no wrapper, the deny dir first on `PATH`, `RootLauncher` checked), `NeedsPriv` and `SudoByName` false, `RequiresOK: update` (a failed, skipped or declined update skips them, not the drop). **The deny dir** is `privilege.NewDenyDir`, one per session (the TUI's `askpass.go` and `realdriver`, under `XDG_RUNTIME_DIR`, closed at exit; it exists even when askpass is off): scripts named `sudo`, `sudoedit`, `doas`, `pkexec`, `su`, `run0` that print why and exit 126. It stops a tool that starts a root program by name; an absolute `/usr/bin/sudo` bypasses it, which is why the drop, not the dir, is the boundary. A sudo that does run after the drop finds no ticket and asks for a password nobody answers (in the TUI a setuid sudo can still open `/dev/tty` under ttyguard's hold, so it may draw a prompt on the terminal: accepted, `docs/design/update-privilege.md`). A run that ends early (abort, refused password) with no drop step is dropped by `driver.dropAtEnd`; a queue with no updaters has no drop step and the same rule applies. Tests: `TestNoPrivilegedStepAfterHyprpm` (the drop and `updater-*` steps are the only in-process steps allowed after hyprpm), `TestUpdatersNeedTheUpdateAndRunAsTheUser`, the e2e tape `update-updaters` (`SHIM_SUDO_BY_NAME`: exit 126 behind the deny dir; `SHIM_TTY_PROBE`: EBUSY).
+
 - **The AUR helper is paru or yay (#278, #327: `aur_helper`, no topgrade).** `internal/aurhelper`
   decides (`Detect`): `ARCHMAID_AUR_HELPER` (paru, yay, none: the test and e2e
   override, set by testenv and `e2e/run.sh`), else `aur_helper` in
   `updaters.json` when it is paru or yay and installed, else the
-  first installed of paru, yay (topgrade's autodetect order, `archlinux.rs`:
-  paru first), else none. Used for: Full Cleanup's AUR cache step (ID
+  first installed of paru, yay (paru first), else none. Used for: Full Cleanup's AUR cache step (ID
   `yay-cache` stays; argv `<helper> -Sc --noconfirm`, TUI, root through its
   sudo, and `<helper> -Sc --aur --noconfirm` as the user under polkit: `--aur`
   is AUR mode in both yay and paru, where -Sc runs no pacman; with none the step
   is an in-process note and cleans nothing); the run report's build folder
   (yay's buildDir / `<cache>/yay`, paru's CloneDir / `$AURDEST` /
-  `<cache>/paru/clone`); the default topgrade config; and the updates-check
+  `<cache>/paru/clone`); the update step (`updateArgv`); and the updates-check
   script (same choice in shell; paru prints no age tags, so all its updates are
-  eligible and none is held). `privilege.keptCallers` trusts `/usr/bin/topgrade`,
-  `/usr/bin/paru` and `/usr/bin/yay` and nothing else: Verify's process-tree
+  eligible and none is held). `privilege.keptCallers` trusts `/usr/bin/paru` and
+  `/usr/bin/yay` and nothing else: Verify's process-tree
   rules are the same for every caller, and a paru elsewhere on PATH (or a
   paru-bin-named binary) never gets the kept password (`TestPeerVerifyAURHelpers`).
-  The default topgrade config used to write `aur_command = "yay"`, which is not a
-  topgrade key (its [linux] table has `deny_unknown_fields`): it made topgrade
-  refuse the file. It writes `arch_package_manager` now. The audit's 72 h window
+   The audit's 72 h window
   still matches the owner's yay cooldown hook; paru has none.
 - **System health Ignore in the GUI (#288).** `healthview.Check` has `Items` and `IgnoredItems`, the `Ignored` state and `Report.IgnoredList`/`IgnoredRows()` (the IGNORED section); a Source that is also a `healthview.Ignorer` (`Ignore(key)`, `Unignore(key)`) gets the buttons, any other has none. `ui/health_ignore.go` has the row's Ignore (a button for one item, a `MenuButton` with a popover for several: each item and Ignore all), the section with Undo and `ignoreKeys`: the write runs on a goroutine, a failure toasts "Couldn't save the ignore list: …", and the checks run again only when something was saved. The real Source is `health_real.go` over `health.IgnoreStore` (`realHealthAt(stateDir)`, "" is the real state folder); `healthview.Report.ApplyIgnores` splits items the way the backend does, for the stub's in-memory `Demo()` and for tests.
-- **System health in the GUI (#270).** `gui/internal/healthview` is the GUI's own copy of the health types (State, Check, Report, NewsItem, Unread) and a `Source` interface; `ui/health.go` has the cell, the sheet, the schedule and the confirms' news callout, and `Options.Health` is the Source (nil: a calm cell, no callout; `--stub` has `healthview.Demo`). The real Source is `ui/health_real.go`, a small adapter over `internal/health` (`health.Run`, `health.UnreadNews`, `DefaultDeps`) mapping its types; `realOptions` sets it. The sheet draws `Report.Sections()`: "Needs your attention" (the Look rows), then a header per Group (System, Packages, Hardware), Unknown before OK. The cell replaces "Run topgrade" in `overview.Cards` (`overview.IDHealth`, not an action: the Updates card has Run topgrade, always shown). The checks run off the main thread through `healthview.Runner` (one at a time; a request meanwhile makes one more run after it). A confirm for Run topgrade or Full Cleanup waits up to `newsWait` (1.5 s) for `UnreadNews` before it opens, with or without the callout; the cell's pulse icon is archmaid's own symbolic SVG (`ui/icons/archmaid-health-symbolic.svg`, embedded in `ui/icons/icons.gresource`, a GResource that `go generate ./internal/ui` compiles with `glib-compile-resources`; `installIcons` registers it from memory and adds `/org/archmaid/icons` as an icon theme resource path, so nothing is written to disk, and the icon takes the text colour and turns warn; `TestIconResourceHoldsTheSVG` fails when the SVG and the compiled resource differ); `healthview.Demo` is realistic on purpose (it feeds screenshots and the wiki), hostile cases are in tests only; only `https://archlinux.org/` links are opened (`healthview.SafeLink`, `Launcher.OpenURI`).
+- **System health in the GUI (#270).** `gui/internal/healthview` is the GUI's own copy of the health types (State, Check, Report, NewsItem, Unread) and a `Source` interface; `ui/health.go` has the cell, the sheet, the schedule and the confirms' news callout, and `Options.Health` is the Source (nil: a calm cell, no callout; `--stub` has `healthview.Demo`). The real Source is `ui/health_real.go`, a small adapter over `internal/health` (`health.Run`, `health.UnreadNews`, `DefaultDeps`) mapping its types; `realOptions` sets it. The sheet draws `Report.Sections()`: "Needs your attention" (the Look rows), then a header per Group (System, Packages, Hardware), Unknown before OK. The cell sits in `overview.Cards` (`overview.IDHealth`, not an action: the Updates card has Update system, always shown). The checks run off the main thread through `healthview.Runner` (one at a time; a request meanwhile makes one more run after it). A confirm for Update system or Full Cleanup waits up to `newsWait` (1.5 s) for `UnreadNews` before it opens, with or without the callout; the cell's pulse icon is archmaid's own symbolic SVG (`ui/icons/archmaid-health-symbolic.svg`, embedded in `ui/icons/icons.gresource`, a GResource that `go generate ./internal/ui` compiles with `glib-compile-resources`; `installIcons` registers it from memory and adds `/org/archmaid/icons` as an icon theme resource path, so nothing is written to disk, and the icon takes the text colour and turns warn; `TestIconResourceHoldsTheSVG` fails when the SVG and the compiled resource differ); `healthview.Demo` is realistic on purpose (it feeds screenshots and the wiki), hostile cases are in tests only; only `https://archlinux.org/` links are opened (`healthview.SafeLink`, `Launcher.OpenURI`).
 
 Each of these was learned the hard way. The reasoning lives in the code
 comments and `git log`; this is the "read before you touch it" list.
@@ -223,12 +221,12 @@ comments and `git log`; this is the "read before you touch it" list.
     (`ErrSudoMayPrompt`), also behind `env` or named in a shell's arguments;
     a sudo reached any other way (a script, a variable, `nice`…) isn't seen.
     Any child with a nil `Env` (sudo or not) runs without an inherited
-    `SUDO_ASKPASS`, so a `sudo -A` behind `env`, a shell or topgrade never
+    `SUDO_ASKPASS`, so a `sudo -A` behind `env`, a shell or yay never
     reaches a helper the user's shell exported.
   - `privilege.CheckPassword` (so `Authenticate` and `Answer`) refuses a
     password with `\r` or `\n`; su's lockout notice is sanitized and clipped.
   - `sanitize.Mode`'s zero value is `Plain`; colours need `KeepSGR`.
-  - `logstore` writes only the known categories (`Category.Valid`: topgrade, orphans, cleanup, packages (#268: the Packages page's installs, removals and AUR builds; older run folders hold them in cleanup.log, which still opens), audit, and the discovery ones), and a
+  - `logstore` writes only the known categories (`Category.Valid`: update, topgrade (old runs only), orphans, cleanup, packages (#268: the Packages page's installs, removals and AUR builds; older run folders hold them in cleanup.log, which still opens), audit, and the discovery ones), and a
     store without an absolute state dir (unset/relative `$HOME`, relative
     `Dir`) refuses every read and write (`ErrNoStateDir`), never
     `./.local/state`.
@@ -238,9 +236,9 @@ comments and `git log`; this is the "read before you touch it" list.
 
 - **Steps run as plain children — never add `Setsid`.** sudo tickets are keyed to
   the tty *and* session. Per-child `Setsid` gave every internal sudo its own
-  ticket (repeated popups during topgrade); a shared-pty attempt froze topgrade.
+  ticket (repeated popups during the update); a shared-pty attempt froze the update.
   Both are reverted in git. Plain children share the session, so the one primed
-  ticket covers every step and everything topgrade/yay spawn. `TestNoSetsid`
+  ticket covers every step and everything yay or paru spawns. `TestNoSetsid`
   (`internal/proc`) holds the line: a started child shares our session and
   process group, and no non-test code under `cmd/` or `internal/` sets
   `SysProcAttr`'s `Setsid`, `Setpgid` or `Setctty` — except the root helper
@@ -255,10 +253,10 @@ comments and `git log`; this is the "read before you touch it" list.
   `SUDO_ASKPASS`); Stop/Close then signal the child's whole process group
   and Close waits until it is gone. Its `Setsid` lives only in
   `internal/proc/detach.go`, which the guard exempts; `TestTUIDoesNotDetach`
-  keeps the TUI off it. Under polkit topgrade is the only step that gets
+  keeps the TUI off it. Under polkit the update is the only step that gets
   the askpass: the AUR-cache step runs `yay -Sc --aur` without sudo, and
   its `pacman -Sc` is a part of the helper's full-cleanup (see "Under
-  polkit only topgrade asks"). Since the children are detached, a terminal's
+  polkit only the update asks"). Since the children are detached, a terminal's
   ctrl+c or hangup reaches only archmaid-gui, which treats SIGINT, SIGTERM
   and SIGHUP as Stop and Quit (`gui/internal/ui/signals.go`): the run is
   aborted and recorded, the groups stopped, and it exits with 128+signal. A
@@ -306,7 +304,7 @@ comments and `git log`; this is the "read before you touch it" list.
   The pty is only in `internal/proc/pty.go` and only `Start` opens
   it (`TestChildrenNeverRunOnATerminal`): `Query`'s parsed commands keep
   pipes. The TUI never gets it (`TestTUIDoesNotDetach`). A tool that asks
-  for a key once stdout is a terminal (topgrade's "Retry?" after a failed
+  for a key once stdout is a terminal (a tool's "Retry?" after a failed
   step) opens `/dev/tty`, fails and goes on with its default.
 - **Auth is two-stage (`privilege.Sudo.Authenticate`).** One wrong `sudo -S -v` burns *two*
   `pam_faillock` failures (the wrong password plus sudo's retry hitting EOF), and
@@ -326,17 +324,17 @@ comments and `git log`; this is the "read before you touch it" list.
   goes through archmaid's askpass popup (TUI, #153; the owner: "the TUI
   should always go through a sudo wrapper").** archmaid's own sudo steps
   run `sudo -A` by absolute path, and `SUDO_ASKPASS` routes any prompt into
-  the TUI as a popup. topgrade, yay and makepkg start sudo **by name**, and
+  the TUI as a popup. yay, paru and makepkg start sudo **by name**, and
   in the TUI their sudo has the TUI's terminal: without a reusable ticket
   it would prompt there, under the full-screen UI (sudo is setuid root, so
   the terminal hold, `ttyguard`, can't stop it). So the TUI's askpass
   Server also writes a `sudo` of its own (`privilege/sudowrap.go`,
   `ServerOptions.SudoWrapper`): a 0700 file in a 0700 `bin/` inside the
   Server's private dir, and `Sudo.Env` puts that dir first on the `PATH` of
-  every step that gets `SUDO_ASKPASS` (topgrade, and any `NeedsPriv`
+  every step that gets `SUDO_ASKPASS` (the update, and any `NeedsPriv`
   child). It `exec`s `sysbin.Sudo` by absolute path (fixed when written,
   never looked up on `PATH`) with `-A`, and sets `SUDO_ASKPASS` to the
-  Server's askpass, so the real sudo's parent is still topgrade or yay
+  Server's askpass, so the real sudo's parent is still yay or paru
   (`Request.Verify` sees the same chain) and each password goes through
   `Request.Answer`'s su check first (faillock-safe). It adds nothing when
   the caller already said how sudo gets its password (`-A`/`--askpass`,
@@ -362,26 +360,20 @@ comments and `git log`; this is the "read before you touch it" list.
   before: `AuthDone.NoTicket`, a Notice (`privilege.NoTicketMessage`), the
   run refused before any step. **Residuals:** (1) a program that runs
   sudo by **absolute path** bypasses the wrapper and can still prompt on
-  the terminal. Checked by reading, never by running them: topgrade
-  17.12.3 has no `/usr/bin/sudo` string in its binary; it looks its sudo
-  up on `PATH` (the `which` crate: doas, please, sudo, ... in that order)
-  and runs the path it found, so it finds the wrapper, unless
-  `sudo_command` in `topgrade.toml` names a path (the owner's leaves it
-  commented). yay 13.0.1 has no absolute sudo path either: it runs its
+  the terminal. Checked by reading, never by running them: yay 13.0.1 has no absolute sudo path: it runs its
   `sudobin` (default `sudo`, Go's `exec.Command`, a `PATH` lookup) with
   its `sudoflags`; a `sudobin` set to a path in yay's config
   (`~/.config/yay/init.lua` on yay 13) would bypass it (the owner's sets
-  no sudo option). makepkg (pacman 7.1) runs
+  no sudo option; since #326 the update's argv pins `--sudo` to the wrapper, `privilege.HelperPins`, so a config cannot swap it). makepkg (pacman 7.1) runs
   `PACMAN_AUTH` when set (`/etc/makepkg.conf`; commented here), else
   `sudo -k pacman …` by name when `type -p sudo` finds one (the wrapper:
   `-k` with a command ignores the ticket, so makepkg's sudo always asks,
   now in the popup), else `su root -c`; a `PACMAN_AUTH` naming a path,
-  `doas` or `run0` bypasses it, as would topgrade choosing `doas` or
-  `please` (installed before sudo on `PATH`): none is here. (2) The
+  `doas` or `run0` bypasses it, (none is here). (2) The
   wrapper's dir is prepended, so it comes before every one of the user's
   own `PATH` dirs; a user's own `sudo` earlier on `PATH` (a wrapper of
   theirs) is no longer reached from a TUI step. (3) A sudo loop (yay's
-  `sudoloop`, topgrade's `sudo_loop`; both off here) without a reusable
+  `sudoloop`, paru's `SudoLoop`; both off here) without a reusable
   ticket would raise a popup at every turn. (4) Repair's root recheck
   runs `sudo -n` (no askpass): without a reusable ticket it ends in its
   "Couldn't scan for broken packages" notice. (5) The wrapper is a file
@@ -390,7 +382,7 @@ comments and `git log`; this is the "read before you touch it" list.
   it (swept in #194, enforced by `TestEveryStepThatCanReachSudoGetsTheWrapper`
   and `TestQueuedStepsThatCanReachSudoAsk`):** every TUI step whose program
   can reach sudo has `Step.Asks()`: `NeedsPriv` (the `sudo …` steps,
-  topgrade, and the **yay-cache step, `yay -Sc`, which runs
+  the update, and the **yay-cache step, `yay -Sc`, which runs
   `sudo pacman -Sc` itself**; it had neither flag until #194 and prompted
   on the tty without a reusable ticket; under polkit it is cleared, the
   step is `yay -Sc --aur` as the user) or `SudoByName` (hyprpm: elevates
@@ -411,7 +403,7 @@ comments and `git log`; this is the "read before you touch it" list.
   step's `sudo` by name reaches the popup, the answer reaches sudo after
   su, nothing reaches the terminal; with `timestamp_timeout=0` the run
   goes on with its note and one popup per sudo call), the
-  `topgrade_ticket_unusable` transcript.
+  `update_ticket_unusable` transcript.
 - **The TUI drops its sudo ticket on exit (owner's decision M1).** `main`
   calls `tui.DropSudoTicket` after `Finish` on every path: `sudo -k`
   (`privilege.DropTicket`: `sysbin.Sudo`, `SUDO_ASKPASS` dropped, stdin
@@ -435,7 +427,7 @@ comments and `git log`; this is the "read before you touch it" list.
   it, and its `/proc` and any core of it are root's already.
 - **No step child may open the TUI's terminal (`internal/ttyguard`).** A
   child's stdin is `/dev/null`, but it can still open `/dev/tty` itself:
-  topgrade's `git pull` over HTTPS without credentials did (live VM run),
+  a `git pull` over HTTPS without credentials did (live VM run, under topgrade, before v1.1.0; the git-repos updater sets `GIT_TERMINAL_PROMPT=0` as well),
   and so do ssh (passphrase, host key) and pinentry-tty. It then read the
   same keys as Bubble Tea, they alternated between the two, and ctrl+c/y
   could become git's username. `tui.Run` therefore holds its stdin terminal
@@ -446,19 +438,18 @@ comments and `git log`; this is the "read before you touch it" list.
   process moves: same session, same process group, same controlling
   terminal, so sudo's ticket and `TestNoSetsid` are unaffected. Rejected:
   a background process group for steps (`Setpgid`) — a background read
-  sends SIGTTIN to the reader's *whole group* (topgrade included), sudo
+  sends SIGTTIN to the reader's *whole group* (the update's tree included), sudo
   with `use_pty` reads the user's tty itself, and a terminal hangup no
   longer reaches the steps; and environment tricks (`GIT_TERMINAL_PROMPT=0`,
   ssh `BatchMode`) — they cover one program each. Not covered: root
   (setuid sudo/su, and a command sudo runs without `use_pty`), which may
-  still open the terminal. The editor (`editConfig`) is handed the terminal
-  on purpose, so `handedTerminal` pauses the hold while it runs. Release
+  still open the terminal. No TUI step is handed the terminal (the topgrade config editor was the only one, gone in v1.1.0); flatpak-system, which asks polkit itself and so could open a text agent on `/dev/tty`, runs only while the hold is on (`UpdaterSource.TTYHeld`). Release
   happens when `Run` returns; a SIGKILLed TUI leaves the flag on until that
   terminal is closed (new opens of it fail). `TestStepCannotReadTheTerminal`
   runs the real TUI in a pty with a step that tries to read `/dev/tty`.
 - **`SUDO_ASKPASS` goes only to steps that use sudo.** It is never set in
   archmaid's own environment: `privilege.Sudo.Command`/`Env` give it to `NeedsPriv` steps (sudo
-  steps and topgrade) and strips it from every other child, including a value
+  steps and the update) and strips it from every other child, including a value
   inherited from the user's shell. The socket and wrapper live in a private
   0700 directory under `XDG_RUNTIME_DIR`. Without that variable askpass stays
   off — no `/tmp` fallback — and sudo steps run `sudo -n` instead of `-A`:
@@ -466,8 +457,9 @@ comments and `git log`; this is the "read before you touch it" list.
   `Path askpass` (on this machine seahorse's GUI ssh-askpass) or exits with
   "no askpass program specified", so `-n` (the primed ticket, or a clean
   failure) is the form that never prompts anywhere. This does **not** close
-  the threat for topgrade: everything it starts — yay, makepkg, a PKGBUILD's
-  `build()` — inherits `SUDO_ASKPASS` and can reach the socket. Topgrade stays
+  the threat for the update: everything the AUR helper starts — makepkg, a PKGBUILD's
+  `build()` — inherits `SUDO_ASKPASS` and can reach the socket (topgrade's other
+  steps and its `[commands]` no longer do, since v1.1.0). The update stays
   archmaid's only update path, in the TUI and the GUI (there is no repo/AUR
   split), so the askpass peer checks below (F7b) are the control there. The
   GUI gives every step's child a pty as its output (#129, below); that
@@ -492,16 +484,16 @@ comments and `git log`; this is the "read before you touch it" list.
   Refusals leave a line in the step's output. The popup names the step, the
   real binary and pid of sudo's caller, and sudo's prompt only quoted and
   sanitized (`sudo -p` sets it). Residual risk: code already running
-  under topgrade can run `sudo -A` itself with its own askpass, connect from
+  under the AUR helper can run `sudo -A` itself with its own askpass, connect from
   it, keep the socket in a forked child and exec archmaid in place — the peer
   then checks out. The popup's caller line is what gives that away: genuine
-  requests come from topgrade or yay, that one from whatever ran sudo inside
+  requests come from yay or paru, that one from whatever ran sudo inside
   the build (typically `/usr/bin/bash`).
 - **The GUI keeps the run's password (one prompt per run).** The owner's
   rule: a GUI run asks for the password once and keeps it in memory for
   that run only. The trust model:
   - *What it is:* the first password the user types in a GUI run, at
-    topgrade's askpass prompt or at polkit's (below), once su has accepted
+    the update's askpass prompt or at polkit's (below), once su has accepted
     it: kept right then, before it is written to sudo or the agent
     (`Driver.answerUser`, `Request.AnswerThen`), since polkit's verdict on
     it starts the next helper step at once, and that step's prompt must
@@ -525,7 +517,7 @@ comments and `git log`; this is the "read before you touch it" list.
     runs (fs/coredump.c, coredump_pipe: "RLIMIT_CORE is set to 1, aborting
     core") and is below the minimum for a core file too. Go's own crashes
     write no core anyway unless GOTRACEBACK=crash; this covers that and a
-    C-level abort in GTK. Children inherit the limit (a topgrade crashing
+    C-level abort in GTK. Children inherit the limit (a crashing yay
     under the GUI leaves no core). *Residual risk:* transient heap copies
     (the `engine.Secret` string, GTK's entry buffer, a kept answer's
     short-lived copy, su's stdin buffer) live in a dumpable process, so a
@@ -543,7 +535,7 @@ comments and `git log`; this is the "read before you touch it" list.
     helper, run by sudo, inside that child's tree), whose step is a
     `NeedsPriv` child, whose helper is in that child's session (Detach
     makes every step a session leader), and whose chain from sudo's caller
-    up to the step's child is only `/usr/bin/topgrade` and `/usr/bin/yay`
+    up to the step's child is only `/usr/bin/paru` or `/usr/bin/yay`
     (`Requester.KeptMayAnswer`; pacman runs as root under sudo and never
     runs it). A sudo under makepkg, a PKGBUILD's `build()` shell or
     anything else gets the normal askpass dialog naming its caller, as
@@ -553,12 +545,12 @@ comments and `git log`; this is the "read before you touch it" list.
     action, and only for the current user's identity (an identity menu
     picks the user's entry). Anything else gets the normal dialog or is
     cancelled; never the kept password. Accepted (Dev 5's live finding,
-    the lead and Dev 3): the allowlist trusts topgrade and the AUR
-    helper (paru or yay, #278) as configured. Whatever topgrade runs as its own child with sudo
-    (`[commands]`, `pre_commands` and the like in topgrade.toml) gets the
-    kept password; anything run under makepkg or another program gets the
-    dialog naming it. topgrade.toml is the owner's own config, writable
-    only by the same uid. The dialogs say which: sudo's and polkit's are
+    the lead and Dev 3): the allowlist trusts the AUR helper (paru or yay, #278)
+    as configured. Topgrade is no kept caller any more (v1.1.0), so its
+    `topgrade.toml` plays no part; the helper's own config is covered by the
+    config guard and the argv pins (below). Anything run under makepkg or
+    another program gets the dialog naming it. The helper's config is the
+    owner's own, writable only by the same uid. The dialogs say which: sudo's and polkit's are
     told apart by the prompt's data (`NeedsPassword.Polkit`, `.Action`),
     never by the Requester string; polkit's is titled "Authorise
     archmaid's Root Steps" with the action id shown verbatim.
@@ -679,8 +671,8 @@ comments and `git log`; this is the "read before you touch it" list.
     password check), `sudo` (probe, `-S -v`, keep-alive, `-k`, every
     sudo step through `Sudo.Command`, Repair's root recheck), `pkexec`
     (`helperclient.Run`), `pkttyagent` (`polkitagent.Start`) and the
-    update step's `topgrade` (`Sudo.Command` maps the step's name; the
-    step keeps showing `topgrade -y`). Before, a `su` or `sudo` earlier on
+    AUR helper (`paru`, `yay`: `Sudo.Command` maps the step's name; a step
+    named `topgrade` is no longer mapped). Before, a `su` or `sudo` earlier on
     `PATH` (`~/.local/bin`, a relative entry) was handed the typed
     password, and a `pkttyagent` there read polkit's. The paths are
     variables so tests can still trap them: `testenv`'s `init` sets each
@@ -710,7 +702,7 @@ comments and `git log`; this is the "read before you touch it" list.
     that names one as a word. A value of a type of its own
     (`logstore.Category`'s `"topgrade"`) counts only once converted to a
     string. Its exemptions: `bareAllowed` per call site, and
-    `steps.IDTopgrade` everywhere (`bareConstAllowed`: a step's ID); an
+    `steps.IDTopgrade` everywhere (`bareConstAllowed`: the retired ID, now an alias of `steps.IDUpdate`); an
     entry that matches nothing fails the test. *Known limits:* a value
     reaching the call through a struct field, a function's result, a
     parameter or a range variable; a string built at run time (`Sprintf`,
@@ -732,7 +724,7 @@ comments and `git log`; this is the "read before you touch it" list.
     `sysbin.Paru`/`Yay` must stay variables, or they would fold as
     constants there. `TestAurScanFindsEveryExecForm` plants each form;
     `TestAurScanIgnoresData` and the module scan hold the data uses.
-  - *What a step's child starts by name* (topgrade's yay, yay's and
+  - *What a step's child starts by name* (yay's, paru's and
     makepkg's `sudo`) still goes through the step's `PATH`; archmaid
     can't change how those tools look sudo up. (In the TUI the first
     `sudo` on that `PATH` is archmaid's own wrapper, which execs
@@ -758,8 +750,9 @@ comments and `git log`; this is the "read before you touch it" list.
     `/usr/bin` (`/bin` and `/usr/sbin` count as `/usr/bin`; for sudo,
     `sysbin.Sudo` itself). Before it, a file of that name counts; after
     it, execvp finds the real one first. A name `/usr/bin` lacks (`doas`,
-    `please`, `sudo-rs` here) is searched on the whole `PATH`: topgrade
-    tries `doas` and `please` before `sudo`, wherever they are. A
+    `please`, `sudo-rs` here) is searched on the whole `PATH`, wherever it is (the scan was built when
+    topgrade, which tried `doas` and `please` before `sudo`, was the update; it
+    stays as it was). A
     relative entry counts by itself while any name's boundary is still to
     come (yay builds in the package's own folder), and so does an empty
     `PATH` (`PATH=`: execvp searches the current folder). Conservative:
@@ -782,19 +775,24 @@ comments and `git log`; this is the "read before you touch it" list.
     owner's `PATH` shape: on). Its stand-in `/usr/bin` holds every name,
     as Arch's holds `su`, `pkexec` and `run0`.
     **The config guard (#282)** is the same scan's second half
-    (`privilege.ConfigShadows`, in the same timed goroutine): topgrade,
-    paru and yay choose the sudo they run, and the pacman and pacman.conf
-    that sudo runs as root, from files the user (so a build script of an
-    earlier run) can write: topgrade.toml `sudo_command`; paru.conf `Sudo`,
-    `SudoFlags`, `Pacman`, `PacmanConf`, `Include` (`$PARU_CONF` honoured); yay's
-    config.json / init.lua `sudobin`, `sudoflags`, `pacmanbin`, `pacmanconf`.
-    A script named there that `exec`s the real `sudo -A` is a kept caller's
-    child, so the kept password would answer it. Any of those set to
-    something but the system's own value, or a config file that can't be
-    read, turns the kept password off like a shadow (`configguard_test.go`,
-    `internal/driver/configguard_test.go`). Flag-only keys the guard does not
-    read (paru's `[bin]` others, topgrade `[commands]`) run as the user or
-    under a shell, which `keptCallers` refuses.
+    (`privilege.ConfigShadows`, in the same timed goroutine): paru and yay
+    choose the sudo they run, and the pacman and pacman.conf that sudo runs as
+    root, from files the user (so a build script of an earlier run) can write.
+    Scanned: paru.conf `Sudo`, `SudoFlags`, `Pacman`, `PacmanConf`, `Include`
+    (`$PARU_CONF` honoured), `SudoLoop = args`, `Makepkg`, `Git`, `Gpg`,
+    `Pkgctl`, `Bat`, `PreBuildCommand`; yay's config.json `sudobin`, `sudoflags`,
+    `pacmanbin`, `pacmanconf`, `makepkgbin`, `gitbin`, `gpgbin` and the same keys
+    in snake_case in `init.lua` (yay 13's names), and any `os.execute`,
+    `io.popen` or `package.loadlib` in `init.lua` or a Lua file beside it. Values
+    are compared per key (`keyDefaults`). A script named there that `exec`s the
+    real `sudo -A` is a kept caller's child, so the kept password would answer
+    it. Any of those set to something but the system's own value, or a config
+    file that can't be read, turns the kept password off like a shadow
+    (`configguard_test.go`, `internal/driver/configguard_test.go`). Since #326
+    the update's argv also pins the program keys (`HelperPins`), so the guard
+    matters mainly for what flags cannot cover: Lua code, `PreBuildCommand`,
+    `Include`, `SudoLoop = args`. A hostile `init.lua` is code and the scan is a
+    heuristic: accepted (`docs/design/update-privilege.md`).
   - *Not covered* (open, Dev 3): a file planted on `PATH` after the scan,
     while the step runs. That needs a process of the user's own uid
     acting mid-run. Rejected for now: the *pin dir* (a private dir of
@@ -803,7 +801,7 @@ comments and `git log`; this is the "read before you touch it" list.
     the pin dir is the same uid's to rewrite, and the child's environment,
     which names it, is readable to that uid, so it moves the race rather
     than closing it. It also changes the `PATH` every program under
-    topgrade sees, needs making and removing per run (a SIGKILLed GUI
+    the update sees, needs making and removing per run (a SIGKILLed GUI
     leaves it behind), and pins only the names on its list. Also rejected
     (review #134): re-running the scan right before each kept answer
     (`askpassRequest`, `agentRequest`). By the time a planted sudo's
@@ -961,17 +959,20 @@ comments and `git log`; this is the "read before you touch it" list.
   rest: a same-uid attacker who can read the process's memory can read the
   entry or the sudo child just as well.
 - **`hyprpm` runs last.** It drops the sudo ticket on exit, silently breaking the
-  keep-alive; Full Cleanup runs topgrade with `-y --no-ask-retry --disable hyprpm` (the no-retry flag: a failed step ends the run instead of asking Retry? on a stdin nobody feeds; `--no-ask-retry` from topgrade 17, `--no-retry` on 16 and older, which 18 rejects: `internal/actions/topgradeflag.go` reads `topgrade --version` once per process, once the front end sets `Env.TopgradeVersion`) and appends its
-  own final step. `TestNoPrivilegedStepAfterHyprpm` (`internal/actions`) fails
+  keep-alive; Full Cleanup's own final step
+  updates the plugins (topgrade's `--disable hyprpm` went with topgrade). It is the last *root* step: the
+  drop-ticket and the user-level updaters come after it (`finishQueue`,
+  `engine.hyprpmLast`). `TestNoPrivilegedStepAfterHyprpm` (`internal/actions`) fails
   any action whose queue has a root step, or any in-process step (it may insert
-  one, as the orphan probe does), after hyprpm.
-- **Full Cleanup's order:** AUR audit → topgrade → `paccache -r` (keeps 3;
+  one, as the orphan probe does), after hyprpm, except the drop-ticket and the
+  `updater-*` steps, which insert only user-level steps.
+- **Full Cleanup's order:** AUR audit → update → `paccache -r` (keeps 3;
   no "delete the entire cache" step since 2026-10-18, see "Delete entire
   package cache" below) → orphan probe → (orphan removal, inserted by the probe) →
-  `yay -Sc` (the AUR helper's, paru or yay: #278) → tmpfiles → journal vacuum → `pacman -Qkq` → hyprpm. Under
-  polkit (the GUI) it is AUR audit → topgrade → orphan probe → (orphan
+  `yay -Sc` (the AUR helper's, paru or yay: #278) → tmpfiles → journal vacuum → `pacman -Qkq` → hyprpm → drop-ticket → updaters. Under
+  polkit (the GUI) it is AUR audit → update → orphan probe → (orphan
   removal) → paccache → `pacman -Sc` → tmpfiles → journal →
-  integrity → `yay -Sc --aur` → hyprpm, the root steps as one call (next
+  integrity → `yay -Sc --aur` → hyprpm → drop-ticket → updaters, the root steps as one call (next
   entry). Building the
   queue runs nothing; the only work `activate` starts is the audit prefetch,
   off the UI thread. `BenchmarkActivateFullCleanup` (~5 µs) holds that in the
@@ -1041,7 +1042,7 @@ comments and `git log`; this is the "read before you touch it" list.
   is its own `auth_admin` action with its own argv1 (remove-orphans'
   strictness carries over), the helper still parses its flags strictly
   and recomputes the orphan plan as root, and the client accepts only the
-  helper's part order. Keep: the probe right after topgrade (the removal
+  helper's part order. Keep: the probe right after the update (the removal
   it inserts must be the call's first part), and the part order in three places
   in step (helper `runFullCleanup`, `helperclient.fullCleanupOrder`,
   `actions.fullCleanupRoot`; `TestFullCleanupTiesToClient` ties them).
@@ -1056,7 +1057,7 @@ comments and `git log`; this is the "read before you touch it" list.
   call's once, then one line per part on its own row) and starts nothing.
   Before this, a GUI dry run printed the TUI's `sudo …` commands
   (`TestFullCleanupPolkitDryRun`).
-- **Under polkit only topgrade asks for a password (besides the dialog).**
+- **Under polkit only the update asks for a password (besides the dialog).**
   Without a terminal sudo's ticket is keyed on the parent process, so
   every tool that runs sudo asks through askpass again; no password is
   stored. yay -Sc did (its `sudo pacman -Sc`), so under polkit it is split:
@@ -1066,9 +1067,10 @@ comments and `git log`; this is the "read before you touch it" list.
   and the AUR cache step runs `yay -Sc --aur --noconfirm`. In yay (v13.0.1:
   `clean.go` `syncClean`, `parser.go` `NeedRoot`) `--aur` is the AUR mode,
   in which `-Sc` runs no pacman and needs no root (no sudo loop either): it
-  cleans only yay's build dir, as the user. topgrade stays on askpass:
-  its sudo calls come from yay and pacman inside it.
-  `TestOnlyTopgradeAsksUnderPolkit`, the Driver's
+  cleans only yay's build dir, as the user. The update stays on askpass:
+  its sudo calls come from yay or paru (and, with no helper, `sudo pacman -Syu`
+  itself). The user-level updaters get none.
+  `TestOnlyTheUpdateAsksUnderPolkit`, the Driver's
   `TestFullCleanupPolkitOneDialog` (no sudo) and the GUI harness's tty
   case (one askpass dialog) hold it.
 - **The helper's `pacman -Sc` part removes pacman's empty download
@@ -1079,8 +1081,7 @@ comments and `git log`; this is the "read before you touch it" list.
   (libalpm 7.1's `download_files` makes it before it knows; yay's
   `pacman -U` of a built AUR package, a `-Syu` with everything cached).
   `-Sc` then printed one red `error: could not open file
-  …/download-XXXXXX` per folder, and Full Cleanup's own topgrade leaves
-  fresh ones on most runs (Dev 5, VM rounds b8 and 8b).
+  …/download-XXXXXX` per folder, and Full Cleanup's own update leaves fresh ones on most runs (Dev 5, VM rounds b8 and 8b).
   `clean-uninstalled` (`helper.tidyDownloadLeftovers`, `leftovers.go`)
   rmdirs only what it can prove abandoned: a direct child of a cache dir
   `pacman-conf CacheDir` names (never the caller's path), that dir opened
@@ -1130,14 +1131,14 @@ comments and `git log`; this is the "read before you touch it" list.
   success, error and panic, an existing lock left as it was),
   `TestHelperColourReachesTheClient` (the line reaches the client plain).
 - **Orphans are found after the update, by an in-process step.** The probe
-  (`findOrphans`, `internal/actions`) runs `pacman -Qdtq` once topgrade is
+  (`findOrphans`, `internal/actions`) runs `pacman -Qdtq` once the update is
   done — an upgrade orphans packages of its own, and the list `-Rns --noconfirm` acts on must be
   the one the confirm showed — and, if there are any, inserts the removal right
   behind itself (`steps.Result.InsertNext`), with exactly those names. No
   orphans: a line saying so, no confirm. A failed query fails the probe and
   inserts nothing. Don't move the query back into the queue's builder: it ran
   synchronously in `Update` (a 130–200 ms freeze) and went stale over
-  topgrade.
+  the update.
 - **The orphan confirm previews the `-Rns` cascade.** `-s` recursively removes a
   target's now-unneeded dependencies, so the real removal count can far exceed
   the `pacman -Qdtq` list (a real run confirmed 23 and removed 46). The probe
@@ -1167,7 +1168,7 @@ comments and `git log`; this is the "read before you touch it" list.
   required. Don't move the recompute earlier or drop either check.
 - **Logging policy.** Ordinary steps log only failures. `AlwaysLog` steps log
   success too, and a `SKIP … (declined)` entry when their confirm is declined:
-  anything that removes or overwrites something, topgrade (the step that changes
+  anything that removes or overwrites something, the update (the step that changes
   the most), and the AUR audit. That keeps what those steps did auditable from
   archmaid's own log (the engine decides, `WriteLog`; the Driver writes). An
   aborted in-process step's result is dropped by the engine, which never
@@ -1181,7 +1182,7 @@ comments and `git log`; this is the "read before you touch it" list.
   writers run on a Driver worker, so they append to the store `actionEnv`
   captured at startup, never to `logs()` (which reads `logDir`/`dryRun`). `main` waits for such a run (`waitForDownloads`)
   before exiting. Logs are split into
-  `topgrade`/`orphans`/`cleanup`/`audit` files per run directory, plus the
+  `update`/`orphans`/`cleanup`/`audit` files per run directory (run folders from before v1.1.0 hold `topgrade.log`, listed as "Topgrade (old runs)"), plus the
   discovery records (`services`/`repair`/`downloads`/`auraudit`, next entry);
   the newest 5 real run directories are kept, `dryrun/` is a single reused
   slot, and files in the state-dir root (the AUR snapshot, `last-run.json`)
@@ -1241,7 +1242,7 @@ comments and `git log`; this is the "read before you touch it" list.
   step: `cancelled` if nothing ran, else `aborted`; `steps_refused` 0), an action that ended at its discovery (`nothing-found`, or
   `failed` with `steps_failed` 1 for a failed look; see "The discovery record"). The
   action is the menu `id` (the two static actions have ids `fullcleanup` and
-  `topgrade`; Clear caches is `clearcaches`, and records from before it carry `usercache` or `wipecache`). A dry run writes `dryrun/last-run.json` instead and never touches
+  `update`, which records from before v1.1.0 call `topgrade`: `actions.Canonical` reads either; Clear caches is `clearcaches`, and records from before it carry `usercache` or `wipecache`). A dry run writes `dryrun/last-run.json` instead and never touches
   the real one. `audit-state.json`: see its own entry below.
   Also in the state dir: `health.json` (the widget's copy of a System health report,
   written by `archmaid --health-report`, the updates timer and the GUI after each of
@@ -1287,7 +1288,7 @@ comments and `git log`; this is the "read before you touch it" list.
     another inode (rotated) or smaller than the mark (truncated) is read from
     its start and marked `Partial` (a note says so). Any other pacman run while
     archmaid runs writes to the same log and counts too (a second terminal, a
-    timer): the report says what changed on the machine, not what topgrade did.
+    timer): the report says what changed on the machine, not what archmaid ran.
     AUR = `pacman -Qqm` once, at the end; if it fails the AUR counts are
     unknown (`AURKnown` false, a note), exit 1 with no output is "none".
   - *Orphans removed*: the orphan step's own `Items`/`Cascade` (a combined
@@ -1297,7 +1298,7 @@ comments and `git log`; this is the "read before you touch it" list.
     before and after, `Freed` clamps a negative delta to 0, a target that
     can't be read (ENOTDIR/EACCES on the top folder) or a walk past its time
     is **unknown**, never 0. Budget: 4 s per walk, 20 s of walking per run (`Config`;
-    only time spent walking counts, never topgrade, password or confirm waits),
+    only time spent walking counts, never a step's own run time, password or confirm waits),
     after which every walk is unknown at once; a `Close` cancels them
     (`Driver.live`). Areas by step ID (`report.Area*`; a step that isn't in
     the queue has no row, a skipped/refused step none either): `paccache`,
@@ -1377,7 +1378,7 @@ comments and `git log`; this is the "read before you touch it" list.
     `DefaultConfig` honours) at nothing, and traps `pacman-conf` with the other
     tools. Fixtures: `internal/report/*_test.go`, `driver/runreport_test.go`,
     `tui/summary_test.go` (goldens `TestSummaryReportGolden`).
-- **Untrusted text goes through `sanitize.String`.** Command output (topgrade, yay, AUR
+- **Untrusted text goes through `sanitize.String`.** Command output (yay, paru, the updaters, AUR
   build scripts) can carry escapes that retitle the terminal, write the
   clipboard (OSC 52) or redraw what the user reads. Streamed output keeps only
   SGR colours (`sanitize.KeepSGR`); logs are plain text, both when written and
@@ -1388,16 +1389,12 @@ comments and `git log`; this is the "read before you touch it" list.
 - **Colour in the run output is asked for per step (`internal/actions/colour.go`).**
   A step's child writes into a pipe, so the tools turn colour off; the
   steps that run as the user ask for it on their own child only, never in
-  archmaid's environment: topgrade gets `CLICOLOR_FORCE=1` in its
-  `Step.Env` (its console crate has no flag; the variable reaches
-  everything topgrade starts, and tools that honour it colour too), yay
-  `--color always` in its argv (yay passes it to the pacman it runs).
-  `NO_COLOR` turns both off. The front ends draw it (the GUI with Pango
+  archmaid's environment: the AUR helper
+  gets `--color always` in its argv (yay and paru pass it to the pacman they
+  run), and so does the `sudo pacman -Syu` fallback; the updaters get no colour
+  switch. `NO_COLOR` turns it off. The front ends draw it (the GUI with Pango
   attributes, the TUI's pane as is); logs and `last-run.json` stay plain
-  (`TestTopgradeColourShownLogsPlain`). Not covered: yay and pacman *under
-  topgrade* (topgrade passes yay only `[linux] yay_arguments` from the
-  owner's `topgrade.toml`; `yay_arguments = "--color always"` there would
-  colour them) and the TUI's sudo steps (sudo resets the environment, and
+  (`TestUpdateColourShownLogsPlain`). Not covered: the TUI's sudo steps (sudo resets the environment, and
   paccache colours only on a terminal). hyprpm always colours.
   **The root helper colours its pacman, per call (task #111, security
   review).** Its argv are constants in `cmd/archmaid-helper` (`helper.go`):
@@ -1447,7 +1444,7 @@ comments and `git log`; this is the "read before you touch it" list.
   `TestBrokenNamesCheckedBeforeSudo`). Keep both when adding a parsed call.
 - **The AUR audit diffs against a snapshot** because the RPC only exposes the
   *current* maintainer and co-maintainers, never their history. Consequence:
-  the first audit only records a baseline. Network: archmaid's own code talks to `aur.archlinux.org` in three places, and System health (`internal/health`, run by the GUI, the TUI and `archmaid --health-report`) adds a fourth use of the AUR RPC (its AUR check: one multi-info request) and two hosts of its own, always as the user, never as root and never from the helper: the AUR audit (RPC `info`), the Packages page's AUR search and info (RPC `search`/`info`, only when the user types a term of at least 2 characters, debounced, cancellable), and the AUR install (a `git clone`/`fetch` of the package's repo into `~/.cache/archmaid/aur`, and the sources `makepkg` downloads from the PKGBUILD's own URLs, only after the user reviewed and confirmed); System health also fetches `https://archlinux.org/feeds/news/` (one GET, 10 s, 3 h cache in `~/.cache/archmaid/arch-news.xml`, no off-host redirect) and `/lastsync` of the first mirror pacman uses. The programs archmaid starts (pacman, topgrade, yay) and the optional `archmaid-updates-check` user timer (`checkupdates` and `yay -Qua` as the user under `NoNewPrivileges`) use the network as they always do. The root helper makes no network call of its own; pacman, run by it, downloads packages as it always does.
+  the first audit only records a baseline. Network: archmaid's own code talks to `aur.archlinux.org` in three places, and System health (`internal/health`, run by the GUI, the TUI and `archmaid --health-report`) adds a fourth use of the AUR RPC (its AUR check: one multi-info request) and two hosts of its own, always as the user, never as root and never from the helper: the AUR audit (RPC `info`), the Packages page's AUR search and info (RPC `search`/`info`, only when the user types a term of at least 2 characters, debounced, cancellable), and the AUR install (a `git clone`/`fetch` of the package's repo into `~/.cache/archmaid/aur`, and the sources `makepkg` downloads from the PKGBUILD's own URLs, only after the user reviewed and confirmed); System health also fetches `https://archlinux.org/feeds/news/` (one GET, 10 s, 3 h cache in `~/.cache/archmaid/arch-news.xml`, no off-host redirect) and `/lastsync` of the first mirror pacman uses. The programs archmaid starts (pacman, the AUR helper, the updaters: flatpak, git, gh, dms and any custom entry) and the optional `archmaid-updates-check` user timer (`checkupdates` and `yay -Qua` as the user under `NoNewPrivileges`) use the network as they always do. The root helper makes no network call of its own; pacman, run by it, downloads packages as it always does.
   A dry run reads the snapshot but never advances it.
 - **Co-maintainers gate like maintainers.** A co-maintainer can push to the
   package's AUR git, so an *added* one is high (named in the gate: "foo:
@@ -1461,13 +1458,13 @@ comments and `git log`; this is the "read before you touch it" list.
   Any other entry shape (null, a number, no `maintainer`) is corrupt.
 - **Saving the snapshot is the acknowledgement, so it happens only on accept.**
   `audit.Run` never writes; callers run `Result.Commit`. The audit step hands it to
-  topgrade's gate as `Step.OnAccept`: "yes" saves (logged `ACCEPT`), "no" or an
+  the update's gate as `Step.OnAccept`: "yes" saves (logged `ACCEPT`), "no" or an
   abort drops it, so the same change gates the next run too. With nothing high
   it saves at once. The menu audit saves everything *except* the high findings
   straight away; `a` on the report accepts those. Don't move the save back
   into the audit: then one "no" spends the alarm for good.
 - **A corrupt snapshot fails closed.** Only a missing file is "first audit";
-  anything unreadable is a high finding that gates topgrade, and is only
+  anything unreadable is a high finding that gates the update, and is only
   replaced on accept (moved aside as `aur-maintainers.json.corrupt-<time>`).
   Reading it as missing would silently re-baseline over a takeover. Writes are
   atomic (0600 temp + fsync + rename + dir fsync) under a non-blocking flock on
@@ -1508,8 +1505,8 @@ comments and `git log`; this is the "read before you touch it" list.
   Don't read `logDir`, `aurRPCURL`, `auditDeadline` or `dryRun` inside the
   Cmd. `pacman -Qqm` is `Config.Foreign` (`foreignPackages` in the glue), so
   switching it to another runner touches only the glue.
-- **Full Cleanup and Run topgrade open with the audit, directly in front of
-  topgrade** (one `auditStep`, gated identically). It runs
+- **Full Cleanup and Update system open with the audit, directly in front of
+  the update** (one `auditStep`, gated identically). It runs
   as an in-process step (`Step.Run`, run on a Driver worker — not a shell
   command, so there's nothing to signal: an abort cancels the step's `ctx`,
   which ends the pacman query and the RPC at once, and the engine drops the
@@ -1528,14 +1525,14 @@ comments and `git log`; this is the "read before you touch it" list.
   passwords don't, because the queue still runs and the audit step (no sudo)
   still reports from it. A
   high-severity finding (adoption, maintainer change, added co-maintainer) uses
-  `Result.ConfirmNext` to put a named confirm in front of topgrade and make it
+  `Result.ConfirmNext` to put a named confirm in front of the update and make it
   optional (a result may not also set `InsertNext`: `Result.Check` fails the
-  step rather than let the confirm land on an inserted step), so "no" skips only the update and the cleanup carries on. An
+  step rather than let the confirm land on an inserted step), so "no" skips only the update (and with it the updaters, which need it) and the cleanup carries on. An
   unreachable AUR fails the audit step but never gates. In-process steps run even
   in a dry run, so they must be read-only apart from what they gate on `dryRun`
   themselves.
 - **Holding back a single risky AUR upgrade is yay's job, not archmaid's.** Full
-  Cleanup runs `topgrade -y` → yay unattended, and archmaid never sees a PKGBUILD;
+  Cleanup runs `yay -Syu --noconfirm …` unattended, and archmaid never sees a PKGBUILD;
   the audit gate can only skip the whole update. The 72 h cooldown hook lives outside this repo, in
   `~/dotfiles/yay/.config/yay/init.lua` (stowed to `~/.config/yay/`), and needs
   stowing on any new machine. The audit's "pushed within 72 h" flag deliberately
@@ -1776,22 +1773,23 @@ to:
 
 ## Open items
 
-What is open at v1.0.3 (e15c581). Anything not listed here is settled, or in
-"Settled" below. Closed since 1.0.0: the empty first GUI snapshot (#308: shots
-wait for a non-empty snapshot, a retry fails the test), the paru/yay scanner
-gap (#309: exec-aware scan), the GUI speed budgets (#311: `make gui-perf` runs
-in the VM CI's bench job), the state guard vs the updates timer (#312), and
-topgrade 18 (#315 `--no-ask-retry`, #317 `TOPGRADE_SKIP_BRKC_NOTIFY=true`).
+What is open at v1.1.0 (14cce05). Anything not listed here is settled, or in
+"Settled" below. Closed since 1.0.3: topgrade's moving interface (#315, #317:
+gone with topgrade, #324).
 
 - **Does a pkexec killed while its dialog is up cost a faillock row?** The
   source says yes (see "That cancel still costs one faillock row"), but no live
   run has measured it: `docs/polkit-keep-session-check.md`, Part C. Until then
   the guide never closes the GUI or presses Stop while a polkit dialog is up.
-- **topgrade's interface moves under us.** 18.0.0 removed `--no-retry` and
-  added a one-time breaking-changes prompt that needs a terminal. The e2e
-  topgrade shim now rejects the wrong flag for the version it plays
-  (`SHIM_TOPGRADE_VERSION`) and can play the notice (`SHIM_TOPGRADE_NOTICE`);
-  a future topgrade major should get a VM live run before a release.
+- **The new update path has had no live run yet (v1.1.0).** `yay -Syu` and `paru
+  -Syu` with the menu flags and `HelperPins` (does the helper accept `--sudoflags
+  -A` and `--config`; does the TUI's prompt stay in archmaid's popup), and
+  `flatpak update --system -y` in the TUI with a system flatpak installed (no
+  prompt on the tty, exit 0), are asserted against shims only. The VM tester
+  runs them before a release (`docs/design/update-privilege.md`, "Live check").
+- **yay's and paru's interfaces move under us.** The update's flags come from
+  yay 13.1.0 and paru 2.2.1 (read, not run); the e2e shim is strict on exactly
+  them (`sysupgrade_check`). A new major of either should get a VM live run.
 - Test gaps (e2e breadth, hand-only checks) are tracked in `TESTING.md` →
   Known gaps.
 
