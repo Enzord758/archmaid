@@ -79,7 +79,7 @@ Three checks use the network, as you: the news feed (kept in `~/.cache/archmaid/
 
 **Arch news before you update.** When there is a news post since your last full update, the Update system and Full Cleanup confirms show it at the top ("Read before updating", the title and a link). It never blocks the run; read it, then decide.
 
-![The Update system confirm with an Arch news post at the top](images/topgrade-news.png)
+![The Update system confirm with an Arch news post at the top](images/update-news.png)
 
 ## Held updates
 
