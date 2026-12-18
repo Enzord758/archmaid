@@ -114,11 +114,30 @@ pins_check() {
 	[[ "$helper" == paru ]] && want+=(--pacman-conf /usr/bin/pacman-conf)
 	a="${args[i+1]:-}"
 	if [[ "$a" != /*/sudo ]]; then PINS_WHY="--sudo '$a' is not an absolute path ending in /sudo"; return 1; fi
+	# The TUI's pin is the sudo wrapper's own path: an absolute real sudo would
+	# skip the wrapper and ask on the terminal (update-privilege.md, Q3). The
+	# e2e binary links a bare sysbin.Sudo, which has no wrapper to pin (the
+	# server writes none), so a tape cannot ask for this; SHIM_PINS_WRAPPER=1
+	# is for a run that has one (the unit tests cover the path: tui's
+	# TestHelperSudo..., actions' TestUpdateArgvPerHelper).
+	if [[ -n "${SHIM_PINS_WRAPPER:-}" && ( "$a" == /usr/bin/sudo || "$a" == /bin/sudo || "$a" == /usr/sbin/sudo ) ]]; then
+		PINS_WHY="--sudo '$a' is the real sudo, not the TUI's wrapper"
+		return 1
+	fi
 	for j in "${!want[@]}"; do
 		if [[ "${args[i+2+j]:-}" != "${want[j]}" ]]; then
 			PINS_WHY="argument $((i+2+j)) is '${args[i+2+j]:-}', want '${want[j]}'"
 			return 1
 		fi
+	done
+	# Each pin once: a later --sudo (or any other pin flag) would be the one the
+	# helper uses, since the last of a flag wins.
+	for a in --sudo "${want[@]}"; do
+		[[ "$a" == -* ]] || continue
+		[[ "$a" == -A ]] && continue
+		n=0
+		for j in "${args[@]}"; do [[ "$j" == "$a" ]] && n=$((n+1)); done
+		if ((n != 1)); then PINS_WHY="$a is given $n times, want once"; return 1; fi
 	done
 	return 0
 }

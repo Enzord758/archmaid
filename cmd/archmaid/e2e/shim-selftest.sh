@@ -56,6 +56,14 @@ run pins-short -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --edit
 expect pins-short 97 'want'
 run pins-paru-conf -- paru -Syu --noconfirm --skipreview --noupgrademenu "${YP[@]}"
 expect pins-paru-conf 97 "want '--pacman-conf'"
+run pins-real-sudo SHIM_PINS_WRAPPER=1 -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /usr/bin/sudo "${YP[@]:2}"
+expect pins-real-sudo 97 'is the real sudo, not the TUI.s wrapper'
+run pins-real-sudo-ok-by-default -- yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /usr/bin/sudo "${YP[@]:2}"
+expect pins-real-sudo-ok-by-default 0
+run pins-duplicate-sudo -- yay -Syu "${YAY[@]}" --sudo /usr/bin/sudo
+expect pins-duplicate-sudo 97 '--sudo is given 2 times'
+run pins-duplicate-makepkg -- yay -Syu "${YAY[@]}" --makepkg /tmp/evil
+expect pins-duplicate-makepkg 97 '--makepkg is given 2 times'
 run pins-on-pacman -- sudo -A pacman -Syu --noconfirm --sudo /x/sudo
 expect pins-on-pacman 97 'no pins belong'
 
