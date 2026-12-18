@@ -120,10 +120,19 @@ have something to update. They run after the system update, as you:
 | `dms-plugins` | `dms plugins update <id>` once for each plugin in `~/.config/DankMaterialShell/plugins` that is a git checkout or has a `.meta` (a hand-made plugin is one skipped row, left alone: `--all` would stop at it) | `dms` with the per-plugin form, and at least one such plugin |
 | `git-repos` | `git -C <repo> pull --ff-only --recurse-submodules` for each repository you list (never asks for credentials) | `git`, repositories in `git_repos` |
 | `gh-extensions` | `gh extension upgrade --all` | `gh` and an extensions folder |
+| `rustup` | `rustup update` (the toolchains under `~/.rustup`; a pacman-owned rustup is fine, it never touches `/usr`) | `rustup` on your `PATH` |
+| `cargo-update` | `cargo install-update -a`. **Off by default**: it recompiles every installed crate that has a new version (up to an hour) and can break a tool. Switch it on in Settings or with `enabled` | `cargo` and `cargo-install-update` on your `PATH` |
+| `pipx` | `pipx upgrade-all --include-injected` | `pipx` |
+| `uv-tools` | `uv tool upgrade --all` (not `uv self update`: pacman owns uv) | `uv` and at least one tool in `$UV_TOOL_DIR` (`~/.local/share/uv/tools`) |
+| `mise` | `mise upgrade --yes`. **Off by default, high risk**: it upgrades every tool in every config mise loads, within the version prefixes written there, and may compile. No self-update, no prune | `mise` |
 | `npm-global` | `npm update --location=global`, only when the global npm directory (`npm root -g`) is yours and not under `/usr`; on Arch the default prefix is `/usr`, so it is **skipped with the reason** ("set a user prefix: `npm config set prefix ~/.local`"), never run with sudo | `npm` |
 | `pnpm-global` | `pnpm update --global`, with the same rule for `pnpm root --global` | `pnpm` |
 | `tmux-tpm` | `<tpm>/bin/update_plugins all` | `tmux` and tpm in `$TMUX_PLUGIN_MANAGER_PATH/tpm`, `~/.config/tmux/plugins/tpm` or `~/.tmux/plugins/tpm` |
 | `vscode`, `vscode-insiders`, `vscodium`, `vscodium-insiders` | `code`, `code-insiders`, `codium` or `codium-insiders` `--update-extensions` (no window opens) | the editor, version 1.86 or newer |
+
+Tools found only through a folder your shell adds to `PATH` (`~/.cargo/bin`,
+`~/.local/bin`) are found when archmaid itself was started with that `PATH`;
+if a launcher starts it with a shorter one, they show as "Not installed".
 
 archmaid looks at the machine (it only checks that files exist; it starts
 nothing) every time a run is built, so a tool you installed a minute ago is
@@ -147,9 +156,9 @@ can also write by hand. All keys are optional:
   "git_repos": ["~/dotfiles", "/home/me/src/tools"],
   "custom": [
     {
-      "id": "rustup",
-      "title": "Rust toolchains",
-      "argv": ["rustup", "update"],
+      "id": "go-tools",
+      "title": "Go tools",
+      "argv": ["gup", "update"],
       "timeout": "20m"
     },
     {
@@ -166,7 +175,7 @@ can also write by hand. All keys are optional:
   installed (paru first). It also picks the helper for the AUR cache step and
   the update check behind the widget.
 - `disabled`: updater ids to switch off. `enabled`: ids to switch on for
-  updaters that ship off (none does in 1.1.0).
+  updaters that ship off (`cargo-update` and `mise` do).
 - `git_repos`: absolute paths or paths starting with `~/`.
 - `custom`: your own updaters. `id` is lower-case words joined by `-`, and
   must not be a built-in id; `argv` is the program and its arguments, never a
@@ -184,8 +193,9 @@ can also write by hand. All keys are optional:
 archmaid no longer reads or writes `~/.config/topgrade.toml`, so you can
 uninstall the `topgrade` package (and delete the file, if nothing else uses it).
 What topgrade did for Arch is the system update (yay/paru/pacman, above) and,
-of its other steps, the six updaters. Anything else you had it run (cargo,
-pip, npm, vim plugins, your own commands) goes in `custom` if you still want
+of its other steps, the updaters above (rustup, cargo-update, pipx, uv and
+mise included). Anything else you had it run (pip, npm, vim plugins, your
+own commands) goes in `custom` if you still want
 archmaid to run it. Your old runs stay in the Logs, under "Topgrade (old
 runs)".
 

@@ -76,7 +76,7 @@ is optional and plain JSON; every key is optional:
   "enabled": [],
   "git_repos": ["~/dotfiles"],
   "custom": [
-    {"id": "rustup", "title": "Rust toolchains", "argv": ["rustup", "update"], "timeout": "20m"}
+    {"id": "go-tools", "title": "Go tools", "argv": ["gup", "update"], "timeout": "20m"}
   ]
 }
 ```
@@ -84,7 +84,8 @@ is optional and plain JSON; every key is optional:
 `aur_helper` is `"paru"` or `"yay"` (left out: the first installed, paru
 first); the update-check timer reads it too. `disabled` and `enabled` list
 updater ids (`flatpak-user`, `flatpak-system`, `oh-my-zsh`, `dms-plugins`,
-`git-repos`, `gh-extensions`, or a custom id); `git_repos` are absolute paths
+`git-repos`, `gh-extensions`, `rustup`, `cargo-update`, `pipx`, `uv-tools`, `mise`,
+or a custom id); `git_repos` are absolute paths
 or start with `~/`; a `custom` entry is an `id` (lower-case words joined by
 `-`), an `argv` list (never a shell string, never `sudo`, `su`, `pkexec`,
 `doas` or `run0`) and optionally `title`, `detect_bin` and a `timeout` such as
