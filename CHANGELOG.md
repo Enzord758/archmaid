@@ -50,7 +50,7 @@ If you have an old number, this is its new name:
 ### Changed
 
 - **The privilege boundary: root is for the system update only** (#326, #327). Every root step of a run goes first (the update, the cleanup steps, hyprpm), then archmaid drops root access (`sudo -k`, and in the GUI the kept password is wiped), and only then do the updaters run, with no `SUDO_ASKPASS`, no sudo wrapper and a directory of refusing `sudo`, `su`, `doas`, `pkexec` and `run0` first on their `PATH`. A run that ends early drops it too. `TestTicketDropBoundary`, the `update-updaters` e2e tape (a `sudo` started by name from an updater exits 126).
-- **The update's programs are pinned** (#326). `yay` and `paru` get `--sudo`, `--sudoflags -A`, `--pacman`, `--config`, `--makepkg`, `--git` and `--gpg` on the command line (and `--pacman-conf` for paru), so a config file or an `init.lua` cannot swap the sudo, pacman, makepkg, git or gpg they run. `TestHelperPins`.
+- **The update's programs are pinned** (#326). `yay` and `paru` get `--sudo`, `--sudoflags -A` (`-n` when archmaid has no askpass to answer it, so the helper's sudo fails instead of falling back to a graphical askpass), `--pacman`, `--config`, `--makepkg`, `--git` and `--gpg` on the command line (and `--pacman-conf` for paru), so a config file or an `init.lua` cannot swap the sudo, pacman, makepkg, git or gpg they run. `TestHelperPins`.
 - **The yay and paru config guard reads what matters now** (#325). It checks yay 13's own key names (`sudo_bin`, `sudo_flags`, `pacman_bin`, …, which the old pattern never matched), more of paru's (`Makepkg`, `Git`, `Gpg`, `SudoLoop = args`, `PreBuildCommand`, …) and Lua code that starts a program; a non-default value still turns the GUI's kept password off for that run. `topgrade.toml` is no longer read.
 - **Logs and the widget** (#324). Runs of Update system are logged as "Update" (`update.log`); the old `topgrade.log` of earlier runs still opens, listed as "Topgrade (old runs)". The widget's last-run line reads "Update system" for new runs and keeps "Update system (topgrade)" for an old `last-run.json`.
 
@@ -64,7 +64,9 @@ If you have an old number, this is its new name:
 - What topgrade did for Arch is now the system update (`yay`/`paru -Syu`, or `sudo pacman -Syu`) and the six updaters above. Anything else you had it run (cargo, pip, npm, vim plugins, your own commands) is not run any more unless you add it as a `custom` entry of `updaters.json`.
 - `[misc] disable`, `[git] repos`, `[linux] arch_package_manager` and the rest of the file have no effect. Your repositories go in `git_repos`, the helper in `aur_helper`, anything you disabled in `disabled`.
 
-<!-- #329 (Dev 3): the lead adds its one line here, under Changed or a new Fixed. -->
+### Security
+
+- **The boundary was reviewed and hardened before release** (#329). A step that needs root and comes after the drop is refused when it would start, whatever built the queue; the drop waits for a keep-alive refresh still in flight (which could otherwise write the ticket back), and a run that ends before its first root step still drops the ticket it primed. Custom updaters that start `sudo`, `su`, `pkexec`, `doas` or `run0` behind `env -S`, `busybox`, nested launchers and similar wrappers are refused when `updaters.json` is read. The updaters' probes and any `PATH` in an updater's own environment keep the refusing directory first. In the TUI, `flatpak-system` runs only while archmaid holds the controlling terminal (not only stdin), and the updates-check script reads `aur_helper` the way archmaid does (the last key wins; only `paru` or `yay`). The residual risks are written down in `docs/design/update-privilege.md`. `TestRootStepAfterTheDropIsRefused`, `TestDropWaitsForTheKeepAliveRefresh`, `TestRootLauncherBypasses`, `TestTerminalHeldIsAboutTheControllingTerminal`.
 
 ## [1.0.3] - 2026-12-08
 
