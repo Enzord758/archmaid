@@ -67,7 +67,7 @@ type RunSummary struct {
 // dry run uses <root>/dryrun/last-run.json so it can never overwrite the record
 // of the last real run.
 func (s *Store) lastRunPath() string {
-	if s.run == "dryrun" {
+	if s.current() == "dryrun" {
 		return filepath.Join(s.RunDir(), LastRunFile)
 	}
 	return filepath.Join(s.root, LastRunFile)

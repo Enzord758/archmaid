@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Enzord758/archmaid/internal/sanitize"
@@ -150,6 +151,10 @@ type Options struct {
 	// Now is the clock; nil means time.Now. It names the run directory
 	// (YYYYMMDD-HHMM, read once by New) and stamps each entry.
 	Now func() time.Time
+	// Stamp is the clock that names run directories, read by New and by
+	// NewRun (nil: Now). Now then only stamps entries, so a clock that
+	// names the run by its first read (the TUI's) needs no Stamp.
+	Stamp func() time.Time
 	// Fresh makes this store a new run even when another run started in
 	// the same minute: if the minute's directory exists, the run is
 	// <stamp>-02 (then -03, ...), so two actions started within one minute
@@ -177,10 +182,49 @@ type Options struct {
 // Store writes and reads one run's logs.
 type Store struct {
 	root string // absolute; "" when err is set
-	run  string // run directory name
 	now  func() time.Time
 	keep int   // prune to this many runs when Append creates the run dir; 0: never
 	err  error // ErrNoStateDir: the store refuses everything
+
+	fresh    bool             // Options.Fresh on a real store: NewRun may move to another run
+	stampNow func() time.Time // names runs: Options.Stamp, else Now
+
+	mu    sync.Mutex // guards the three below
+	run   string     // run directory name; NewRun changes it
+	stamp string     // the minute's stamp run was named from
+	wrote bool       // Append has written under run
+}
+
+// stampLayout is the run directory's name: the minute it started.
+const stampLayout = "20060102-1504"
+
+// current is the run directory's name now.
+func (s *Store) current() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.run
+}
+
+// NewRun starts the next run of a Fresh store: the run directory is named
+// again, so a store that lives across runs (the TUI's, one per process)
+// gives every run a folder of its own instead of piling them into the first
+// one (#340). The name is the minute's stamp, read from Options.Stamp again
+// once something was written under the current name, else the stamp it
+// already has; then <stamp>, or the next free <stamp>-NN when that
+// directory exists (a run of another process, or this store's last run). It
+// does nothing for a dry-run store (the dryrun slot is reused), a store
+// without a state directory, a store made for an existing run (Options.Run)
+// or one that wasn't Fresh. It creates nothing on disk.
+func (s *Store) NewRun() {
+	if !s.fresh || s.err != nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.wrote {
+		s.stamp = s.stampNow().Format(stampLayout)
+	}
+	s.run, s.wrote = freeRun(s.root, s.stamp), false
 }
 
 // DefaultDir is archmaid's state directory, ~/.local/state/archmaid: the one
@@ -213,18 +257,23 @@ func New(o Options) *Store {
 	if !filepath.IsAbs(root) {
 		root, err = "", ErrNoStateDir
 	}
-	run := now().Format("20060102-1504")
+	stampNow := o.Stamp
+	if stampNow == nil {
+		stampNow = now
+	}
+	stamp := stampNow().Format(stampLayout)
+	run, fresh := stamp, false
 	switch {
 	case runDirPattern.MatchString(o.Run):
 		run = o.Run
 	case o.Fresh && !o.DryRun && err == nil:
-		run = freeRun(root, run)
+		run, fresh = freeRun(root, stamp), true
 	}
 	keep := max(o.KeepRuns, 0)
 	if o.DryRun {
 		run, keep = "dryrun", 0
 	}
-	return &Store{root: root, run: run, now: now, keep: keep, err: err}
+	return &Store{root: root, run: run, now: now, keep: keep, err: err, fresh: fresh, stampNow: stampNow, stamp: stamp}
 }
 
 // freeRun is stamp when no directory of that name exists under root, else
@@ -266,7 +315,7 @@ func (s *Store) RunDir() string {
 	if s.err != nil {
 		return ""
 	}
-	return filepath.Join(s.root, s.run)
+	return filepath.Join(s.root, s.current())
 }
 
 // Path is the file cat logs to for this run: <RunDir>/<category>.log. It
@@ -314,8 +363,9 @@ func (s *Store) Prune(keep int) {
 	if len(runs) <= keep {
 		return
 	}
+	cur := s.current()
 	for _, name := range runs[:len(runs)-keep] {
-		if name == s.run {
+		if name == cur {
 			continue
 		}
 		os.RemoveAll(filepath.Join(s.root, name))
@@ -336,7 +386,7 @@ func (s *Store) pruneDiscovery() {
 	for i := len(runs) - 1; i >= 0; i-- { // newest first
 		dir := filepath.Join(s.root, runs[i])
 		cats, only := discoveryLogs(dir)
-		if only && runs[i] != s.run && !slices.ContainsFunc(cats, func(c Category) bool { return !seen[c] }) {
+		if only && runs[i] != s.current() && !slices.ContainsFunc(cats, func(c Category) bool { return !seen[c] }) {
 			os.RemoveAll(dir)
 			continue
 		}
@@ -466,6 +516,9 @@ func (s *Store) Append(cat Category, kind, label, body string) error {
 	}
 	os.Chmod(s.root, dirMode) // MkdirAll leaves existing dirs as they were
 	os.Chmod(run, dirMode)
+	s.mu.Lock()
+	s.wrote = true
+	s.mu.Unlock()
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
 	if err != nil {
 		return err
