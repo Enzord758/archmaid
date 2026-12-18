@@ -81,9 +81,9 @@ says "Set $TERMINAL ..." and nothing starts. Note that DMS only sees `$TERMINAL`
 in the session environment (for example `~/.config/environment.d/` or the compositor's
 env), not only in a shell rc. Authentication happens in the app, never in the widget.
 
-**Refresh after a run**: when a real run whose topgrade step started ends (Full
-Cleanup or Run topgrade, TUI or GUI; completed, failed or aborted; not a dry run, a
-declined gate or an abort before topgrade), archmaid runs `systemctl --user restart
+**Refresh after a run**: when a real run whose update step started ends (Full
+Cleanup or Update system, TUI or GUI; completed, failed or aborted; not a dry run, a
+declined gate or an abort before the update), archmaid runs `systemctl --user restart
 --no-block archmaid-updates-check.service` once (fallback: the script itself, detached and
 niced), so UPDATES shows the new count within seconds instead of up to 30 min. The widget
 needs nothing for it: it already re-reads `updates-cache.json` when the file is replaced.
@@ -321,7 +321,7 @@ user timer does and writes the cache).
   "outcome":"ok|failed|incomplete|aborted|cancelled","steps_failed":0,"steps_skipped":0,
   "steps_refused":0,"dry_run":false}`.
   `action` is the menu id (`fullcleanup`, `clearcaches`, `repair`, `downloads`,
-  `topgrade`, `services`, `auraudit`). `cancelled` = nothing ran (declined gate or
+  `update` (`topgrade` in records from before 1.1.0: the widget reads both), `services`, `auraudit`). `cancelled` = nothing ran (declined gate or
   password prompt, sudo gave up with every step skipped); the engine still asks for it,
   but the store does not keep it (#276): a run in which nothing ran leaves the previous
   record as it was, so a file saying `cancelled` only comes from an older version; `aborted` = stopped part-way

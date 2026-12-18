@@ -189,13 +189,13 @@ Decided in two places, the helper authoritative:
    engine turns it into `PackagesUpdatesPending`, the page shows the same
    banner. `pkg-install` repeats the check under lock.
 3. **Update system first** sends the existing `engine.Start{Action:
-   actions.IDTopgrade}`: topgrade's own gate confirm, askpass and Run page.
+   actions.IDUpdate}` (it was `IDTopgrade` before 1.1.0): the update's own gate confirm, askpass and Run page.
    When that run finishes, `engine.RefreshUpdates` already updates the cache; the
    page re-reads it (file watch/poll 2 s while visible) and re-enables. The
    install list is kept in the GUI, not cleared. Remove is never gated.
 
 Known gap (document, don't fix): the cache is `checkupdates`' private fresh sync,
-the helper's `-Qu` uses the local sync DB; they can disagree until topgrade has
+the helper's `-Qu` uses the local sync DB; they can disagree until the update has
 synced. Disagreement is safe: the helper decides.
 
 ## 5. The AUR install contract (built later; the seams are fixed now)
@@ -256,7 +256,7 @@ their AUR deps (so the snapshot is not shrunk; the new names are a baseline
 "first seen", not high). A high finding makes the confirm a gated one
 (`steps.Result.Check`/`ConfirmAuditGate` style: "accept the findings" checkbox
 before the sheet's Install enables). The snapshot commit happens on accept, as
-topgrade's. The audit runs while the review is fetched (`Prefetch`).
+the update's. The audit runs while the review is fetched (`Prefetch`).
 Implemented (#238): `AURPrepared.Accept` (= `Audit.Commit(false, true)`, set only with `Prepared.HighFindings() > 0`) becomes the queue's first step's `OnAccept`; `engine.answerPackages` runs it as a `RunHook` on the sheet's yes, before any step. No/cancel/abort run nothing; a later build failure keeps the commit (the user accepted the maintainers' state, not the build). The GUI gates its Install button with an "I accept" checkbox.
 
 **`pkg-install-local H <file>...`** (root, Dev 3's design, own security review,
@@ -348,7 +348,7 @@ Replace the sentence "It is archmaid's only own network call (...)" in
 > characters, debounced, cancellable), and the AUR install (a `git
 > clone`/`fetch` of the package's repo, and the sources `makepkg` downloads from
 > the PKGBUILD's own URLs, only after the user reviewed and confirmed). The
-> programs archmaid starts (pacman, topgrade, yay) and the optional
+> programs archmaid starts (pacman, yay or paru, the updaters) and the optional
 > `archmaid-updates-check` timer use the network as they always do. The root
 > helper makes no network call of its own; pacman, run by it, downloads
 > packages as it always does.

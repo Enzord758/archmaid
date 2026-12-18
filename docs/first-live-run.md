@@ -1,5 +1,13 @@
 # Live run of archmaid 1.0.0
 
+> **Not updated for 1.1.0.** topgrade is gone (the update is `yay`/`paru -Syu`
+> or `sudo pacman -Syu`, "Run topgrade" is "Update system", the log is
+> `update.log`), so read "topgrade" below as that step. The checks 1.1.0 adds
+> (the update with its pins, the ticket drop, the updaters, flatpak-system in
+> the TUI) are in `docs/design/update-privilege.md` ("Live check") and
+> `docs/HANDOVER.md` (open items); this checklist wants a rewrite by the VM
+> tester before the release.
+>
 > **Status.** Rewritten 2026-11-20 for v1.0.0 (092bf5a, `main` = `refactor/p0`).
 > It was first written on 2026-10-04, before the merge to `main`; the first
 > live runs have been done since (`docs/merge-to-main.md`), so this is now the

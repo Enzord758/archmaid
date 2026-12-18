@@ -46,7 +46,7 @@ Removes the binary, and any stale icon or desktop entry an older install.sh wrot
 ## Logs
 
 Logs go to `~/.local/state/archmaid/` — no setup needed. Each run gets a
-directory `<YYYYMMDD-HHMM>/` with one file per category (`topgrade.log`,
+directory `<YYYYMMDD-HHMM>/` with one file per category (`update.log`, `topgrade.log` in runs from before 1.1.0,
 `orphans.log`, `cleanup.log`, `packages.log`, `audit.log`); `--dryrun` uses a single reused
 `dryrun/` directory. The newest 5 run directories are kept: the oldest goes when
 a real run writes its first entry, never at startup.

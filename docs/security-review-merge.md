@@ -12,6 +12,12 @@
 >   twice per Full Cleanup" and the note that the one-password work is not
 >   part of this merge no longer hold.
 >
+> - Since 1.1.0 topgrade is gone: the update step runs `yay`/`paru -Syu` or
+>   `sudo pacman -Syu` itself, the kept-password allowlist is paru and yay
+>   only, and user-level updaters run after the ticket is dropped
+>   (`docs/design/update-privilege.md`). Mentions of topgrade below describe
+>   what was reviewed.
+>
 > For the current model read the wiki's Security-Model page and
 > `docs/HANDOVER.md` ("Decisions and landmines"). Commit ids and branch
 > names below are from the time of the review.

@@ -1,6 +1,6 @@
 # Run output as a terminal shows it (task #129)
 
-Base: `ecb0903` (main = refactor/p0). Owner's retest of "Run colours" failed:
+Base: `ecb0903` (main = refactor/p0). Written when topgrade was the update step (before 1.1.0): the pty and what it costs are unchanged, and "topgrade" below is the update's tool chain of then (oh-my-zsh and the like now run as updaters, each as its own step). Owner's retest of "Run colours" failed:
 oh-my-zsh's rainbow logo, ollama's `[GIN]` cells and pacman/yay download
 bars are missing on the Run page, topgrade's section rules are short, and
 ollama's spinner frames pile up on one line.

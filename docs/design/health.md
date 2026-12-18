@@ -2,7 +2,7 @@
 
 For Dev 4's GUI. Package `internal/health`, pure Go, read-only, no root, no
 password, nothing that changes state. The Overview cell "System health" shows
-`Report.Attention()`; its sheet shows one row per check; the Run topgrade and
+`Report.Attention()`; its sheet shows one row per check; the Update system and
 Full Cleanup confirm sheets show `UnreadNews`.
 
 ## API
@@ -205,8 +205,8 @@ Arch Linux news since the last full system update.
 
 **Last full system update**, `health.LastFullUpgrade` over pacman.log: the time
 of the first `[ALPM] transaction completed` after a
-`[PACMAN] starting full system upgrade` line (`pacman -Syu`/`-Su`, also yay and
-topgrade), with nothing in between that ends it: a `[ALPM] transaction failed`,
+`[PACMAN] starting full system upgrade` line (`pacman -Syu`/`-Su`, also yay and paru;
+topgrade's runs too, in old logs), with nothing in between that ends it: a `[ALPM] transaction failed`,
 a new `[PACMAN] Running ...`, or another `starting full system upgrade`
 (aborted, failed, declined at the prompt). The last such time wins. A plain
 `pacman -S foo` is not a full upgrade; a `-Syu` that found nothing to do (no
