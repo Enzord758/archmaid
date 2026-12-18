@@ -127,6 +127,11 @@ run_tape() {
 	mkdir -p "$HOME_DIR/run"; chmod 700 "$HOME_DIR/run"
 	# SEED_FLATPAK_USER=1: a user Flatpak installation, so flatpak-user is found.
 	[[ -z "${SEED_FLATPAK_USER:-}" ]] || mkdir -p "$HOME_DIR/.local/share/flatpak/app"
+	# SEED_DMS_PLUGINS=1: the DMS plugins folder with a git plugin (cavaVisualizer)
+	# and a hand-made one (wallPicker): dms-plugins is found, with one local row.
+	if [[ -n "${SEED_DMS_PLUGINS:-}" ]]; then
+		mkdir -p "$HOME_DIR/.config/DankMaterialShell/plugins/cavaVisualizer/.git" "$HOME_DIR/.config/DankMaterialShell/plugins/wallPicker"
+	fi
 	if [[ -n "${UPDATERS_JSON:-}" ]]; then
 		mkdir -p "$HOME_DIR/.config/archmaid"
 		printf '%s\n' "$UPDATERS_JSON" >"$HOME_DIR/.config/archmaid/updaters.json"
@@ -450,6 +455,24 @@ if want update-updaters; then
 	refuse "$UL" "FAIL" "update-updaters: a step failed"
 	need "$STATE_DIR/last-run.json" '"outcome": *"ok"' "update-updaters: the run is not ok"
 	echo "PASS: Update system ran yay -Syu with menu flags and pins, dropped the ticket, then flatpak, alpha and beta as the user (sudo by name: 126, /dev/tty: EBUSY)"
+fi
+
+if want update-updaters-dms; then
+	# dms-plugins (#334): the DMS plugins folder has a git plugin and a hand-made
+	# one. dms was asked for the git one only (`plugins update cavaVisualizer`),
+	# never with --all (the shim fails the tape on it) and never for wallPicker
+	# (the shim would fail it like the real dms: "repository does not exist"). The
+	# local plugin is one skipped row with its reason, and the run is not failed.
+	SEED_DMS_PLUGINS=1 REAL_RUN=1 run_tape update-updaters-dms ARCHMAID_UPDATERS=on SHIM_DMS_LOCAL=wallPicker
+	need "$SHIM_LOG" "^dms plugins update --help$" "update-updaters-dms: the Gate did not probe dms"
+	in_order "$SHIM_LOG" update-updaters-dms "^yay -Syu " "^sudo -k$" "^dms plugins update --help$" "^dms plugins update cavaVisualizer$"
+	refuse "$SHIM_LOG" "^dms plugins update (--all|-a|wallPicker)" "update-updaters-dms: dms was asked for --all or for the local plugin"
+	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-updaters-dms: no update.log"
+	need "$UL" "OK: DMS plugins \\(cavaVisualizer\\) updated" "update-updaters-dms: the git plugin is not in the log"
+	need "$UL" "SKIP: DMS plugins \\(wallPicker\\) updated.*a local plugin \\(not a git checkout\\), left alone" "update-updaters-dms: the local plugin's skipped row is not in the log"
+	refuse "$UL" "FAIL" "update-updaters-dms: a step failed"
+	need "$STATE_DIR/last-run.json" '"outcome": *"ok"' "update-updaters-dms: the run is not ok"
+	echo "PASS: dms was asked for the git plugin only; the hand-made one was one skipped row and no failure"
 fi
 
 if want update-updaters-fail; then

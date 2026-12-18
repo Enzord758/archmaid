@@ -199,6 +199,27 @@ is_sysupgrade() {
 }
 
 case "$name" in
+# dms (#334): only the plugin updater's three calls are known, and the old one
+# fails the tape. `plugins update --help` has the per-plugin usage line;
+# `plugins update <id>` updates one plugin (SHIM_DMS_LOCAL=a,b: those are
+# hand-made plugins, and the real dms fails them with "repository does not
+# exist"); `plugins update --all` (or -a) is what stopped at the first local
+# plugin in v1.1.0, so it fails the tape (97), as does anything else.
+dms)
+	if [[ "$*" == "plugins update --help" ]]; then
+		printf 'Update an installed DMS plugin using its ID.\n\nUsage:\n  dms plugins update [plugin-id] [flags]\n\nFlags:\n  -a, --all     Update all plugins\n'
+	elif [[ "${1:-}" == plugins && "${2:-}" == update && $# == 3 && "$3" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+		id="$3"
+		case ",${SHIM_DMS_LOCAL:-}," in
+		*",$id,"*)
+			echo "failed to update $id: failed to update plugin: repository does not exist"
+			exit 1 ;;
+		esac
+		printf 'Updating plugin: %s\nPlugin updated successfully: %s\n' "$id" "$id"
+	else
+		shim_fail 97 "dms $*: not a call the updater may make (the per-plugin 'plugins update <id>' only; --all stops at a local plugin)"
+	fi
+	;;
 timedatectl) printf 'NTP=yes\nNTPSynchronized=yes\n' ;;
 # System health's read-only questions: nothing to report. (pacman-conf gives
 # no mirror, busctl no drives, coredumpctl no crashes.)

@@ -12,7 +12,7 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 failed=()
 mkdir -p "$scratch/bin"
-for n in yay paru sudo rustup cargo-update flatpak; do ln -s "$shim" "$scratch/bin/$n"; done
+for n in yay paru sudo rustup cargo-update flatpak dms; do ln -s "$shim" "$scratch/bin/$n"; done
 # Nothing of an outer tape's SHIM_* may leak in.
 while IFS= read -r v; do unset "$v"; done < <(compgen -v SHIM_ || true)
 
@@ -181,8 +181,24 @@ PY
 	[[ $rc == 98 && $out == *'/dev/tty'* ]] || { echo "shim self-test: asks-tty: exit $rc: $out"; failed+=(asks-tty); }
 fi
 
+# dms (#334): the per-plugin form works, a hand-made plugin fails like the real
+# dms, and --all, -a, an option as an id and any other call fail the tape (97).
+run dms-help -- dms plugins update --help
+expect dms-help 0 'dms plugins update \[plugin-id\]'
+run dms-one -- dms plugins update cavaVisualizer
+expect dms-one 0 'Plugin updated successfully: cavaVisualizer'
+run dms-local SHIM_DMS_LOCAL=wallPicker,x -- dms plugins update wallPicker
+expect dms-local 1 'repository does not exist'
+run dms-local-other SHIM_DMS_LOCAL=wallPicker -- dms plugins update cava
+expect dms-local-other 0 'updated successfully: cava'
+for bad in "plugins update --all" "plugins update -a" "plugins update -x" "plugins update" "plugins update a b" "plugins update a/b" "plugins list"; do
+	# shellcheck disable=SC2086
+	n="dms-bad-${bad//[^a-z]/_}"; run "$n" -- dms $bad
+	expect "$n" 97 'SHIM_FAIL dms'
+done
+
 if ((${#failed[@]})); then
 	echo "FAIL: shim self-test: ${failed[*]}"
 	exit 1
 fi
-echo "ok: shim self-test (yay/paru/pacman -Syu menus, SHIM_UPDATERS, SHIM_OUT/EXIT, SHIM_ASKS)"
+echo "ok: shim self-test (yay/paru/pacman -Syu menus, SHIM_UPDATERS, SHIM_OUT/EXIT, SHIM_ASKS, dms)"
