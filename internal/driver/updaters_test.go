@@ -86,8 +86,8 @@ func TestUpdaterStepsThroughTheDriver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"OK: Oh My Zsh updated", "FAIL: Git repositories (/bad) updated", "OK: Git repositories (/good) updated",
-		"SKIP: DMS plugins checked", "OK: GitHub CLI extensions updated", "FAIL: hangs updated"} {
+	for _, want := range []string{"OK: Oh My Zsh updated", "FAIL: Git repositories (/bad) update failed", "OK: Git repositories (/good) updated",
+		"SKIP: DMS plugins checked", "OK: GitHub CLI extensions updated", "FAIL: hangs update failed"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("log lacks %q:\n%s", want, log)
 		}

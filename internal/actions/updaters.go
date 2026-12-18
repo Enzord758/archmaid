@@ -251,10 +251,11 @@ func skippedUpdater(s updaters.Spec, why string) steps.Step {
 // cmdStep is the Argv step of command i of n. A zero Timeout is the default
 // one: no updater runs unbounded.
 func cmdStep(s updaters.Spec, c updaters.Cmd, i, n int) steps.Step {
-	title, label := "Updating "+s.Title, s.Title+" updated"
+	title, label, fail := "Updating "+s.Title, s.Title+" updated", s.Title+" update failed"
 	if c.Label != "" {
 		title += " (" + c.Label + ")"
 		label = s.Title + " (" + c.Label + ") updated"
+		fail = s.Title + " (" + c.Label + ") update failed"
 	} else if n > 1 {
 		title += " (" + strconv.Itoa(i+1) + "/" + strconv.Itoa(n) + ")"
 	}
@@ -263,7 +264,7 @@ func cmdStep(s updaters.Spec, c updaters.Cmd, i, n int) steps.Step {
 		timeout = updaters.DefaultTimeout
 	}
 	return steps.Step{
-		ID: updaterStepID(s, i, n), Title: title + "…", LogLabel: label,
+		ID: updaterStepID(s, i, n), Title: title + "…", LogLabel: label, FailLabel: fail,
 		Argv: slices.Clone(c.Argv), Env: updaterEnv(c),
 		OKExit: slices.Clone(c.OKExit), Timeout: timeout,
 		Category: logstore.Update, AlwaysLog: true,

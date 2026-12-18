@@ -556,3 +556,15 @@ func TestGateProbeRunsAsAUserLevelProgram(t *testing.T) {
 		t.Errorf("default probe: exit %d, %q, %v", exit, out, err)
 	}
 }
+
+// #332: a failed updater was logged "FAIL: Failing updater updated": the
+// success label. The step carries a failure label of its own.
+func TestUpdaterCmdStepHasAFailureLabelThatIsNotTheSuccessOne(t *testing.T) {
+	for _, c := range []updaters.Cmd{{Argv: []string{"x"}}, {Argv: []string{"x"}, Label: "user"}} {
+		st := cmdStep(updaters.Spec{ID: "t", Title: "Tool"}, c, 0, 1)
+		if st.FailLabel == "" || st.FailLabel == st.LogLabel || strings.HasSuffix(st.FailedLabel(), " updated") ||
+			!strings.Contains(st.FailedLabel(), "Tool") || !strings.Contains(st.FailedLabel(), "failed") {
+			t.Errorf("label %q, failure label %q", st.LogLabel, st.FailedLabel())
+		}
+	}
+}

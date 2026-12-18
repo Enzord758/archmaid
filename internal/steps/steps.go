@@ -23,9 +23,13 @@ type Step struct {
 	// exists (see the Verb constants); empty for steps the helper doesn't run.
 	Verb string
 
-	Title    string   // shown in the checklist and spinner ("Cleaning package cache…")
-	LogLabel string   // written to the log ("Old package cache cleaned")
-	Argv     []string // the command line, e.g. {"sudo", "paccache", "-r"}
+	Title    string // shown in the checklist and spinner ("Cleaning package cache…")
+	LogLabel string // written to the log ("Old package cache cleaned")
+	// FailLabel, if set, is what the log's FAIL entry calls the step instead
+	// of LogLabel, which is worded for success ("Flatpak updated": "FAIL:
+	// Flatpak updated" read as if it had worked). The updater steps set it.
+	FailLabel string
+	Argv      []string // the command line, e.g. {"sudo", "paccache", "-r"}
 	// Env is what the step's child gets in its environment on top of
 	// what every child gets ("NAME=value" each; proc.Spec.ExtraEnv), never
 	// set in archmaid's own: a program's colour switch, so it colours its
@@ -158,6 +162,14 @@ type Env struct {
 	// was skipped or refused). A step that must not act after an earlier
 	// failure (the AUR "remember") checks it.
 	PriorOK bool
+}
+
+// FailedLabel is how the step's FAIL log entry reads: FailLabel, else LogLabel.
+func (s Step) FailedLabel() string {
+	if s.FailLabel != "" {
+		return s.FailLabel
+	}
+	return s.LogLabel
 }
 
 // LogCategory is s.Category, defaulting to logstore.Cleanup when unset.

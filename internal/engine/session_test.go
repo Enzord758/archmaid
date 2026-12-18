@@ -776,3 +776,15 @@ func TestSplitQuestion(t *testing.T) {
 		}
 	}
 }
+
+// A step's FailLabel, when it has one, is its FAIL entry's label (#332).
+func TestFailEntryUsesFailLabel(t *testing.T) {
+	st := child("c", "false")
+	st.LogLabel, st.FailLabel = "Tool updated", "Tool update failed"
+	h := newHarness(t, Options{}, queue("q", st))
+	h.start("q")
+	o := h.exit(errors.New("exit status 1"))
+	if got := event[LogWritten](t, o); got.Header != "FAIL: Tool update failed" {
+		t.Errorf("LogWritten = %+v", got)
+	}
+}

@@ -716,7 +716,7 @@ func (s *Session) logDone(o *Output, err error) {
 	r.out, r.childRun = nil, 0
 	switch {
 	case err != nil:
-		s.log(o, st.LogCategory(), "FAIL", st.LogLabel, body.String())
+		s.log(o, st.LogCategory(), "FAIL", st.FailedLabel(), body.String())
 	case s.opts.DryRun:
 		s.log(o, st.LogCategory(), "DRYRUN", st.LogLabel, body.String())
 	case st.AlwaysLog:
