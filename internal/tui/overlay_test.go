@@ -91,3 +91,24 @@ func TestAbortPopupFloatsOverRunningScreen(t *testing.T) {
 		t.Fatal("running step (background) not visible behind popup")
 	}
 }
+
+// TestAbortPopupWarnsOnRootStep (#342): the abort question of a root step
+// (NeedsPriv: pacman) says stopping can leave the database locked; a
+// user-level step's has no such line.
+func TestAbortPopupWarnsOnRootStep(t *testing.T) {
+	for _, root := range []bool{true, false} {
+		m := fixedModel()
+		m = update(m, tea.WindowSizeMsg{Width: 80, Height: 30})
+		m.screen = screenRunning
+		m.queue = []stepState{{step: steps.Step{Title: "updating", LogLabel: "u", NeedsPriv: root}, status: steps.Running}}
+		m.current = 0
+		m = update(m, key("ctrl+c"))
+		view := m.View()
+		if has := strings.Contains(view, "pacman is still working"); has != root {
+			t.Errorf("NeedsPriv %v: warning shown %v\n%s", root, has, view)
+		}
+		if !strings.Contains(view, "Abort the running step?") {
+			t.Errorf("NeedsPriv %v: the question is gone", root)
+		}
+	}
+}

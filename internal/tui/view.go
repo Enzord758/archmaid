@@ -198,12 +198,17 @@ func (m model) runNoteView() string {
 }
 
 func (m model) viewAbortConfirm() string {
-	title := ""
+	title, warn := "", ""
 	if m.current >= 0 && m.current < len(m.queue) {
 		title = m.queue[m.current].step.Title
+		if st := m.queue[m.current]; st.step.NeedsPriv && st.status == steps.Running {
+			// A root step: stopping pacman mid-transaction can leave the
+			// database locked or a package half-installed (#342).
+			warn = "\n" + noteStyle.Width(48).Render("pacman is still working. Stopping now can leave the package database locked or a package half-installed.")
+		}
 	}
 	body := stepFailStyle.Render("⚠ Abort the running step?") + "\n" +
-		statusStyle.Render(title) + "\n\n" +
+		statusStyle.Render(title) + warn + "\n\n" +
 		yesNoButtons(m.confirmYes) + "\n\n" +
 		hintStyle.Render("y abort · n resume · ←/→ then enter")
 	return popupBox.Render(body)
