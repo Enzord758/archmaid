@@ -556,7 +556,7 @@ nothing to say, a notice, each dry or not, after a run: the status line
 says how that action ended, no "Finished" and no lines of the run before;
 `TestStatusTextWhileDiscovering` is skipped, a known bug: the previous
 run's "Finished: completed" shows until the queue starts) and
-`TestSudoStepIsOnlyTopgrade` (`overview/privtag_test.go`).
+`TestSudoStepsAreOnlyUpdateAndYayCache` (`overview/privtag_test.go`).
 `TestGUISmallWindow` accepts a heading in no
 scrolled window at all (`scrolled=-1`: the wide orphans dialog's heading
 is in its top bar).

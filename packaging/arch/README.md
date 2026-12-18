@@ -76,7 +76,7 @@ is optional and plain JSON; every key is optional:
   "enabled": [],
   "git_repos": ["~/dotfiles"],
   "custom": [
-    {"id": "go-tools", "title": "Go tools", "argv": ["gup", "update"], "timeout": "20m"}
+    {"id": "my-tool", "title": "My tool", "argv": ["my-tool", "update"], "timeout": "20m"}
   ]
 }
 ```

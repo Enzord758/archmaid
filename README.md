@@ -129,6 +129,9 @@ have something to update. They run after the system update, as you:
 | `pnpm-global` | `pnpm update --global`, with the same rule for `pnpm root --global` | `pnpm` |
 | `tmux-tpm` | `<tpm>/bin/update_plugins all` | `tmux` and tpm in `$TMUX_PLUGIN_MANAGER_PATH/tpm`, `~/.config/tmux/plugins/tpm` or `~/.tmux/plugins/tpm`, and a `~/.tmux.conf` or `tmux/tmux.conf` that mentions tpm |
 | `vscode`, `vscode-insiders`, `vscodium`, `vscodium-insiders` | `code`, `code-insiders`, `codium` or `codium-insiders` `--update-extensions` (no window opens) | the editor, version 1.86 or newer |
+| `gh-skills` | `gh skill update --all` (never asks; no installed skills is a clean exit) | `gh` with the `skill` command (gh 2.90 or newer) |
+| `lensfun` | `lensfun-update-data`, as you: it stores the database in `~/.local/share/lensfun/updates`, not in `/var/lib`. "No newer database" (exit 1) counts as success | `lensfun-update-data` |
+| `go-tools` | `gup update`. **Off by default**: it rebuilds every binary `go install` put in `$GOBIN` (up to 30 minutes). Switch it on in Settings or with `enabled` | `gup` on your `PATH` (`go` alone is not enough) |
 
 Tools found only through a folder your shell adds to `PATH` (`~/.cargo/bin`,
 `~/.local/bin`) are found when archmaid itself was started with that `PATH`;
@@ -156,9 +159,9 @@ can also write by hand. All keys are optional:
   "git_repos": ["~/dotfiles", "/home/me/src/tools"],
   "custom": [
     {
-      "id": "go-tools",
-      "title": "Go tools",
-      "argv": ["gup", "update"],
+      "id": "my-tool",
+      "title": "My tool",
+      "argv": ["my-tool", "update"],
       "timeout": "20m"
     },
     {
