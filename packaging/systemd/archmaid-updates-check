@@ -111,15 +111,18 @@ esac
 
 # The AUR helper (see the header): updaters.json's "aur_helper" when it is paru
 # or yay and installed, else the first installed of paru, yay. Read with sed
-# only (no new dependency): the first `"aur_helper": "<paru|yay>"` pair; any
-# other value, no key, no file or a file that is not JSON read as "unset".
+# only (no new dependency): the LAST `"aur_helper": "<string>"` pair (a
+# duplicate key: the last wins, as in archmaid's own JSON reader), used only
+# when the string is exactly paru or yay; any other value, no key, no file or a
+# file that is not JSON read as "unset". The value is never run or expanded:
+# only the two fixed names reach /usr/bin/$want.
 helper=""
 cfgdir="$HOME/.config"
 case "${XDG_CONFIG_HOME:-}" in /*) cfgdir="$XDG_CONFIG_HOME" ;; esac
 want=""
 f="$cfgdir/archmaid/updaters.json"
 if [ -r "$f" ]; then
-	want="$(sed -n 's/.*"aur_helper"[[:space:]]*:[[:space:]]*"\(paru\|yay\)".*/\1/p' "$f" 2>/dev/null | sed -n 1p)" || want=""
+	want="$(sed -n 's/.*"aur_helper"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$f" 2>/dev/null | sed -n '$p')" || want=""
 fi
 case "$want" in
 paru | yay) [ -x "/usr/bin/$want" ] && helper="$want" ;;
