@@ -4,8 +4,8 @@ The archmaid app: a [Bubble Tea](https://github.com/charmbracelet/bubbletea) TUI
 for Arch maintenance — `btop`/`wiremix`-style, an event loop that redraws as
 state changes, rather than a scripted sequence of prompts.
 
-All twelve menu entries are implemented (the ten actions, Exit included, and
-the TUI's own System health and Held updates), with a `--dryrun` mode to exercise it
+All twelve menu entries are implemented (the nine actions, Exit included, and
+the TUI's own System health, Held updates and Updaters), with a `--dryrun` mode to exercise it
 safely end to end. It grew out of a gum bash script (now retired); the sections
 below explain the design that replaced it.
 
@@ -39,7 +39,7 @@ straight over via `lipgloss`).
 - **A cascade-aware orphan-removal confirm** — `pacman -Rns` recursively drops
   a removed package's own now-unneeded dependencies (`-s`), so the real removal
   count can run well past the direct orphan list. Full Cleanup looks for
-  orphans in a read-only in-process step after topgrade (`findOrphans` in
+  orphans in a read-only in-process step after the update (`findOrphans` in
   `internal/actions`: `pacman -Qdtq`, then a `pacman -Rs --print` preview), which
   inserts the removal step right behind itself only when it finds any; the
   confirm shows both counts when they differ, instead of only the direct
@@ -77,8 +77,8 @@ straight over via `lipgloss`).
   and not on the AUR at all (locally built `-debug` companions are ignored). It
   makes archmaid's only network call, never changes the system, and results
   also land in the `AUR audit` log category. A dry run reads the snapshot but
-  doesn't advance it. **Full Cleanup and Run topgrade run it as their first
-  step**, directly in front of topgrade: a high-severity finding puts a
+  doesn't advance it. **Full Cleanup and Update system run it as their first
+  step**, directly in front of the update: a high-severity finding puts a
   confirm naming the package(s) in front of the update (defaults to No;
   declining skips only the update, and in Full Cleanup the rest of the
   cleanup runs). A maintainer change or added co-maintainer is only
@@ -89,12 +89,19 @@ straight over via `lipgloss`).
   `~/.config/yay/init.lua` (holds back AUR upgrades pushed to in the last 72h,
   logged to `~/.local/state/yay/cooldown.log`; `YAY_NO_COOLDOWN=1` bypasses it).
   That hook lives in the dotfiles, not in this repo — archmaid's Full Cleanup
-  runs the AUR helper unattended via topgrade, so the hold has to be helper-side
+  runs the AUR helper unattended (`yay -Syu --noconfirm`), so the hold has to be helper-side
   (that hook is yay's; paru has none, and its AUR updates all count as eligible).
 - **System health** (`health.go`) lists `internal/health`'s eleven checks (look rows first, then System, Packages, Hardware; `?` for unknown, greyed when ignored). They run in a command off the UI loop (`healthRun`, a seam) with a spinner; only the newest run's result is taken. `c` copies the row's command through OSC 52 and prints it, `o` prints the link (no browser is ever started), `i`/`u` ignore and undo through `health.IgnoreStore` (left alone under `--dryrun`), `r` re-runs.
 - **Held updates** (`held.go`) shows `internal/held`: the cooldown-held AUR updates (only while `updates-cache.json` is under 24 h old) and the packages the AUR audit holds. It prints `<helper> -S <package>` for the user to run after reviewing the PKGBUILD, and never installs anything itself.
-- **Edit topgrade config** hands the terminal to `$EDITOR` via `tea.ExecProcess`,
-  creating `~/.config/topgrade.toml` with defaults first.
+- **Updaters** (`updaters_screen.go`) lists the updaters that run after the system
+  update (`internal/updaters`: Flatpak user and system, Oh My Zsh, DMS plugins, git
+  repositories, GitHub CLI extensions, plus the custom entries of
+  `~/.config/archmaid/updaters.json`): one row per detected updater by category with
+  a switch (space), a risk tag and "asks polkit" where the tool asks polkit itself,
+  a collapsed "Not installed" group with the reason, the git repositories (add by
+  typed path, `x` removes), `r` to rescan and `s` to save. Custom entries are
+  read only here. A config that can't be read is shown as the error it is and
+  nothing is written over it.
 - **Abortable steps** — ctrl+c while a step runs opens a confirmation; confirming
   sends the child SIGINT (sudo relays it to the real command) and returns to the
   menu, rather than quitting. A child that ignores SIGINT is force-killed
@@ -110,8 +117,8 @@ straight over via `lipgloss`).
 - **Category-split, mostly-failures logging** (`log.go`): each run gets its own
   timestamped directory, `~/.local/state/archmaid/<YYYYMMDD-HHMM>/` (a
   user-writable dir — no root/system setup), holding one file per category —
-  `topgrade.log`, `orphans.log`, `cleanup.log` (the default bucket for
-  everything else). Ordinary steps only log on failure; topgrade, the AUR
+  `update.log` (older runs: `topgrade.log`), `orphans.log`, `cleanup.log` (the default bucket for
+  everything else). Ordinary steps only log on failure; the update, the AUR
   audit, and steps that remove or overwrite something (orphan removal,
   cache/temp/log wipes, service disabling, downloads/repair cleanup) log their
   outcome even on success, and a `SKIP` entry when declined, so
@@ -196,7 +203,7 @@ See [`docs/TESTING.md`](../../docs/TESTING.md) for the full test plan and how to
 
 Logs live in `~/.local/state/archmaid/` — a user-writable dir, so there's no
 install-time or root setup. One timestamped directory per run, holding
-`topgrade.log` / `orphans.log` / `cleanup.log` (failures only, plus any
+`update.log` (`topgrade.log` in runs from before 1.1.0) / `orphans.log` / `cleanup.log` (failures only, plus any
 destructive step's outcome even on success) and `audit.log` (every AUR audit), and a single reused `dryrun/`
 directory for `--dryrun` runs. Only the newest 5 run directories are kept
 (the current one included); the oldest goes when a real run writes its first
