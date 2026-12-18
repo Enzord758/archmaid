@@ -74,7 +74,7 @@ func logs() *logstore.Store {
 		if logStarted.IsZero() {
 			logStarted = logNow()
 		}
-		theLogStore = logstore.New(logstore.Options{Dir: logDir, DryRun: dryRun, Now: runClock(logStarted), KeepRuns: logKeepRuns})
+		theLogStore = logstore.New(logstore.Options{Dir: logDir, DryRun: dryRun, Fresh: true, Now: runClock(logStarted), KeepRuns: logKeepRuns})
 		theLogKey = key
 	}
 	return theLogStore

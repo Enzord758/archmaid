@@ -549,9 +549,9 @@ func (d *Driver) command(c engine.Command) bool {
 	o, ok := d.call(func() engine.Output {
 		switch c := c.(type) {
 		case engine.Start:
-			return s.Start(c.Action)
+			return d.newRun(func() engine.Output { return s.Start(c.Action) })
 		case engine.StartPackages:
-			return s.StartPackages(c.Req)
+			return d.newRun(func() engine.Output { return s.StartPackages(c.Req) })
 		case engine.Confirm:
 			return s.Confirm(c.Prompt, c.Yes)
 		case engine.SubmitPassword:
@@ -569,6 +569,21 @@ func (d *Driver) command(c engine.Command) bool {
 		d.apply(o)
 	}
 	return ok
+}
+
+// newRun runs start, a Session's Start or StartPackages, and when the
+// Session accepted it moves Log to a new run directory before the Output's
+// effects (the run's first log entries) are carried out: every run gets a
+// folder of its own, however many runs the Driver's Session sees (#340). A
+// Start the Session ignored (busy, an unknown id, the front end's own
+// entries) leaves the run directory alone: View log still reads the last run.
+func (d *Driver) newRun(start func() engine.Output) engine.Output {
+	n := d.s.Started()
+	o := start()
+	if d.s.Started() > n {
+		d.cfg.Log.NewRun()
+	}
+	return o
 }
 
 // handle feeds the Session one Input (an askpass request verified first),

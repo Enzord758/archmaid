@@ -80,6 +80,7 @@ func (s *Session) StartPackages(req steps.PkgRequest) Output {
 		return Output{}
 	}
 	s.run = &run{action: actions.IDPackages, started: s.now(), cur: -1, pkgReq: req}
+	s.runs++
 	var o Output
 	s.run.discoverSeq = s.seq()
 	s.setPhase(&o, PhaseDiscovering, "Checking the packages…")

@@ -320,3 +320,40 @@ func TestAuditPrefetchCancelled(t *testing.T) {
 		})
 	}
 }
+
+// TestRunsInOneMinuteHaveTheirOwnFolders (#340): a clock that never moves
+// puts every run in one minute. Runs on fresh Drivers (the window's way) and
+// two runs on one Driver (a Driver outlives a run when nothing replaces it)
+// each get their own run directory and their own update.log.
+func TestRunsInOneMinuteHaveTheirOwnFolders(t *testing.T) {
+	shimUpdate(t)
+	at := time.Date(2026, 12, 18, 15, 50, 20, 0, time.Local)
+	w := Start(fakes(t, Config{NoAskpass: true, Now: func() time.Time { return at }}))
+	defer w.Close()
+	root := w.cfg.StateDir
+	base := w.Options()
+
+	for range 2 {
+		if out := runOn(t, w, base, actions.IDUpdate); out != engine.OutcomeCompleted {
+			t.Fatalf("outcome %v", out)
+		}
+	}
+	d := w.New(base)
+	defer d.Close()
+	for range 2 {
+		if out := runAction(t, d, actions.IDUpdate, nil); out != engine.OutcomeCompleted {
+			t.Fatalf("outcome %v on the shared Driver", out)
+		}
+	}
+	st := at.Format("20060102-1504")
+	want := []string{st, st + "-02", st + "-03", st + "-04"}
+	if got := runDirs(t, root); !slices.Equal(got, want) {
+		t.Fatalf("run dirs %q, want %q", got, want)
+	}
+	for _, name := range want {
+		b, err := os.ReadFile(filepath.Join(root, name, "update.log"))
+		if err != nil || strings.Count(string(b), "yay shim: updating") != 1 {
+			t.Errorf("%s/update.log = %q (%v), want exactly one run's output", name, b, err)
+		}
+	}
+}

@@ -102,3 +102,32 @@ func TestLogRunDirIsStableAcrossRebuilds(t *testing.T) {
 		t.Fatalf("entry stamped with the run's start:\n%s", log)
 	}
 }
+
+// TestTwoTUIProcessesInOneMinuteHaveTwoFolders (#340): the TUI's store is
+// Fresh, so a second archmaid started in the minute another one already
+// logged in does not append to that run's update.log.
+func TestTwoTUIProcessesInOneMinuteHaveTwoFolders(t *testing.T) {
+	logMu.Lock()
+	oldStarted, oldStore, oldNow := logStarted, theLogStore, logNow
+	logNow = func() time.Time { return time.Date(2026, 12, 18, 15, 50, 0, 0, time.UTC) }
+	logMu.Unlock()
+	t.Cleanup(func() {
+		logMu.Lock()
+		logStarted, theLogStore, logNow = oldStarted, oldStore, oldNow
+		logMu.Unlock()
+	})
+	useLogDir(t, t.TempDir())
+	var got []string
+	for range 2 { // a process each: the package-level state starts empty
+		logMu.Lock()
+		logStarted, theLogStore = time.Time{}, nil
+		logMu.Unlock()
+		if err := logs().Append(logCategoryUpdate, "OK", "x", ""); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, runDirName())
+	}
+	if got[0] != "20261218-1550" || got[1] != "20261218-1550-02" {
+		t.Fatalf("run dirs %q, want the stamp then its -02", got)
+	}
+}

@@ -42,7 +42,6 @@ import (
 	"context"
 	"os"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/Enzord758/archmaid/internal/actions"
@@ -315,19 +314,7 @@ func (w *Wiring) store(dry bool) *logstore.Store {
 	if now == nil {
 		now = time.Now
 	}
-	return logstore.New(logstore.Options{Dir: w.cfg.StateDir, DryRun: dry, Fresh: true, Now: runClock(now()), KeepRuns: logstore.KeepRuns})
-}
-
-// runClock is time.Now, except for its first call, which names the run
-// directory (logstore.Options.Now): that one is start.
-func runClock(start time.Time) func() time.Time {
-	var named atomic.Bool
-	return func() time.Time {
-		if named.CompareAndSwap(false, true) {
-			return start
-		}
-		return time.Now()
-	}
+	return logstore.New(logstore.Options{Dir: w.cfg.StateDir, DryRun: dry, Fresh: true, Stamp: now, KeepRuns: logstore.KeepRuns})
 }
 
 // KeepPreview is the gate sheet's side-effect-free preview of the kept

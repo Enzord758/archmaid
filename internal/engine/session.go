@@ -125,6 +125,7 @@ type Session struct {
 	lastSeq    uint64
 	phase      Phase
 	run        *run // the action in progress; nil when idle
+	runs       int  // how many Starts were accepted (Started)
 }
 
 // New returns an idle Session.
@@ -148,6 +149,7 @@ func (s *Session) Start(action string) Output {
 		return Output{} // the front end's own entries (view log, …)
 	}
 	s.run = &run{action: a.ID, started: s.now(), cur: -1, recordCat: a.Record}
+	s.runs++
 	var o Output
 	if a.Discover != nil {
 		s.run.discoverSeq = s.seq()
@@ -158,6 +160,12 @@ func (s *Session) Start(action string) Output {
 	s.plan(&o, a.Steps(s.env), a.Gate)
 	return o
 }
+
+// Started is how many Starts and StartPackages the Session has accepted,
+// even those that ended in the same call (a declined gate, nothing to do).
+// A caller that sees it grow across a call knows a new run began in it. Call
+// it from the goroutine that drives the Session.
+func (s *Session) Started() int { return s.runs }
 
 // Confirm answers the open NeedsConfirm (or OutputReport: yes accepts its
 // audit findings, no dismisses it) with id.
