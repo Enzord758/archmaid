@@ -44,13 +44,13 @@ func newAskpassClient(t *testing.T, prompt string, peer privilege.Peer) *askpass
 	return c
 }
 
-// sendReq hands r to the Driver's askpass reader, or fails after 5 s.
+// sendReq hands r to the Driver's askpass reader, or fails after eventWait.
 func sendReq(t *testing.T, reqs chan<- *privilege.Request, r *privilege.Request) {
 	t.Helper()
 	select {
 	case reqs <- r:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Driver took no askpass request")
+	case <-time.After(eventWait):
+		stuck(t, "the Driver took no askpass request")
 	}
 }
 

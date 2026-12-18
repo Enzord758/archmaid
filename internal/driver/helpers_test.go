@@ -139,14 +139,31 @@ func noLeak(t *testing.T) {
 	})
 }
 
+// eventWait is how long a test waits for something the Driver does on
+// its own (an event, a prompt, an askpass answer). It is a bound on a hang,
+// not a pace: a passing run takes milliseconds, so a long one costs nothing,
+// while the 5 and 10 s it was (#345) were overrun once, in the gate's
+// whole-module -race run (one test binary per package, all in parallel),
+// where a fork of the su shim or a Driver goroutine can be starved for
+// seconds. A real hang still fails in one eventWait, with every goroutine's
+// stack in the message to say what it waited on.
+const eventWait = 30 * time.Second
+
+// stuck fails t for a wait that ran out, with the goroutines' stacks.
+func stuck(t *testing.T, what string) {
+	t.Helper()
+	buf := make([]byte, 1<<18)
+	t.Fatalf("%s for %v; goroutines:\n%s", what, eventWait, buf[:runtime.Stack(buf, true)])
+}
+
 // next is the Driver's next event; ok false once Events is closed.
 func (r *rig) next() (engine.Event, bool) {
 	r.t.Helper()
 	select {
 	case ev, ok := <-r.d.Events():
 		return ev, ok
-	case <-time.After(10 * time.Second):
-		r.t.Fatal("no event for 10 s")
+	case <-time.After(eventWait):
+		stuck(r.t, "no event")
 		return nil, false
 	}
 }

@@ -150,14 +150,14 @@ func (k *keepRig) prompt() engine.NeedsPassword {
 	}
 }
 
-// got is what the client was sent, or fails after 5 s.
+// got is what the client was sent, or fails after eventWait.
 func got(t *testing.T, c *askpassClient) string {
 	t.Helper()
 	select {
 	case line := <-c.got:
 		return line
-	case <-time.After(5 * time.Second):
-		t.Fatal("the askpass client got no answer")
+	case <-time.After(eventWait):
+		stuck(t, "the askpass client got no answer")
 		return ""
 	}
 }
@@ -306,7 +306,7 @@ func TestKeepBeforeSudoHasIt(t *testing.T) {
 	sendReq(t, k.reqs, privtest.NewRequest(server, "[sudo] password for me:", privilege.Peer{Pid: helperPid, UID: ourUID, Start: k.start + 20}))
 	p := k.prompt()
 	k.d.Send(engine.SubmitPassword{Prompt: p.ID, Password: "good"})
-	_ = client.SetDeadline(time.Now().Add(10 * time.Second))
+	_ = client.SetDeadline(time.Now().Add(eventWait))
 	read := func(n int) string {
 		t.Helper()
 		b := make([]byte, n)
@@ -399,7 +399,7 @@ func TestKeepWipedAtEveryEnd(t *testing.T) {
 			case "killnow":
 				k.d.KillNow()
 			case "cap":
-				deadline := time.Now().Add(5 * time.Second)
+				deadline := time.Now().Add(eventWait)
 				for k.d.keep.Has() && time.Now().Before(deadline) {
 					time.Sleep(10 * time.Millisecond)
 				}
@@ -508,14 +508,14 @@ func agentHelper(agent chan<- AgentPrompt, prompts chan<- *fakePrompt, want stri
 	}
 }
 
-// nextPrompt is the next helper step's polkit prompt, or fails after 10 s.
+// nextPrompt is the next helper step's polkit prompt, or fails after eventWait.
 func nextPrompt(t *testing.T, prompts <-chan *fakePrompt) *fakePrompt {
 	t.Helper()
 	select {
 	case p := <-prompts:
 		return p
-	case <-time.After(10 * time.Second):
-		t.Fatal("no helper step asked polkit within 10 s")
+	case <-time.After(eventWait):
+		stuck(t, "no helper step asked polkit")
 		return nil
 	}
 }
