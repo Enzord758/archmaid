@@ -37,18 +37,34 @@ If you have an old number, this is its new name:
 
 ## [Unreleased]
 
+**topgrade is gone.** archmaid updates the system itself now, and runs the other updaters on your machine (Flatpak, Oh My Zsh, DMS plugins, git repositories, GitHub CLI extensions and your own commands) as you, after one root drop. You can uninstall the `topgrade` package: archmaid no longer runs it, reads its config or needs it (see "Moving from topgrade" below).
+
 ### Added
 
-- Update system and Full Cleanup run the user's updaters after the system update: Flatpak (user and system), Oh My Zsh, DMS plugins, git repositories, GitHub CLI extensions and custom entries from `~/.config/archmaid/updaters.json`. They run as the user, after one `sudo -k` drops root, and only when the system update was OK; a failing one does not stop the next; a broken `updaters.json` is a visible skipped step. The TUI's new Updaters screen switches them on and off, lists the git repositories to pull and rescans the machine (#327).
-- `aur_helper` ("paru" or "yay") in `updaters.json` picks the AUR helper; the update-check script reads it too (#327).
+- **Update system replaces Run topgrade** (#324). The menu entry, the GUI's Updates card button, the confirm ("Update the system (repo and AUR packages)?") and the logs say "Update system". It runs `yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false`, or `paru -Syu --noconfirm --skipreview --noupgrademenu`, or `sudo pacman -Syu --noconfirm` when no AUR helper is installed, with `--color always` for the output pane. The menu-closing flags matter: a step has no one to answer a question, so a menu left open would be a hang. It starts with the same AUR audit as Full Cleanup (a flagged maintainer change still gates it, and declining skips only the update). Its log is `update.log`; the action id in `last-run.json` is `update` (`topgrade` is still read, for old records and callers). `TestUpdateArgvPerHelper`, the `update-updaters` e2e tapes, whose yay shim fails a tape on a missing menu flag.
+- **Updaters: what runs after the system update** (#323, #327). Update system and Full Cleanup now run, as you, every updater that is installed and switched on: `flatpak-user` (`flatpak update --user -y`), `flatpak-system` (`flatpak update --system -y`, which asks polkit itself; in the TUI only while archmaid holds the terminal, so a password prompt can never land on it), `oh-my-zsh` (`zsh ~/.oh-my-zsh/tools/upgrade.sh`), `dms-plugins` (`dms plugins update --all`), `git-repos` (`git pull --ff-only --recurse-submodules` for each repository you list, never asking for credentials) and `gh-extensions` (`gh extension upgrade --all`), plus your own `custom` entries. archmaid finds them by checking that files exist, so nothing is started to look, and again at every run, so a tool you installed a minute ago is found. Each is a step with its own output, exit code and timeout (10 minutes unless the entry says more); a failed or hung one fails only its own row and the next still runs; with no working system update (failed, declined, skipped) none runs. A broken `updaters.json` becomes one skipped row that names the error, never a guess. `TestUpdatersRunAfterTheUpdateInBothQueues`, `TestUpdaterGate`, `TestUpdatersConfigError`.
+- **`~/.config/archmaid/updaters.json`** (#327): `disabled` and `enabled` (updater ids), `git_repos` (absolute or `~/` paths), `custom` (`id`, `argv`, and optionally `title`, `detect_bin`, `timeout`; never a shell string, never `sudo`, `su`, `pkexec`, `doas` or `run0`) and `aur_helper`. Unknown keys or bad values refuse the whole file. The format and an example are in the README ("Updaters"). `TestConfigRefusals`, `TestLoadErrors`.
+- **The updaters list, in the TUI and the GUI** (#327, #328). The TUI has an "Updaters" screen and the GUI Settings → Updaters: what was found by category, each with a switch, a risk tag and "asks polkit" where the tool asks polkit itself; a collapsed "Not installed" group with the reason; the git repositories to pull (add, remove); custom entries shown read only; a banner when `updaters.json` is malformed, over which nothing is written. The switches save the file. `TestUpdatersToggleSavesBothKinds`, `TestGUIUpdaters`, `TestGUIUpdatersMalformed`.
+- **`aur_helper` in `updaters.json`** (#327) picks the AUR helper, `"paru"` or `"yay"` (left out: the first one installed, paru first). It used to be read from `topgrade.toml`. The update, Full Cleanup's AUR cache step, the run report and the updates-check script behind the widget all use the same choice. `TestAURHelperValidate`.
 
 ### Changed
 
-- The AUR helper's system update pins its programs (`--sudo`, `--pacman`, `--makepkg`, `--git`, `--gpg`) to `/usr/bin` and the sudo wrapper (#326, #327).
+- **The privilege boundary: root is for the system update only** (#326, #327). Every root step of a run goes first (the update, the cleanup steps, hyprpm), then archmaid drops root access (`sudo -k`, and in the GUI the kept password is wiped), and only then do the updaters run, with no `SUDO_ASKPASS`, no sudo wrapper and a directory of refusing `sudo`, `su`, `doas`, `pkexec` and `run0` first on their `PATH`. A run that ends early drops it too. `TestTicketDropBoundary`, the `update-updaters` e2e tape (a `sudo` started by name from an updater exits 126).
+- **The update's programs are pinned** (#326). `yay` and `paru` get `--sudo`, `--sudoflags -A`, `--pacman`, `--config`, `--makepkg`, `--git` and `--gpg` on the command line (and `--pacman-conf` for paru), so a config file or an `init.lua` cannot swap the sudo, pacman, makepkg, git or gpg they run. `TestHelperPins`.
+- **The yay and paru config guard reads what matters now** (#325). It checks yay 13's own key names (`sudo_bin`, `sudo_flags`, `pacman_bin`, …, which the old pattern never matched), more of paru's (`Makepkg`, `Git`, `Gpg`, `SudoLoop = args`, `PreBuildCommand`, …) and Lua code that starts a program; a non-default value still turns the GUI's kept password off for that run. `topgrade.toml` is no longer read.
+- **Logs and the widget** (#324). Runs of Update system are logged as "Update" (`update.log`); the old `topgrade.log` of earlier runs still opens, listed as "Topgrade (old runs)". The widget's last-run line reads "Update system" for new runs and keeps "Update system (topgrade)" for an old `last-run.json`.
 
 ### Removed
 
-- topgrade is no longer used or read by the core: its config no longer picks the AUR helper (#327).
+- **topgrade** (#324, #325, #327). No code runs it, reads `~/.config/topgrade.toml` or writes it: the TUI's "Edit topgrade config" entry, the GUI's Settings card for it, the `--no-ask-retry` and `TOPGRADE_SKIP_BRKC_NOTIFY` handling and the topgrade entry in the PKGBUILD's optional dependencies are gone.
+
+### Moving from topgrade
+
+- archmaid ignores your `~/.config/topgrade.toml`; it is not read, changed or removed. If nothing else uses topgrade you can uninstall the package and delete the file.
+- What topgrade did for Arch is now the system update (`yay`/`paru -Syu`, or `sudo pacman -Syu`) and the six updaters above. Anything else you had it run (cargo, pip, npm, vim plugins, your own commands) is not run any more unless you add it as a `custom` entry of `updaters.json`.
+- `[misc] disable`, `[git] repos`, `[linux] arch_package_manager` and the rest of the file have no effect. Your repositories go in `git_repos`, the helper in `aur_helper`, anything you disabled in `disabled`.
+
+<!-- #329 (Dev 3): the lead adds its one line here, under Changed or a new Fixed. -->
 
 ## [1.0.3] - 2026-12-08
 
