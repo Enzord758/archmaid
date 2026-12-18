@@ -120,6 +120,10 @@ have something to update. They run after the system update, as you:
 | `dms-plugins` | `dms plugins update <id>` once for each plugin in `~/.config/DankMaterialShell/plugins` that is a git checkout or has a `.meta` (a hand-made plugin is one skipped row, left alone: `--all` would stop at it) | `dms` with the per-plugin form, and at least one such plugin |
 | `git-repos` | `git -C <repo> pull --ff-only --recurse-submodules` for each repository you list (never asks for credentials) | `git`, repositories in `git_repos` |
 | `gh-extensions` | `gh extension upgrade --all` | `gh` and an extensions folder |
+| `npm-global` | `npm update --location=global`, only when the global npm directory (`npm root -g`) is yours and not under `/usr`; on Arch the default prefix is `/usr`, so it is **skipped with the reason** ("set a user prefix: `npm config set prefix ~/.local`"), never run with sudo | `npm` |
+| `pnpm-global` | `pnpm update --global`, with the same rule for `pnpm root --global` | `pnpm` |
+| `tmux-tpm` | `<tpm>/bin/update_plugins all` | `tmux` and tpm in `$TMUX_PLUGIN_MANAGER_PATH/tpm`, `~/.config/tmux/plugins/tpm` or `~/.tmux/plugins/tpm` |
+| `vscode`, `vscode-insiders`, `vscodium`, `vscodium-insiders` | `code`, `code-insiders`, `codium` or `codium-insiders` `--update-extensions` (no window opens) | the editor, version 1.86 or newer |
 
 archmaid looks at the machine (it only checks that files exist; it starts
 nothing) every time a run is built, so a tool you installed a minute ago is

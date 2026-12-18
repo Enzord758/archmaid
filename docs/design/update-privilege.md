@@ -538,3 +538,145 @@ result. Everything goes through `vm.sh`.
 13. **paru/yay build with sudo.** One AUR package whose `build()` runs
     `sudo -n true`: the dialog names the build chain, not the kept password
     (unchanged behaviour, `TestKeepOnlyTheUpdateHelper`).
+
+# Round 4 (#336): the editor, JavaScript and terminal updaters (v1.2.0)
+
+`npm-global`, `pnpm-global`, `tmux-tpm`, `vscode`, `vscode-insiders`,
+`vscodium`, `vscodium-insiders` (`internal/updaters/registry_editors.go`).
+All Root None, none `SudoByName`, all built by `Sudo.UserCommand` behind the
+ticket drop like every updater; their argv and Gate argv pass
+`rootlauncher.Find` and `Config.Validate` (`TestEditorUpdatersTable`). Sources
+read through `gh api`, nothing run: npm/cli (`workspaces/config/lib/index.js`,
+`lib/commands/{prefix,root}.js`), pnpm.io (`cli/update.md`, `cli/root.md`),
+tmux-plugins/tpm (`bin/update_plugins`, `scripts/update_plugin.sh`,
+`scripts/helpers/*`), microsoft/vscode (`resources/linux/bin/code.sh`,
+`src/vs/code/node/cli.ts`, `src/vs/platform/environment/node/argv.ts`),
+topgrade v18.0.0 `node.rs`, `tmux.rs`.
+
+## What the new Gate does
+
+`Gate.Check` (additive field in `updaters.go`) judges the probe's stdout after
+`Pred`. npm and pnpm probe `npm root -g` and `pnpm root --global`
+(the directory the update writes in; `-g` for npm because topgrade's
+`--location` needs npm >= 8.11) and `globalDirCheck` decides:
+
+1. the last stdout line must be an absolute path;
+2. **resolve first, stat second**: the nearest existing parent of the path (npm
+   makes `lib/node_modules` on the first install) goes through
+   `filepath.EvalSymlinks`, and the resolved path is what is stat'ed. A symlink
+   in `$HOME` to `/usr/lib/node_modules` is therefore judged as the root-owned
+   directory it is (`TestGlobalDirCheck`, real symlink to `/usr/lib` in
+   `TestGlobalDirCheckRealOwner`); a dangling link is "cannot be checked", not
+   a reason to look at its parent;
+3. skip when the resolved path is `/usr` or under it, whoever owns it;
+4. skip when its owner is not the effective uid ("owned by root" / "another
+   user"), or it is not a directory with the owner's write bit.
+
+A skip is a `Result.Skip` with the fix in it: "global npm dir /usr/lib/node_modules
+is under /usr, root's; set a user prefix (npm config set prefix ~/.local) to let
+archmaid update it". On Arch the default prefix is `/usr`, so this is the usual
+result and the expected one. No path in this code starts sudo; topgrade's
+`use_sudo` has no equivalent. Tape `update-editors-npm-root` (npm's root says
+`/usr/lib/node_modules`: skipped with the reason, `npm update` never called,
+and it fails when the check is removed); `update-editors-npm-user` (a prefix
+in the scratch home: the update runs, `sudo` by name exits 126).
+
+## Findings
+
+| # | Area | Finding |
+|---|---|---|
+| 1 | npm config can redirect the prefix | npm reads the prefix from the command line, `NPM_CONFIG_PREFIX`/`npm_config_prefix`, `~/.npmrc` and the builtin `<prefix>/etc/npmrc`; **a project `.npmrc` cannot set it** (`@npmcli/config` logs "prefix cannot be changed from project config", index.js:749). The Gate probe and the update run in the same cwd with the same user env (`UserEnv`, #329) and the same files, so they agree unless a process of the user's own edits `~/.npmrc` or the env between them (seconds apart). That is the user; it is not a path to root (see residual 2). The argv is not pinned with `--prefix` because the value is only known at run time and `Cmd` is data |
+| 2 | symlink tricks | resolved before stat (above). A swap after the Gate (the directory replaced by a symlink to a root-owned one) makes npm write through it as the user: EACCES, a failed row |
+| 3 | `code --update-extensions` stays headless | `shouldSpawnCliProcess` (`cli.ts`) lists `update-extensions`, so the launcher script `bin/code` runs `ELECTRON_RUN_AS_NODE=1 <electron> cli.js "$@"`: a Node process, no window, no display, no attach to a running instance (it works on the extensions folder). Arch's `code` (Code - OSS) and the AUR's `visual-studio-code-bin` both install `/usr/bin/code` from the same `code.sh` (`@@APPNAME@@` is the binary name, `code`; VSCodium's is `codium`), and the flag is in the shared `argv.ts:133` |
+| 4 | `VSCODE_IPC_HOOK_CLI` | `code.sh` hands the call to a VS Code terminal's `remote-cli` when that variable is set (archmaid started from inside VS Code's terminal). The Cmd sets it empty (`VSCODE_IPC_HOOK_CLI=`, last value wins) so the plain CLI runs. The Gate's `--version` probe cannot set it; with the hook the version may come from the remote CLI or fail, and the entry is skipped with the reason, never run wrongly |
+| 5 | tpm and no tmux server | `bin/update_plugins` says tmux "does not need to be started": every helper calls `tmux start-server \; show-environment -g TMUX_PLUGIN_MANAGER_PATH`, which starts a server, **reads the user's `tmux.conf`** (that is where tpm sets the variable) and lets the server exit when it has no session. So no Gate for a running server is needed. It exits 1 with "Tmux Plugin Manager not configured in tmux.conf" when tpm is not loaded by the config. The script sets `GIT_TERMINAL_PROMPT=0` for its own git calls; the Cmd sets it too |
+| 6 | argv is a script path | `tmux-tpm`'s argv[0] is `<tpm>/bin/update_plugins`, found by stat in three places (`$TMUX_PLUGIN_MANAGER_PATH` only when absolute). `Build` returns nothing when it is gone, so `updaters.Binaries()` (the traps and shims) never lists a path; `tmux` is a Detect binary, trapped and shimmed |
+| 7 | traps and shims | `npm`, `pnpm`, `code`, `code-insiders`, `codium`, `codium-insiders` and `tmux` are in `updaters.Binaries()`, so `testenv` traps them (`TestEveryUpdaterBinaryTrapped`), and `UPDATER_SHIMS` has them (`TestE2EUpdaterShimsMatchRegistry`) |
+
+## Residuals (written down, not fixed)
+
+1. **Lifecycle scripts run as the user.** `npm update -g` runs updated
+   packages' `preinstall`/`install`/`postinstall` scripts, and `pnpm update -g`
+   its allowed build scripts, as the user, under the deny dir, with no ticket:
+   exactly what the user's own `npm update -g` does. A malicious package that
+   gets published can run code as the user; it cannot reach root (residual 1
+   of Round 3 applies: a password prompt, never silent root). Mitigation left
+   to the user: `ignore-scripts=true` in `~/.npmrc`, pnpm's `onlyBuiltDependencies`.
+2. **Gate then run is not atomic.** The prefix is judged at probe time. A
+   redirect between the probe and the update (an edit of `~/.npmrc`, a swapped
+   symlink, `NPM_CONFIG_PREFIX` in a different env) can only move the update to
+   a directory the user can write, or to one it cannot (a failed row); it cannot
+   write a root-owned directory as root, because nothing here is root. The
+   check explains and prevents a pointless failed run; the boundary is the
+   drop, as everywhere.
+3. **The probes themselves are npm and pnpm runs.** `npm root -g` starts
+   `node` and reads the user's npm config, plugins aside; it runs behind the
+   drop with the user env like the updaters. An unusual `.npmrc` entry
+   (`script-shell`, a registry) in archmaid's cwd takes effect in the probe and
+   the update alike. Same trust as running `npm` there.
+4. **Owner and mode are not the whole story.** ACLs, a read-only mount or
+   immutable bit are not looked at: such a directory passes the Gate and the
+   update fails with EACCES/EROFS (one failed row). Group- or world-writable
+   user directories pass too (they are the user's).
+5. **tpm runs the user's tmux config and plugin code.** `tmux start-server`
+   executes `run-shell` lines and plugins' scripts from `tmux.conf`, and each
+   plugin update is `git pull` plus `git submodule update` in the plugin's
+   folder, which runs the repository's config and hooks as the user (residual 4
+   of Round 3, git-repos). A `tmux.conf` that starts a session leaves a
+   detached tmux server running after the step ends: not stopped by archmaid.
+6. **Extension updates are third-party code.** `--update-extensions` installs
+   new versions of the user's extensions from the marketplace (Arch's Code - OSS
+   build uses whatever gallery its `product.json` names); they run only when
+   the editor is next started, at the user's rights, as an update from the
+   editor's own UI would. Whether Code - OSS exits non-zero when the gallery is
+   not configured is not verified (VM item 4).
+7. **Version gate is textual.** `--version`'s first line must start with
+   `MAJOR.MINOR`; a wrapper or fork that prints something else is skipped with
+   "did not print a version". The `-insiders` builds share the numbering.
+
+## VM checklist, for Dev 5
+
+Reset the VM first (`run.sh --reset`); everything through `vm.sh`. The VM
+has no AUR helper work to do here: Update system is the entry point; the
+updaters run after the drop. Install `npm`, `pnpm`, `tmux`, `git`, `code` (the
+repo `code` package) with `pacman -S`; `yay` for the AUR `visual-studio-code-bin`
+and `vscodium-bin` if wanted.
+
+1. **npm on Arch's default prefix.** `npm root -g` prints `/usr/lib/node_modules`.
+   Update system (TUI): the row "npm global packages" is **skipped** with the
+   `set a user prefix (npm config set prefix ~/.local)` reason, `npm update` is
+   not in the log, no password dialog, run outcome ok. Same in the GUI.
+2. **npm in a user prefix.** `npm config set prefix ~/.local`, `npm i -g cowsay`,
+   then `npm i -g cowsay@1.5.0` (an older version), Update system: the row runs
+   `npm update --location=global`, `cowsay` is newer, `update.log` starts the
+   entry with `$ npm update --location=global`; `sudo -n true` afterwards still
+   fails. A postinstall package that runs `sudo -n true` by name fails with the
+   deny message (126).
+3. **npm symlink.** `ln -s /usr/lib/node_modules ~/.local/lib/node_modules`
+   (with the user prefix set): the row is skipped, "under /usr, root's ... (resolved: /usr/lib/node_modules)".
+4. **code.** With the repo `code` installed and an extension installed with an
+   old version (`code --install-extension <id>@<old>`), run Update system from a
+   shell **and** from the desktop launcher (GUI): the row runs
+   `code --update-extensions`, **no window opens**, it exits, the extension is
+   newer. Run it also from VS Code's integrated terminal (`VSCODE_IPC_HOOK_CLI`
+   set): same result. Note the exit status when the marketplace is not
+   reachable (offline VM): a failed row with output, not a hang (the Timeout is
+   10 minutes). Check `code --version`'s first line (must be a bare
+   `1.xx.y`).
+5. **codium / code-insiders.** Only if installed: the same, and that
+   `visual-studio-code-bin` (AUR) and the repo `code` are never both listed
+   (one `code` binary).
+6. **pnpm.** `pnpm setup`, `pnpm add -g cowsay@1.5.0`, Update system: the row
+   runs `pnpm update --global`. Without `PNPM_HOME` (a fresh VM): the row is
+   skipped with `"pnpm root --global" failed (exit 1)` (the pnpm message is in
+   the log): confirm the wording is understandable.
+7. **tpm.** `git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm`,
+   a `~/.tmux.conf` with `set -g @plugin 'tmux-plugins/tpm'`, one more plugin
+   line and `run '~/.tmux/plugins/tpm/tpm'`, `tmux` once and `prefix + I`, quit
+   tmux. Update system with **no tmux running**: the row runs
+   `~/.tmux/plugins/tpm/bin/update_plugins all`, exits 0 and prints
+   `update success`. Check `pgrep tmux` afterwards: nothing left over. With a
+   `tmux.conf` that has `new-session -d` expect a detached server left behind
+   (residual 5).
+8. **Nothing asks.** In every item above, no password popup, no text on the
+   terminal under the TUI, and `sudo -n true` fails after the run.
