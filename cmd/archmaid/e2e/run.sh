@@ -133,6 +133,13 @@ run_tape() {
 	if [[ -n "${SEED_DMS_PLUGINS:-}" ]]; then
 		mkdir -p "$HOME_DIR/.config/DankMaterialShell/plugins/cavaVisualizer/.git" "$HOME_DIR/.config/DankMaterialShell/plugins/wallPicker"
 	fi
+	# SEED_TPM=1: tmux plugin manager's script in ~/.tmux/plugins/tpm, which
+	# only logs its argv to the shim log (the real one would run git).
+	if [[ -n "${SEED_TPM:-}" ]]; then
+		mkdir -p "$HOME_DIR/.tmux/plugins/tpm/bin"
+		printf '#!/bin/sh\necho "TPM_RAN $*" >>"$SHIM_LOG"\n' >"$HOME_DIR/.tmux/plugins/tpm/bin/update_plugins"
+		chmod +x "$HOME_DIR/.tmux/plugins/tpm/bin/update_plugins"
+	fi
 	if [[ -n "${UPDATERS_JSON:-}" ]]; then
 		mkdir -p "$HOME_DIR/.config/archmaid"
 		printf '%s\n' "$UPDATERS_JSON" >"$HOME_DIR/.config/archmaid/updaters.json"
@@ -522,6 +529,58 @@ if want update-updaters-dryrun; then
 	need "$DL" "would run: beta-up two --flag$" "update-updaters-dryrun: beta's argv is not listed"
 	refuse "$SHIM_LOG" "^(alpha-up|beta-up|flatpak update|yay -Syu)" "update-updaters-dryrun: a dry run started an updater or the update"
 	echo "PASS: the dry run listed every updater's argv and started none"
+fi
+
+if want update-editors-npm-root; then
+	# npm's global root is /usr/lib/node_modules (root-owned, the Arch default):
+	# the Gate asks `npm root -g` and SKIPS with the reason; `npm update` is
+	# never started, and nothing asks for sudo.
+	UPDATERS_JSON='{"disabled":["dms-plugins"]}' REAL_RUN=1 run_tape update-editors-npm-root ARCHMAID_UPDATERS=on \
+		SHIM_UPDATERS=npm SHIM_OUT_npm=/usr/lib/node_modules
+	in_order "$SHIM_LOG" update-editors-npm-root "^yay -Syu " "^sudo -k$" "^npm root -g$"
+	refuse "$SHIM_LOG" "^npm update" "update-editors-npm-root: npm update ran in a root-owned global directory"
+	need "$TXT" "npm global packages" "update-editors-npm-root: npm is not in the run"
+	need "$TXT" "skipped: global npm dir /usr/lib/node_modules is under /usr" "update-editors-npm-root: the skip has no reason"
+	need "$STATE_DIR/last-run.json" '"outcome": *"ok"' "update-editors-npm-root: a skipped updater made the run fail"
+	echo "PASS: npm in a root-owned prefix is skipped with its reason, npm update never ran"
+fi
+
+if want update-editors-npm-user; then
+	# The same run with a prefix in the user's own home: the Gate passes and
+	# `npm update --location=global` runs, after the ticket was dropped.
+	root="$SCRATCH_ROOT/update-editors-npm-user/home/.local/lib/node_modules"
+	UPDATERS_JSON='{"disabled":["dms-plugins"]}' REAL_RUN=1 run_tape update-editors-npm-user ARCHMAID_UPDATERS=on \
+		SHIM_UPDATERS=npm SHIM_OUT_npm="$root" SHIM_SUDO_BY_NAME=npm
+	in_order "$SHIM_LOG" update-editors-npm-user "^yay -Syu " "^sudo -k$" "^npm root -g$" "^npm update --location=global$"
+	need "$SHIM_LOG" "^SUDO_BY_NAME npm 126$" "update-editors-npm-user: sudo by name in npm's run did not exit 126"
+	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-editors-npm-user: no update.log"
+	need "$UL" "npm global packages updated" "update-editors-npm-user: npm is not in the log"
+	refuse "$UL" "FAIL" "update-editors-npm-user: a step failed"
+	echo "PASS: npm with a user-owned prefix ran npm update --location=global as the user (sudo by name: 126)"
+fi
+
+if want update-editors-code; then
+	# code reports 1.90.1: the version Gate passes and `code --update-extensions`
+	# runs. codium is on PATH too (a shim) but prints no version: skipped.
+	UPDATERS_JSON='{"disabled":["dms-plugins"]}' REAL_RUN=1 run_tape update-editors-code ARCHMAID_UPDATERS=on \
+		SHIM_UPDATERS=code SHIM_OUT_code=1.90.1 SHIM_ASKS=code
+	in_order "$SHIM_LOG" update-editors-code "^yay -Syu " "^sudo -k$" "^code --version$" "^code --update-extensions$"
+	refuse "$SHIM_LOG" "^codium --update-extensions" "update-editors-code: codium ran without a version"
+	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-editors-code: no update.log"
+	need "$UL" "Visual Studio Code extensions updated" "update-editors-code: code is not in the log"
+	refuse "$UL" "FAIL" "update-editors-code: a step failed"
+	echo "PASS: code --update-extensions ran after its version Gate; an editor with no version was skipped"
+fi
+
+if want update-editors-tpm; then
+	# tpm's script (seeded under ~/.tmux/plugins/tpm) runs with its absolute
+	# path and "all"; tmux itself is only detected.
+	UPDATERS_JSON='{"disabled":["dms-plugins"]}' SEED_TPM=1 REAL_RUN=1 run_tape update-editors-tpm ARCHMAID_UPDATERS=on
+	in_order "$SHIM_LOG" update-editors-tpm "^yay -Syu " "^sudo -k$" "^TPM_RAN all$"
+	UL="$(update_log)"; [[ -n "$UL" ]] || fail "update-editors-tpm: no update.log"
+	need "$UL" "tmux plugins \\(tpm\\) updated" "update-editors-tpm: tpm is not in the log"
+	need "$UL" "\\$ $HOME_DIR/.tmux/plugins/tpm/bin/update_plugins all" "update-editors-tpm: the log lacks the script's argv"
+	echo "PASS: tpm's update_plugins all ran by its absolute path"
 fi
 
 if want update-yay-menu-check; then
