@@ -385,8 +385,14 @@ func (d *Driver) userCommand(argv []string) (proc.Spec, error) {
 // dropTicket drops the sudo ticket (Deps.DropTicket); an error is reported.
 // A shutdown does not cancel it: the ticket must go however the run ended
 // (privilege.DropTicket bounds it itself). With Deps.Detach (the GUI) the
-// default `sudo -k` runs in a session of its own, like every step child: with
-// the GUI's controlling terminal it would be sudo on a terminal.
+// default `sudo -k` runs in a session of its own, like every step child: the
+// GUI process may have a controlling terminal (it was started from a shell),
+// and its children must never reach one. That is also the right key: the GUI
+// does no priming of its own (engine.AuthPolkit: no `sudo -v`, no keep-alive),
+// so the only ticket it can hold is one a step's own sudo made (`sudo -A
+// pacman -Syu` with no AUR helper), made without a terminal and so keyed on
+// its parent pid, this process; a terminal-less `sudo -k` from here matches
+// that record (sudo timestamp.c: ts_init_key, ts_match_record) and disables it.
 func (d *Driver) dropTicket(ctx context.Context) {
 	ctx = context.WithoutCancel(ctx)
 	drop := d.cfg.DropTicket

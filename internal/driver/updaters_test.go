@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -214,14 +215,18 @@ func TestUserLevelRootLauncherFails(t *testing.T) {
 	}
 }
 
-// TestDetachedTicketDrop: the GUI's `sudo -k` runs in a session of its own
-// (no controlling terminal: tty_nr 0 in /proc), with no SUDO_ASKPASS, and a
-// shutdown (a cancelled context) does not stop it.
-func TestDetachedTicketDrop(t *testing.T) {
+// TestGUITicketDropIsADetachedChildOfTheGUI: the GUI's `sudo -k` is a direct
+// child of the GUI process (the parent pid its only possible ticket is keyed
+// on: a step's own sudo, which has no terminal; sudo's timestamp.c matches a
+// ppid record on parent pid and start time, not on the session), in a session
+// of its own with no controlling terminal (so it can never reach the GUI's
+// terminal), with no SUDO_ASKPASS, and a shutdown (a cancelled context) does
+// not stop it. It runs once: the GUI makes no ticket of its own to drop twice.
+func TestGUITicketDropIsADetachedChildOfTheGUI(t *testing.T) {
 	dir := t.TempDir()
-	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + dir + "/args\n" +
-		"p=') '; read -r s </proc/$$/stat; set -- ${s##*\"$p\"}; echo \"$5\" >> " + dir + "/ttynr\n" +
-		"echo \"[$SUDO_ASKPASS]\" >> " + dir + "/askpass\n"
+	script := "#!/bin/sh\n" +
+		"a=\"$*\"; p=') '; read -r s </proc/$$/stat; set -- ${s##*\"$p\"}\n" +
+		"echo \"args=$a ppid=$PPID sid=$4 tty=$5 askpass=[$SUDO_ASKPASS]\" >> " + dir + "/calls\n"
 	if err := os.WriteFile(filepath.Join(dir, "sudo"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -231,11 +236,24 @@ func TestDetachedTicketDrop(t *testing.T) {
 	cancel()
 	d := &Driver{cfg: Deps{Priv: privilege.Sudo{}, Detach: true}}
 	d.dropTicket(ctx)
-	for file, want := range map[string]string{"args": "-k", "ttynr": "0", "askpass": "[]"} {
-		b, err := os.ReadFile(filepath.Join(dir, file))
-		if err != nil || strings.TrimSpace(string(b)) != want {
-			t.Errorf("%s = %q (err %v), want %q", file, b, err, want)
-		}
+	b, err := os.ReadFile(filepath.Join(dir, "calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(calls) != 1 {
+		t.Fatalf("sudo ran %d times, want once:\n%s", len(calls), b)
+	}
+	st, err := os.ReadFile("/proc/self/stat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := strings.Fields(string(st[strings.LastIndex(string(st), ") ")+2:]))
+	sid, _ := strconv.Atoi(f[3]) // state ppid pgrp session
+	c := calls[0]
+	if !strings.HasPrefix(c, "args=-k ppid="+strconv.Itoa(os.Getpid())+" ") || !strings.HasSuffix(c, "askpass=[]") ||
+		!strings.Contains(c, " tty=0 ") || strings.Contains(c, " sid="+strconv.Itoa(sid)+" ") {
+		t.Errorf("want `-k`, a direct child of this process, in a session of its own, no terminal, no askpass: %q", c)
 	}
 }
 
