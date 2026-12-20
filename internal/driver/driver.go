@@ -68,9 +68,9 @@ type Deps struct {
 	Log *logstore.Store
 
 	// KillGrace is how long a stopped child gets between SIGINT and
-	// SIGKILL; WaitDelay bounds reading its pipe after it exits
-	// (proc.Options). Zero means 5 s and 2 s, the TUI's. A dry run is each
-	// step's own (StartStep's Env), not set here.
+	// SIGKILL (its sudos 3 × as long first, proc.Options.SudoGrace); WaitDelay
+	// bounds reading its pipe after it exits. Zero means 5 s and 2 s, the
+	// TUI's. A dry run is each step's own (StartStep's Env), not set here.
 	KillGrace, WaitDelay time.Duration
 	// Detach starts every step's child in a session of its own, without a
 	// controlling terminal, and stops it with its process group
@@ -378,8 +378,8 @@ func (d *Driver) Send(c engine.Command) bool {
 // Aborted is closed once Close (or a Session panic) has begun the
 // teardown and, for a Close, aborted the run: its last-run record is
 // written (WriteLastRun runs on the loop, to completion), while stopping
-// the children may still take up to KillGrace. A front end that must exit
-// at once can wait for it so the record isn't lost.
+// the children may still take up to 4 × KillGrace (proc's SudoGrace +
+// KillGrace). A front end that must exit at once can wait for it.
 func (d *Driver) Aborted() <-chan struct{} { return d.aborted }
 
 // KillNow SIGKILLs, at once and with no grace, the process group of every
@@ -768,7 +768,7 @@ func (d *Driver) teardown(asked bool) {
 	d.setKeepAlive(false)
 	d.wg.Wait()
 	// A detached child's group outlives the child until its Stop has
-	// SIGKILLed what is left of it, at most KillGrace after the Stop.
+	// SIGKILLed what is left of it, at most 4 × KillGrace after the Stop.
 	for _, c := range d.stopped {
 		<-c.GroupStopped()
 	}

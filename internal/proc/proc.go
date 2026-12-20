@@ -252,6 +252,11 @@ type Options struct {
 	// KillGrace is how long a stopped child gets to honour SIGINT before
 	// it is SIGKILLed (see Child.Stop).
 	KillGrace time.Duration
+	// SudoGrace is how long Stop waits for the sudos in a stopped child's
+	// tree to end after their SIGINT (pacman finishing the package it is
+	// on), before the child itself gets its SIGINT (stopsudo.go). Zero
+	// means three times KillGrace: 15 s with the Driver's 5 s.
+	SudoGrace time.Duration
 	// Detach starts the child in a session of its own, with no controlling
 	// terminal (detachAttr), and makes Stop signal its whole process group.
 	// Its stdin is /dev/null, as every child's. Only the GUI sets it: a GUI
@@ -292,14 +297,18 @@ type Child struct {
 	// process. Zero if it couldn't be read.
 	Start uint64
 
-	p     *os.Process
-	grace time.Duration
+	p         *os.Process
+	grace     time.Duration
+	sudoGrace time.Duration
+	// stop makes Stop's wind-down run once: a second Stop (the Driver's
+	// Close after an Abort) must not SIGINT the child while its sudo is
+	// still being waited for.
+	stop sync.Once
 	// group: the child leads a process group of its own (Options.Detach),
-	// which Stop signals as a whole. escalate starts the group's SIGKILL
-	// timer once; groupGone is closed when it is done (GroupStopped).
-	// killed is closed by KillGroup: the timer need not run out.
+	// which Stop signals as a whole. groupGone is closed when Stop's
+	// wind-down is done (GroupStopped). killed is closed by KillGroup: the
+	// waits need not run out.
 	group     bool
-	escalate  sync.Once
 	groupGone chan struct{}
 	killOnce  sync.Once
 	killed    chan struct{}
@@ -392,7 +401,10 @@ func (r Runner) Start(spec Spec, ch chan<- Msg, quit <-chan struct{}) *Child {
 		go func() { send(Msg{Done: true, Err: err}) }()
 		return nil
 	}
-	c := &Child{Pid: cmd.Process.Pid, p: cmd.Process, grace: r.opts.KillGrace, reaped: make(chan struct{})}
+	c := &Child{Pid: cmd.Process.Pid, p: cmd.Process, grace: r.opts.KillGrace, sudoGrace: r.opts.SudoGrace, reaped: make(chan struct{})}
+	if c.sudoGrace <= 0 {
+		c.sudoGrace = 3 * c.grace
+	}
 	if r.opts.Detach {
 		c.group, c.groupGone, c.killed = true, make(chan struct{}), make(chan struct{})
 	}
@@ -441,10 +453,17 @@ func (r Runner) Start(spec Spec, ch chan<- Msg, quit <-chan struct{}) *Child {
 }
 
 // Stop asks the child to stop with SIGINT, like a terminal's ctrl+c, so tools
-// such as pacman exit cleanly (sudo relays it to the command it runs), and
-// SIGKILLs it if it is still there after the Runner's KillGrace. It returns at
-// once. A nil Child, or one with no process behind it, is a no-op. Stopping
-// does not release Start's goroutines; closing its quit does.
+// such as pacman exit cleanly, and SIGKILLs it if it is still there after the
+// Runner's KillGrace. It returns at once; only the first call does anything.
+// A nil Child, or one with no process behind it, is a no-op. Stopping does
+// not release Start's goroutines; closing its quit does.
+//
+// A sudo in the child's tree (the child itself, or the sudo yay runs
+// pacman under) gets the SIGINT first, and the child only once those sudos
+// are gone, or SudoGrace later: sudo relays the SIGINT to pacman, which
+// unlocks its database, while a SIGINT to yay would have SIGKILLed sudo
+// and left the lock behind (stopsudo.go, #352). With no sudo in the tree
+// the child gets its SIGINT at once.
 //
 // A detached child (Options.Detach) is stopped with its whole process
 // group, as a terminal's ctrl+c stops its foreground job: SIGINT to the
@@ -454,18 +473,35 @@ func (c *Child) Stop() {
 	if c == nil || c.p == nil {
 		return
 	}
+	c.stop.Do(func() {
+		sudos := interruptSudos(c.Pid)
+		if len(sudos) == 0 {
+			c.interrupt()
+		}
+		go func() {
+			if c.group {
+				defer close(c.groupGone)
+			}
+			if len(sudos) > 0 {
+				awaitExit(sudos, c.sudoGrace, c.killed)
+				c.interrupt()
+			}
+			if c.group {
+				c.escalateGroup()
+				return
+			}
+			escalateKill(c.p, c.grace, c.reaped)
+		}()
+	})
+}
+
+// interrupt sends the child SIGINT, or its whole group for a detached one.
+func (c *Child) interrupt() {
 	if c.group {
 		c.signalGroup(syscall.SIGINT)
-		c.escalate.Do(func() {
-			go func() {
-				defer close(c.groupGone)
-				c.escalateGroup()
-			}()
-		})
 		return
 	}
-	_ = c.p.Signal(os.Interrupt)
-	go escalateKill(c.p, c.grace, c.reaped)
+	_ = c.p.Signal(os.Interrupt) // a no-op once reaped
 }
 
 // GroupStopped is closed once a Stop of a detached child has run its

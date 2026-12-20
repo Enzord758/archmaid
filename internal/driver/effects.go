@@ -52,7 +52,7 @@ func (d *Driver) effect(e engine.Effect) {
 		d.startStep(e)
 	case engine.Stop:
 		if c := d.children[e.Seq]; c != nil {
-			d.stopChild(c) // SIGINT, SIGKILL after KillGrace; its pump reaps it
+			d.stopChild(c) // SIGINT (its sudos first), SIGKILL after the graces; its pump reaps it
 		}
 		d.release(e.Seq, nil) // plain context.Canceled: an abort
 	case engine.RunHook:
