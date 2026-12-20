@@ -148,6 +148,15 @@ func TestDriverDepsAreTheTerminalOnes(t *testing.T) {
 	if d.Detach || d.Pty || d.TermCols != nil {
 		t.Error("a terminal front end's children share its session and keep their pipes")
 	}
+	// No kept password (the GUI's one-per-run, driver/keep.go): sudo's own
+	// ticket is the TUI's only memory of the password. Faillock nil is the
+	// Driver's own reader.
+	if d.KeepPassword || d.Faillock != nil {
+		t.Errorf("KeepPassword %v, Faillock set %v: a terminal front end keeps no password", d.KeepPassword, d.Faillock != nil)
+	}
+	if _, ok := d.Priv.(privilege.Sudo); !ok {
+		t.Errorf("Priv is a %T, want privilege.Sudo", d.Priv)
+	}
 	if d.KillGrace != 5*time.Second || d.WaitDelay != 2*time.Second {
 		t.Errorf("KillGrace %v, WaitDelay %v", d.KillGrace, d.WaitDelay)
 	}

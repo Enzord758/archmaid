@@ -145,8 +145,13 @@ func (h *Host) Settings() Settings {
 
 // Configure replaces the fixed settings: --dryrun and --downloads' folder
 // ("" for none), the way the TUI's Configure does. Call it before anything
-// else, on main's goroutine. It has no effect on a Host built with Live.
+// else, on main's goroutine. A Host built with Live takes its settings from
+// Live only, so Configure on one panics: a dry run asked for there would
+// otherwise be a real run (#348).
 func (h *Host) Configure(dry bool, downloads string) {
+	if h.opts.Live != nil {
+		panic("termhost: Configure on a Host built with Live: set the settings Live returns")
+	}
 	h.opts.Settings.DryRun, h.opts.Settings.Downloads = dry, downloads
 }
 

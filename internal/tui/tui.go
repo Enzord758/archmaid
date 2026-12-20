@@ -51,9 +51,12 @@ func ActionEnv() actions.Env { return actionEnv() }
 // EngineOptions is how main builds the TUI's Session. GateAfterAuth: the
 // password popup cannot show a gated action's question, so Update system and
 // Full Cleanup ask their confirm after the password as they do with a cached
-// sudo ticket (#332).
+// sudo ticket (#332). dryRun is the Session's dry-run flag, whatever the
+// package's settings say (#348: main passes the --dryrun it gave Configure).
 func EngineOptions(dryRun bool, env actions.Env) engine.Options {
-	return host.EngineOptions(env)
+	o := host.EngineOptions(env)
+	o.DryRun = dryRun
+	return o
 }
 
 // StartAskpass starts the session's askpass Server and wires its wrapper

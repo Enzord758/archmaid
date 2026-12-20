@@ -140,10 +140,10 @@ rule("internal/driver/driver.go", r"Driver.handle|Driver.loop", "A", "a Session 
 rule("internal/driver/", r"", "A", "a hung-up agent, a closed Askpass/Agent channel, a Driver stopped with children, prefetches and asks open, a failing last-run write, an agent whose kept password fails or can't be handed on, a requester with no exe", "internal/driver/*_test.go")
 # ---- internal/tui
 rule("internal/termhost/askpass.go", r"StartAskpass", "E", "os.Executable fails only without /proc", "", rec="keep-exempt")
-rule("internal/termhost/terminal.go", r"HoldTerminal", "E", "ttyguard.Hold reports an error only when TIOCGEXCL/TIOCEXCL fails on a terminal that just answered TCGETS; a closed or non-terminal stdin is a Guard that does nothing, no error", "", lo=60, hi=66, rec="keep-exempt")
+rule("internal/termhost/terminal.go", r"HoldTerminal", "E", "ttyguard.Hold reports an error only when TIOCGEXCL/TIOCEXCL fails on a terminal that just answered TCGETS; a closed or non-terminal stdin is a Guard that does nothing, no error", "", lo=24, hi=27, rec="keep-exempt")
 rule("internal/termhost/terminal.go", r"HoldTerminal", "E", "Release of the guard fails only if the fd was closed concurrently", "", rec="keep-exempt")
 rule("internal/termhost/exit.go", r"DisableCoreDumps", "E", "prctl(PR_SET_DUMPABLE) on our own process doesn't fail", "", rec="keep-exempt")
-rule("internal/tui/tui.go", r"DropSudoTicket", "A", "privilege.DropTicket failing (sudo shim)", "internal/tui/tui_test.go")
+rule("internal/termhost/exit.go", r"DropSudoTicket", "A", "privilege.DropTicket failing (sudo shim)", "internal/tui/edges_wp3_test.go")
 rule("internal/tui/view.go", r"model.viewOf", "E", "safe fallback: renderScreen/baseScreen name every screen", "", rec="keep-exempt")
 rule("internal/tui/tasks.go", r"^<package>$", "B", "the default execProcess hands the terminal to the editor: a pty tape with EDITOR set to a script (the unit tests swap the seam)", "cmd/archmaid/e2e/run.sh")
 rule("internal/tui/tasks.go", r"handedTerminal", "B", "the terminal handover to a real editor: a pty tape with EDITOR set to a script", "cmd/archmaid/e2e/run.sh")
@@ -221,7 +221,7 @@ def classify(b):
 # Security code: a change to these (a test, a seam, a removal) is Dev 3's to review.
 SEC_PREFIX = ("cmd/archmaid-helper/", "internal/privilege/", "internal/helperclient/", "internal/ttyguard/",
               "gui/internal/polkitagent/", "gui/internal/realdriver/", "internal/downloads/",
-              "internal/driver/keep.go", "internal/engine/askpass.go", "internal/termhost/askpass.go")
+              "internal/driver/keep.go", "internal/engine/askpass.go", "internal/termhost/", "internal/tui/askpass.go")
 
 def is_sec(f):
     return f.startswith(SEC_PREFIX)
