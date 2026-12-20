@@ -2,7 +2,7 @@
 
 All notable changes to archmaid are recorded here, in the style of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each bullet ends with
-the commit or issue that made the change; the ranges are `5585358..v0.1.0-beta` (554 commits, tip 4fdc62b) `v0.1.0-beta..v0.1.1-beta` (31 commits, tip 3af0f37 before the release notes), `v0.1.1-beta..v0.1.2-beta`, `v0.1.2-beta..v0.2.0-beta` (9 commits, tip 508bf63 before the release notes) `v0.2.0-beta..v0.2.1-beta` (33 commits, tip ae47482 before the release notes), `v0.2.1-beta..v0.3.0-beta` (6 commits, tip 3952cc5 before the release notes), `v0.3.0-beta..v0.3.1-beta` and `v0.3.1-beta..v0.4.0-beta` (10 commits besides the release notes, tip ae61e00), `v0.4.0-beta..v0.4.1-beta`, `v0.4.1-beta..v0.5.0-beta`, `v0.5.0-beta..v0.5.1-beta`, `v0.5.1-beta..v0.5.2-beta`, `v0.5.2-beta..v0.6.0-beta`, `v0.6.0-beta..v0.6.1-beta`, `v0.6.1-beta..v0.7.0-beta`, `v0.7.0-beta..v0.7.1-beta`, `v0.7.1-beta..v0.8.0-beta`, `v0.8.0-beta..v0.8.1-beta`, `v0.8.1-beta..v1.0.0`, `v1.0.0..v1.0.1`, `v1.0.1..v1.0.2`, `v1.0.2..v1.0.3`, `v1.0.3..v1.1.0`, `v1.1.0..v1.2.0` and `v1.2.0..v1.3.0`.
+the commit or issue that made the change; the ranges are `5585358..v0.1.0-beta` (554 commits, tip 4fdc62b) `v0.1.0-beta..v0.1.1-beta` (31 commits, tip 3af0f37 before the release notes), `v0.1.1-beta..v0.1.2-beta`, `v0.1.2-beta..v0.2.0-beta` (9 commits, tip 508bf63 before the release notes) `v0.2.0-beta..v0.2.1-beta` (33 commits, tip ae47482 before the release notes), `v0.2.1-beta..v0.3.0-beta` (6 commits, tip 3952cc5 before the release notes), `v0.3.0-beta..v0.3.1-beta` and `v0.3.1-beta..v0.4.0-beta` (10 commits besides the release notes, tip ae61e00), `v0.4.0-beta..v0.4.1-beta`, `v0.4.1-beta..v0.5.0-beta`, `v0.5.0-beta..v0.5.1-beta`, `v0.5.1-beta..v0.5.2-beta`, `v0.5.2-beta..v0.6.0-beta`, `v0.6.0-beta..v0.6.1-beta`, `v0.6.1-beta..v0.7.0-beta`, `v0.7.0-beta..v0.7.1-beta`, `v0.7.1-beta..v0.8.0-beta`, `v0.8.0-beta..v0.8.1-beta`, `v0.8.1-beta..v1.0.0`, `v1.0.0..v1.0.1`, `v1.0.1..v1.0.2`, `v1.0.2..v1.0.3`, `v1.0.3..v1.1.0`, `v1.1.0..v1.2.0`, `v1.2.0..v1.3.0` and `v1.3.0..v1.4.0`.
 
 ## Versions
 
@@ -34,6 +34,37 @@ If you have an old number, this is its new name:
 | 0.7.1-beta | 2.7.0 |
 | 0.8.0-beta | 2.7.1 |
 | 0.8.1-beta | 2.8.0 |
+
+## [1.4.0] - UNRELEASED
+
+**archmaid works from the command line: every menu action has its own flag and runs line by line in the terminal, with no TUI.**
+
+### Added
+
+- **An action flag for every menu action** (#347). `archmaid -fc` (Full Cleanup), `-ug` (Update system), `-cc` (Clear caches), `-rp` (Repair broken packages), `-dd` (Delete old downloads), `-ds` (Disable unused services) and `-aa` (Audit AUR packages) run that action straight in the terminal: the plan, the questions as `[y/N]` or a numbered list, the password without echo, the output as it comes, and a summary. With no action flag, `archmaid` opens the TUI as before. One action per call; `--dryrun` goes with every one. Exit codes: 0 done, 1 a step failed or was refused, 2 bad command line or no terminal, 130 stopped by you.
+- **`-u, --update` only looks, like `apt update`** (#347). It lists the pending repository and AUR updates and installs nothing. It runs the widget's update check (`checkupdates` in a temporary database and the AUR helper's query), never `pacman -Sy`, so the system's package database is not touched until you run `-ug`, and it needs no password or terminal. Flatpak, npm and the other updaters have no read-only check yet. `-ug, --upgrade` installs, like `apt upgrade`.
+- **`-l, --log [<category>]`** (#347) prints the newest run's logs, every category or one; it only reads and may be piped.
+- **`-p, --pause`** (#347) waits for Enter before archmaid exits, for a terminal opened just for the run.
+
+### Changed
+
+- **`archmaid -fc` runs the CLI, not the TUI** (#347). It used to open the TUI with Full Cleanup's question; it now runs Full Cleanup in the terminal. Full Cleanup in the TUI is still on its menu.
+- **The question comes before the password on the command line** (#347): "Proceed with full cleanup? [y/N]" is asked first, and "n" runs nothing and asks for no password. The TUI keeps asking for the password first.
+- **The DMS widget's terminal fallback runs the CLI** (#349): `$TERMINAL -e archmaid --full-cleanup --pause`, so the window stays open with the summary until you press Enter.
+- **`--help` describes every flag** (#347, #349).
+- Every action but `-u` and `-l` refuses to start without a terminal and says why (exit 2): they ask questions and may need your password.
+
+### Fixed
+
+- A step without a log category wrote the kept-password warning into the old topgrade log; it now goes to the Cleanup log (b47b104).
+
+### Security
+
+- **Ctrl+C on the command line asks before anything is stopped** (#350). The terminal's interrupt is read as input during a run, so Ctrl+C never reaches pacman or yay directly; "Stop the run?" (with the pacman warning while a root step runs) comes first, and a second Ctrl+C stops. `TestCtrlCOnTheTerminalReachesNoStep`.
+- **Nothing typed before a question can answer it** (#350): keys typed while output scrolls are discarded when a question or the password prompt opens. `TestTypeAheadNeverAnswersAQuestion`.
+- **archmaid always gives the terminal back and drops the sudo ticket** (#350), also when a signal arrives as the run ends or something crashes. `TestRunCLICleanupSurvivesLateSignals`, `TestRunCLICleanupRunsOnAPanic`.
+- A refused password is never summed up as success (#350); the typed password leaves no copy in the line reader (#350).
+- The terminal front ends' privilege wiring (askpass, the sudo wrapper, the terminal hold, the ticket drop) moved into one package shared by the TUI and the CLI, with a security review (#346, #348).
 
 ## [1.3.0] - 2026-12-18
 
