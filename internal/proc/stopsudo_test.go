@@ -35,17 +35,29 @@ func readOrder(t *testing.T, path string) []string {
 	return strings.Fields(string(b))
 }
 
-// killPidFile SIGKILLs the pid written in path, if any, at the test's end:
-// a shim the test meant to outlive its parent never outlives the test.
+// killPidFile SIGKILLs the pid written in path, if any, at the test's end,
+// with its children: a shim the test meant to outlive its parent never
+// outlives the test, nor does the sleep of its loop. The shim is stopped
+// first, so it starts no child between the read of its children and their
+// SIGKILL, and can't reap one (whose pid could then be reused).
 func killPidFile(t *testing.T, path string) {
 	t.Cleanup(func() {
 		b, err := os.ReadFile(path)
 		if err != nil {
 			return
 		}
-		if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
+		pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+		if err != nil || syscall.Kill(pid, syscall.SIGSTOP) != nil {
+			return
 		}
+		p := strconv.Itoa(pid)
+		kids, _ := os.ReadFile("/proc/" + p + "/task/" + p + "/children")
+		for _, f := range strings.Fields(string(kids)) {
+			if kid, err := strconv.Atoi(f); err == nil {
+				_ = syscall.Kill(kid, syscall.SIGKILL)
+			}
+		}
+		_ = syscall.Kill(pid, syscall.SIGKILL)
 	})
 }
 
