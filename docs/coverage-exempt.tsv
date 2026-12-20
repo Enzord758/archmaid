@@ -142,8 +142,8 @@ internal/ttyguard/ttyguard.go	63-64	Hold	1	keep-exempt	yes	TIOCGEXCL/TIOCEXCL on
 internal/ttyguard/ttyguard.go	122-123	Exclusive	1	keep-exempt	yes	TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently
 internal/ttyguard/ttyguard.go	130-131	ioctl	1	keep-exempt	yes	TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently
 internal/ttyguard/ttyguard.go	136-137	ioctl	1	keep-exempt	yes	TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently
-internal/tui/askpass.go	72-73	startAskpassServer	1	keep-exempt	yes	os.Executable fails only without /proc
-internal/tui/tui.go	86-87	Run	1	keep-exempt	no	Release of the guard fails only if the fd was closed concurrently
-internal/tui/tui.go	92-93	Run.func	1	keep-exempt	no	Release of the guard fails only if the fd was closed concurrently
-internal/tui/tui.go	180-181	DisableCoreDumps	1	keep-exempt	no	prctl(PR_SET_DUMPABLE) on our own process doesn't fail
+internal/termhost/askpass.go	63-64	Host.StartAskpass	1	keep-exempt	yes	os.Executable fails only without /proc
+internal/termhost/terminal.go	25-26	Host.HoldTerminal	1	keep-exempt	no	Release of the guard fails only if the fd was closed concurrently
+internal/termhost/terminal.go	31-32	Host.HoldTerminal.func	1	keep-exempt	no	Release of the guard fails only if the fd was closed concurrently
+internal/termhost/exit.go	43-44	DisableCoreDumps	1	keep-exempt	no	prctl(PR_SET_DUMPABLE) on our own process doesn't fail
 internal/tui/view.go	96-96	model.viewOf	1	keep-exempt	no	safe fallback: renderScreen/baseScreen name every screen

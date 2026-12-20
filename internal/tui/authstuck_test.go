@@ -38,8 +38,8 @@ func (panicAuth) Command(argv []string, needsPriv bool) proc.Spec {
 // ctrl+c now aborts the action, and the Session's Finished goes back to
 // the menu.
 func TestCtrlCLeavesAStuckPasswordCheck(t *testing.T) {
-	driverReports.flush(io.Discard)
-	defer driverReports.flush(io.Discard)
+	driverReports.Flush(io.Discard)
+	defer driverReports.Flush(io.Discard)
 	probe := actions.Action{ID: "privonly", Label: "Needs root", Steps: func(actions.Env) []steps.Step {
 		return []steps.Step{{ID: "p", Title: "Rooting…", LogLabel: "p", Argv: []string{"true"}, NeedsPriv: true}}
 	}}
@@ -48,7 +48,7 @@ func TestCtrlCLeavesAStuckPasswordCheck(t *testing.T) {
 	t.Cleanup(func() { actions.Menu = old })
 
 	d := driver.New(engine.New(engine.Options{Env: actionEnv()}), driver.Deps{
-		Priv: panicAuth{}, Log: logs(), Report: driverReports.add,
+		Priv: panicAuth{}, Log: logs(), Report: driverReports.Add,
 		Faillock: func() engine.FaillockRead { return engine.FaillockRead{} },
 	})
 	defer d.Close()
@@ -77,9 +77,9 @@ func TestCtrlCLeavesAStuckPasswordCheck(t *testing.T) {
 		t.Fatal("enter didn't send the password")
 	}
 	deadline := time.Now().Add(3 * time.Second)
-	for !strings.Contains(driverReports.summary(), "auth worker boom") {
+	for !strings.Contains(driverReports.Summary(), "auth worker boom") {
 		if time.Now().After(deadline) {
-			t.Fatalf("the worker's panic was never reported: %q", driverReports.summary())
+			t.Fatalf("the worker's panic was never reported: %q", driverReports.Summary())
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

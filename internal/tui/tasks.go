@@ -1,12 +1,10 @@
 package tui
 
 import (
-	"os/exec"
 	"time"
 
 	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/engine"
-	"github.com/Enzord758/archmaid/internal/frontend"
 	"github.com/Enzord758/archmaid/internal/steps"
 )
 
@@ -41,38 +39,7 @@ var sigkillGrace = 5 * time.Second
 // chunking.
 var repairScanWorkers = actions.DefaultRepairWorkers
 
-// actionEnv is what the actions get from the TUI: the run's flags and seams,
-// and the audit and downloads glue (internal/frontend) on the TUI's
-// settings (glue.go). main builds the Session with it, before the program
-// starts. What it reads when:
-//
-//   - here: dryRun, repairScanWorkers, the menu audit's config and the log
-//     store the downloads delete records an abort in (both captured, so
-//     what uses them later never looks them up);
-//   - when the Session builds a queue, on the Driver's loop: the audit
-//     step's config, for Full Cleanup and Update system;
-//   - when a discovery runs, on a Driver worker: the menu audit (with the
-//     captured config), downloadsOptions — so --downloads,
-//     $ARCHMAID_DOWNLOADS, $HOME, dryRun and the downloads test seams are
-//     read then, not here — and DeleteDownloads, which builds the delete
-//     step's Run around the captured store;
-//   - when that delete step runs, on a Driver worker: downloadsOptions
-//     again (frontend.Deletions.Step).
-//
-// main checks it with Validate at startup.
-func actionEnv() actions.Env {
-	return frontend.Glue{
-		AuditConfig: currentAuditConfig,
-		Render:      renderAudit,
-		Downloads:   downloadsOptions,
-		Store:       logs(),
-		Deletions:   &downloadsRunning,
-	}.Env(actions.Env{
-		DryRun:          dryRun,
-		LookPath:        exec.LookPath,
-		HelperSudo:      helperSudo,
-		HelperNoAskpass: func() bool { return askpassWrapper == "" },
-		Updaters:        &actions.UpdaterSource{TTYHeld: terminalHeld, UserEnv: userEnv},
-		RepairWorkers:   repairScanWorkers,
-	})
-}
+// actionEnv is what the actions get from the TUI: termhost.Host.Env on the
+// TUI's settings (glue.go). main builds the Session with it, before the
+// program starts. See termhost.Host.Env for what it reads when.
+func actionEnv() actions.Env { return host.Env() }

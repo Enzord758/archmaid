@@ -88,7 +88,7 @@ func newRealDriverTarget(t *testing.T, shimLog string) *realDriverTarget {
 	}
 	t.Cleanup(func() { os.RemoveAll(rt) })
 	t.Setenv("XDG_RUNTIME_DIR", rt)
-	oldWrapper := askpassWrapper
+	oldWrapper, oldDir := host.AskpassWrapper(), host.AskpassSudoDir()
 	srv := startAskpassServer()
 	if srv == nil {
 		t.Fatal("the askpass Server didn't start")
@@ -100,8 +100,7 @@ func newRealDriverTarget(t *testing.T, shimLog string) *realDriverTarget {
 	// testenv, and the wrapper would find itself on PATH): name one, as
 	// the other targets do, so the steps' PATH and an unusable ticket go
 	// as in the binary. No transcript's program runs sudo by name.
-	oldDir := askpassSudoDir
-	askpassSudoDir = "/run/user/test/archmaid-askpass/bin"
+	host.SetAskpass(host.AskpassWrapper(), "/run/user/test/archmaid-askpass/bin")
 
 	opts := engine.Options{DryRun: dryRun, Env: actionEnv()}
 	if err := opts.Validate(); err != nil {
@@ -132,7 +131,7 @@ func newRealDriverTarget(t *testing.T, shimLog string) *realDriverTarget {
 	t.Cleanup(func() {
 		tg.d.Close()
 		stopAskpassServer(srv)
-		askpassWrapper, askpassSudoDir = oldWrapper, oldDir
+		host.SetAskpass(oldWrapper, oldDir)
 	})
 	return tg
 }

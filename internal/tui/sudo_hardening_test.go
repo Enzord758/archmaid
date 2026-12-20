@@ -40,9 +40,9 @@ func shimEchoArgs(t *testing.T, name string) {
 // withAskpassWrapper wires askpass up for privileged() for the test's duration.
 func withAskpassWrapper(t *testing.T, path string) {
 	t.Helper()
-	old := askpassWrapper
-	askpassWrapper = path
-	t.Cleanup(func() { askpassWrapper = old })
+	old, oldDir := host.AskpassWrapper(), host.AskpassSudoDir()
+	host.SetAskpass(path, oldDir)
+	t.Cleanup(func() { host.SetAskpass(old, oldDir) })
 }
 
 // TestSudoStepGetsDashA: a sudo step's argv is rewritten to `sudo -A <args>`.

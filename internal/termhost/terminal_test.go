@@ -1,4 +1,4 @@
-package tui
+package termhost
 
 import (
 	"fmt"
@@ -41,18 +41,13 @@ func testPTY(t *testing.T) *os.File {
 // another one (`archmaid < /dev/pts/5`) is NOT held.
 func TestTerminalHeldIsAboutTheControllingTerminal(t *testing.T) {
 	stdinTTY, controlling := testPTY(t), testPTY(t)
-	g, err := ttyguard.Hold(stdinTTY)
-	if err != nil {
-		t.Fatal(err)
+	h := New(Options{ControllingTTY: controlling.Name()})
+	if h.TerminalHeld() {
+		t.Error("held before anything was held")
 	}
-	defer g.Release()
-	oldStdin, oldCtl := os.Stdin, controllingTTY
-	t.Cleanup(func() { os.Stdin, controllingTTY = oldStdin, oldCtl; termHold.Store(nil) })
-	os.Stdin = stdinTTY
-	termHold.Store(g)
-
-	controllingTTY = controlling.Name()
-	if terminalHeld() {
+	release := h.HoldTerminal(stdinTTY)
+	defer release()
+	if h.TerminalHeld() {
 		t.Error("held: stdin's terminal is held, but the controlling terminal is open to every child")
 	}
 	cg, err := ttyguard.Hold(controlling)
@@ -60,11 +55,38 @@ func TestTerminalHeldIsAboutTheControllingTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cg.Release()
-	if !terminalHeld() {
+	if !h.TerminalHeld() {
 		t.Error("not held, but the controlling terminal is exclusive")
 	}
-	termHold.Store(nil)
-	if terminalHeld() {
-		t.Error("held outside Run")
+	release()
+	if h.TerminalHeld() {
+		t.Error("held after the release")
+	}
+	if got := h.Reports().Summary(); got != "no error was reported" {
+		t.Errorf("hold and release reported %q", got)
+	}
+}
+
+// TestEnvTerminalHeldReachesTheUpdaters: the answer is wired into the
+// actions.Env: its UpdaterSource.TTYHeld is the Host's TerminalHeld, with no
+// Bubble Tea in this package.
+func TestEnvTerminalHeldReachesTheUpdaters(t *testing.T) {
+	stdinTTY, controlling := testPTY(t), testPTY(t)
+	h := New(Options{ControllingTTY: controlling.Name()})
+	src := h.Env().Updaters
+	if src.TTYHeld == nil || src.TTYHeld() {
+		t.Fatal("TTYHeld must be wired and false before a hold")
+	}
+	defer h.HoldTerminal(stdinTTY)()
+	cg, err := ttyguard.Hold(controlling)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cg.Release()
+	if !src.TTYHeld() {
+		t.Error("TTYHeld is false with the controlling terminal held")
+	}
+	if src.UserEnv == nil {
+		t.Error("UserEnv is not wired")
 	}
 }

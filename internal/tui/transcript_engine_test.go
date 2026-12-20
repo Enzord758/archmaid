@@ -56,10 +56,9 @@ func runNote(ev engine.AuthResolved) tt.Event {
 // by name.
 func fakeAskpass(t *testing.T) {
 	t.Helper()
-	oldWrapper, oldDir := askpassWrapper, askpassSudoDir
-	askpassWrapper = "/run/user/test/archmaid-askpass/wrapper"
-	askpassSudoDir = "/run/user/test/archmaid-askpass/bin"
-	t.Cleanup(func() { askpassWrapper, askpassSudoDir = oldWrapper, oldDir })
+	oldWrapper, oldDir := host.AskpassWrapper(), host.AskpassSudoDir()
+	host.SetAskpass("/run/user/test/archmaid-askpass/wrapper", "/run/user/test/archmaid-askpass/bin")
+	t.Cleanup(func() { host.SetAskpass(oldWrapper, oldDir) })
 }
 
 // newTUIEngineTarget starts a target on a fresh model at 100×40 with the

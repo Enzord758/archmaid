@@ -156,7 +156,7 @@ var bareAllowed = map[string]string{
 	`gui/internal/ui/overview.go:privTag("sudo")`:              "a plan row's privilege tag, a label; runs nothing",
 	`internal/helperclient/run.go:Errorf(…, Pkexec: "pkexec")`: "the display name in an error's text; Run executes sysbin.Pkexec",
 	`internal/engine/stub/fullcleanup.go:?{Argv}["yay"]`:       "the demo engine's plan row, shown and never started (the stub has no Runner); the real step's argv[0] is the helper's Name, which privilege.Sudo.Command maps to sysbin",
-	`internal/tui/askpass.go:Join(…, "sudo")`:                  "the sudo wrapper's path the AUR helper is pinned to (--sudo): a file archmaid wrote, whose wrapper execs sysbin.Sudo",
+	`internal/termhost/askpass.go:Join(…, "sudo")`:             "the sudo wrapper's path the AUR helper is pinned to (--sudo): a file archmaid wrote, whose wrapper execs sysbin.Sudo",
 	`internal/privilege/sudowrap.go:Join(…, "sudo")`:           "the TUI's sudo wrapper's file name, which archmaid writes and never runs (it execs sysbin.Sudo)",
 }
 

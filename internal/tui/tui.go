@@ -8,13 +8,9 @@
 package tui
 
 import (
-	"context"
-	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/signal"
-	"sync/atomic"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -22,7 +18,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/engine"
 	"github.com/Enzord758/archmaid/internal/privilege"
-	"github.com/Enzord758/archmaid/internal/ttyguard"
+	"github.com/Enzord758/archmaid/internal/termhost"
 )
 
 // Configure applies the command line: --dryrun and --downloads' folder
@@ -30,6 +26,9 @@ import (
 func Configure(dry bool, downloads string) {
 	dryRun, downloadsFlag = dry, downloads
 }
+
+// The rest of this file forwards to the shared host (internal/termhost) with
+// the TUI's settings (glue.go).
 
 // StartFullCleanup makes the TUI open Full Cleanup at once (-fc,
 // --full-cleanup), as if it had been picked in the menu: its gate shows first
@@ -54,7 +53,7 @@ func ActionEnv() actions.Env { return actionEnv() }
 // Full Cleanup ask their confirm after the password as they do with a cached
 // sudo ticket (#332).
 func EngineOptions(dryRun bool, env actions.Env) engine.Options {
-	return engine.Options{DryRun: dryRun, Env: env, GateAfterAuth: true}
+	return host.EngineOptions(env)
 }
 
 // StartAskpass starts the session's askpass Server and wires its wrapper
@@ -81,17 +80,7 @@ func NewDriver(s *engine.Session, askpass <-chan *privilege.Request) engine.Driv
 // the TUI. Bubble Tea reads stdin, which is already open; with a stdin that
 // isn't a terminal Bubble Tea opens /dev/tty itself, and nothing is held.
 func Run(drv engine.Driver) error {
-	g, err := ttyguard.Hold(os.Stdin)
-	if err != nil {
-		driverReports.add(fmt.Errorf("tui: can't keep step commands off the terminal: %w", err))
-	}
-	termHold.Store(g)
-	defer func() {
-		termHold.Store(nil)
-		if err := g.Release(); err != nil {
-			driverReports.add(fmt.Errorf("tui: can't release the terminal: %w", err))
-		}
-	}()
+	defer host.HoldTerminal(os.Stdin)()
 	m := initialModel()
 	m.eng = newEngineState(drv)
 	p := tea.NewProgram(m, tea.WithAltScreen())
@@ -110,83 +99,19 @@ func Run(drv engine.Driver) error {
 			p.Quit()
 		}
 	}()
-	_, err = p.Run()
+	_, err := p.Run()
 	return err
 }
 
-// termHold is the terminal Run holds exclusive; nil outside Run.
-var termHold atomic.Pointer[ttyguard.Guard]
+// DropSudoTicket runs `sudo -k` once the TUI is done, however it ended, so
+// the ticket it primed doesn't outlive it (termhost.Host.DropSudoTicket).
+func DropSudoTicket(w io.Writer) { host.DropSudoTicket(w) }
 
-// controllingTTY is the path through which any process opens its controlling
-// terminal; a variable for the test.
-var controllingTTY = "/dev/tty"
-
-// terminalHeld reports whether the TUI holds its terminal exclusive, so that
-// no step child can open /dev/tty: what an updater whose tool asks polkit on
-// its own (flatpak's text agent) needs before it may run
-// (actions.UpdaterSource.TTYHeld).
-//
-// It asks the question flatpak's agent asks the kernel, not the one about
-// stdin: the agent opens the controlling terminal (ctermid, /dev/tty) and
-// that is the terminal a prompt would appear on. stdin is the held one
-// whenever archmaid was started normally, but `archmaid < /dev/pts/5` holds
-// pts/5 and leaves the controlling terminal, the one the user is looking at,
-// open to every child. So the open is tried here, as the child would: EBUSY
-// is the hold (TIOCEXCL, ttyguard), ENXIO is no controlling terminal at all
-// (nothing a child could prompt on); an open that works, or fails any other
-// way, is not held.
-func terminalHeld() bool {
-	if termHold.Load() == nil {
-		return false
-	}
-	f, err := os.OpenFile(controllingTTY, os.O_RDWR|syscall.O_NOCTTY, 0)
-	if err == nil {
-		f.Close()
-		return false
-	}
-	return errors.Is(err, syscall.EBUSY) || errors.Is(err, syscall.ENXIO)
-}
-
-// DropSudoTicket runs `sudo -k` once the TUI is done, however it ended
-// (q, a signal, an error), so the ticket it primed and kept alive doesn't
-// outlive it: the next sudo in that terminal asks again (the owner's
-// decision M1). It never prompts and never holds the exit up (see
-// privilege.DropTicket); a failure is only reported. A dry run primed no
-// ticket and runs no sudo, so it leaves the ticket alone.
-func DropSudoTicket(w io.Writer) {
-	if dryRun {
-		return
-	}
-	if err := privilege.DropTicket(context.Background()); err != nil {
-		fmt.Fprintln(w, "archmaid: couldn't drop the sudo ticket (sudo -k):", err)
-	}
-}
-
-// DisableCoreDumps marks the process non-dumpable (PR_SET_DUMPABLE 0):
-// the password typed into the TUI lives in Go strings until the GC reuses
-// their memory (docs/HANDOVER.md), and a crash would otherwise write it to
-// a core file the user can read back (systemd-coredump, coredumpctl).
-// Being non-dumpable also makes the process's /proc entries root's, so
-// other processes of the user can't ptrace it or read its memory.
-//
-// main calls it once it knows it runs the TUI, never in the --askpass
-// relay: the askpass Server reads its client's /proc/<pid>/exe to verify
-// it, which only works while the client stays dumpable. Nothing reads the
-// TUI's own /proc from another unprivileged process (the Server reads its
-// clients', sudo's and the step's; children are dumpable again after
-// exec), and the process can still read its own /proc/self.
-func DisableCoreDumps() error {
-	if _, _, errno := syscall.RawSyscall(syscall.SYS_PRCTL, syscall.PR_SET_DUMPABLE, 0, 0); errno != 0 {
-		return errno
-	}
-	return nil
-}
+// DisableCoreDumps marks the process non-dumpable (termhost.DisableCoreDumps):
+// main calls it once it knows it runs the TUI, never in the --askpass relay.
+func DisableCoreDumps() error { return termhost.DisableCoreDumps() }
 
 // Finish runs once the program has ended and the Driver is closed: it
-// writes what the Driver reported to w (the alt screen owned the terminal
-// until now), then waits for an aborted downloads deletion to finish its
-// current entry and log what it deleted.
-func Finish(w io.Writer) {
-	driverReports.flush(w)
-	waitForDownloads(w)
-}
+// writes what the Driver reported to w, then waits for an aborted downloads
+// deletion to finish (termhost.Host.Finish).
+func Finish(w io.Writer) { host.Finish(w) }

@@ -31,8 +31,8 @@ func (noTicketOK) Command(argv []string, needsPriv bool) proc.Spec {
 // run: its popup does not show the gate's question, so "Update the system?"
 // was never asked. The confirm now follows the password, as with a ticket.
 func TestGateIsAskedAfterThePasswordWithoutATicket(t *testing.T) {
-	driverReports.flush(io.Discard)
-	defer driverReports.flush(io.Discard)
+	driverReports.Flush(io.Discard)
+	defer driverReports.Flush(io.Discard)
 	gated := actions.Action{ID: "gated", Label: "Gated", Gate: "Do the gated thing?",
 		Steps: func(actions.Env) []steps.Step {
 			return []steps.Step{{ID: "p", Title: "Rooting…", LogLabel: "p", Argv: []string{"true"}, NeedsPriv: true}}
@@ -42,7 +42,7 @@ func TestGateIsAskedAfterThePasswordWithoutATicket(t *testing.T) {
 	t.Cleanup(func() { actions.Menu = old })
 
 	d := driver.New(engine.New(EngineOptions(false, actionEnv())), driver.Deps{
-		Priv: noTicketOK{}, Log: logs(), Report: driverReports.add,
+		Priv: noTicketOK{}, Log: logs(), Report: driverReports.Add,
 		Faillock: func() engine.FaillockRead { return engine.FaillockRead{} },
 	})
 	defer d.Close()

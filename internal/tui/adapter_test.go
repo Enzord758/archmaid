@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"reflect"
 	"strings"
@@ -237,7 +236,7 @@ func TestEnginePromptsSend(t *testing.T) {
 // forwardEvents sends each Event as its own msg, in order, until the
 // channel closes, and then engineStoppedMsg.
 func TestForwardEvents(t *testing.T) {
-	driverReports.flush(io.Discard)
+	driverReports.Flush(io.Discard)
 	ch := make(chan engine.Event, 2)
 	ch <- engine.Notice{Text: "a"}
 	ch <- engine.Notice{Text: "b"}
@@ -370,28 +369,6 @@ func TestPrefetchStartsOnlyTheAudit(t *testing.T) {
 		t.Fatalf("Run = %+v", res)
 	}
 	p.Cancel()
-}
-
-// The error log keeps maxReports errors, counts the rest and empties on
-// flush.
-func TestReportLogFlush(t *testing.T) {
-	var r reportLog
-	r.add(nil)
-	for i := range maxReports + 2 {
-		r.add(fmt.Errorf("e%d", i))
-	}
-	var b strings.Builder
-	r.flush(&b)
-	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
-	if len(lines) != maxReports+1 || lines[0] != "archmaid: e0" ||
-		lines[maxReports] != "archmaid: 2 more errors not shown" {
-		t.Fatalf("flush wrote:\n%s", b.String())
-	}
-	b.Reset()
-	r.flush(&b)
-	if b.Len() != 0 {
-		t.Fatalf("a second flush wrote %q", b.String())
-	}
 }
 
 // A late up-front password (a pick's root step after steps that ran, engine

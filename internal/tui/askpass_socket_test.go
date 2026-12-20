@@ -148,7 +148,7 @@ func newSockRig(t *testing.T, withSudo bool) *sockRig {
 	}
 	t.Cleanup(func() { os.RemoveAll(rt) })
 	t.Setenv("XDG_RUNTIME_DIR", rt)
-	oldWrapper := askpassWrapper
+	oldWrapper, oldDir := host.AskpassWrapper(), host.AskpassSudoDir()
 	r.srv = startAskpassServer()
 	if r.srv == nil {
 		t.Fatal("the askpass Server didn't start")
@@ -177,7 +177,7 @@ func newSockRig(t *testing.T, withSudo bool) *sockRig {
 	t.Cleanup(func() {
 		r.d.Close()
 		stopAskpassServer(r.srv)
-		askpassWrapper = oldWrapper
+		host.SetAskpass(oldWrapper, oldDir)
 	})
 	return r
 }

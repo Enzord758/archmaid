@@ -1,11 +1,7 @@
 package tui
 
 import (
-	"fmt"
-	"io"
 	"slices"
-	"strings"
-	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -14,7 +10,6 @@ import (
 	"github.com/Enzord758/archmaid/internal/engine"
 	"github.com/Enzord758/archmaid/internal/privilege"
 	"github.com/Enzord758/archmaid/internal/report"
-	"github.com/Enzord758/archmaid/internal/sanitize"
 	"github.com/Enzord758/archmaid/internal/steps"
 )
 
@@ -41,23 +36,13 @@ var newDriver = func(s *engine.Session, askpass <-chan *privilege.Request) engin
 	return driver.New(s, driverDeps(askpass))
 }
 
-// driverDeps is driver.Deps as the TUI wires them: sudo with the askpass
-// Server's wrapper (privileged; SUDO_ASKPASS only on NeedsPriv steps), the
-// log store, the TUI's kill grace and pipe wait, the Server's requests, the
-// audit prefetch and the error log. Same goroutine rules as newDriver.
+// driverDeps is driver.Deps as the TUI wires them (termhost.Host.DriverDeps),
+// with the two seams the tests swap: the run report's config and the widget's
+// refresh. Same goroutine rules as newDriver.
 func driverDeps(askpass <-chan *privilege.Request) driver.Deps {
-	return driver.Deps{
-		Priv: privileged(), Log: logs(),
-		KillGrace: sigkillGrace, WaitDelay: stepWaitDelay,
-		Askpass:  askpass,
-		Prefetch: startPrefetch,
-		Report:   driverReports.add,
-		// The widget's update count, refreshed after a system update run.
-		RefreshUpdates: refreshUpdates,
-		// The run report: package changes, space freed, what needs the
-		// user (internal/report), for the summary screen and last-run.json.
-		RunReport: runReportConfig(),
-	}
+	d := host.DriverDeps(askpass)
+	d.RefreshUpdates, d.RunReport = refreshUpdates, runReportConfig()
+	return d
 }
 
 // runReportConfig is driverDeps' RunReport: the real config (pacman's log,
@@ -76,62 +61,7 @@ var refreshUpdates = driver.RefreshUpdates
 // Event carries (a log write that failed, a hook's error, a recovered
 // panic). The alt screen owns the terminal while the program runs, so main
 // prints it to stderr once the program has ended and the Driver is closed.
-var driverReports reportLog
-
-// reportLog collects errors from any goroutine, up to maxReports; past that
-// it only counts them. add only appends: it runs on the Driver's loop and
-// must never call Close.
-type reportLog struct {
-	mu      sync.Mutex
-	errs    []error
-	dropped int
-}
-
-// maxReports bounds what a reportLog keeps.
-const maxReports = 20
-
-func (r *reportLog) add(err error) {
-	if err == nil {
-		return
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.errs) >= maxReports {
-		r.dropped++
-		return
-	}
-	r.errs = append(r.errs, err)
-}
-
-// flush writes what was reported to w, one "archmaid: " line each (a
-// panic's stack keeps its own lines), and forgets it.
-func (r *reportLog) flush(w io.Writer) {
-	r.mu.Lock()
-	errs, dropped := r.errs, r.dropped
-	r.errs, r.dropped = nil, 0
-	r.mu.Unlock()
-	for _, err := range errs {
-		fmt.Fprintln(w, "archmaid:", err)
-	}
-	if dropped > 0 {
-		fmt.Fprintf(w, "archmaid: %d more error%s not shown\n", dropped, plural(dropped))
-	}
-}
-
-// summary is one line on what went wrong, for the notice the model shows
-// when the Driver stops on its own: the first line of the newest report
-// (the Driver reports a Session panic just before it closes), or a plain
-// "no error was reported". Unlike flush it forgets nothing: main still
-// prints every report once the program has ended.
-func (r *reportLog) summary() string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.errs) == 0 {
-		return "no error was reported"
-	}
-	first, _, _ := strings.Cut(r.errs[len(r.errs)-1].Error(), "\n") // a panic's stack follows
-	return sanitize.Clip(sanitize.OneLine(first), 60)
-}
+var driverReports = host.Reports()
 
 // forwardEvents hands the program every Event the Driver delivers, one per
 // msg, in order, until Events is closed, and then an engineStoppedMsg. The
@@ -141,7 +71,7 @@ func forwardEvents(evs <-chan engine.Event, send func(tea.Msg)) {
 	for ev := range evs {
 		send(engineEventsMsg{evs: []engine.Event{ev}})
 	}
-	send(engineStoppedMsg{why: driverReports.summary()})
+	send(engineStoppedMsg{why: driverReports.Summary()})
 }
 
 // engineEventsMsg carries Events from the Driver, in the order it

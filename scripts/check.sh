@@ -94,12 +94,15 @@ echo "==> layering"
 # nothing under internal/ except internal/tui may pull in Bubble Tea, lipgloss
 # or bubbles, and nothing under internal/ at all may pull in gotk4 (the GUI's
 # toolkit lives in the gui/ module). internal/frontend, the glue the TUI and
-# the GUI share, is held to both by name, so the rule can't lapse for it.
+# the GUI share, and internal/termhost, the wiring the TUI and the line CLI
+# share, are held to both by name, so the rule can't lapse for them.
 if compgen -G 'internal/*/*.go' >/dev/null; then
-	go list ./internal/frontend >/dev/null || {
-		echo "FAIL: internal/frontend is missing; the layering rule below names it"
-		exit 1
-	}
+	for named in frontend termhost; do
+		go list "./internal/$named" >/dev/null || {
+			echo "FAIL: internal/$named is missing; the layering rule below names it"
+			exit 1
+		}
+	done
 	# The lists are captured before they are looped or grepped: a go list
 	# that fails (or lists nothing) fails the gate, where a for loop over
 	# $(go list) or a pipe into grep reads it as "nothing to check".

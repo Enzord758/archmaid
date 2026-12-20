@@ -172,8 +172,8 @@ The atomic-write pattern (CreateTemp, write, chmod, fsync, close, rename, fsync 
 | `internal/ttyguard/ttyguard.go:122-123` | `Exclusive` | 1 | yes | TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently |
 | `internal/ttyguard/ttyguard.go:130-131` | `ioctl` | 1 | yes | TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently |
 | `internal/ttyguard/ttyguard.go:136-137` | `ioctl` | 1 | yes | TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently |
-| `internal/tui/askpass.go:45-46` | `startAskpassServer` | 1 | yes | os.Executable fails only without /proc |
-| `internal/tui/tui.go:77-78` | `Run` | 1 |  | Release of the guard fails only if the fd was closed concurrently |
-| `internal/tui/tui.go:83-84` | `Run.func` | 1 |  | Release of the guard fails only if the fd was closed concurrently |
-| `internal/tui/tui.go:142-143` | `DisableCoreDumps` | 1 |  | prctl(PR_SET_DUMPABLE) on our own process doesn't fail |
+| `internal/termhost/askpass.go:63-64` | `Host.StartAskpass` | 1 | yes | os.Executable fails only without /proc |
+| `internal/termhost/terminal.go:25-26` | `Host.HoldTerminal` | 1 |  | Release of the guard fails only if the fd was closed concurrently |
+| `internal/termhost/terminal.go:31-32` | `Host.HoldTerminal.func` | 1 |  | Release of the guard fails only if the fd was closed concurrently |
+| `internal/termhost/exit.go:43-44` | `DisableCoreDumps` | 1 |  | prctl(PR_SET_DUMPABLE) on our own process doesn't fail |
 | `internal/tui/view.go:90-90` | `model.viewOf` | 1 |  | safe fallback: renderScreen/baseScreen name every screen |

@@ -30,8 +30,8 @@ func (d *closingDriver) Close()                      {}
 // with the report's first line, and any key quits; the full report stays
 // for main to print.
 func TestEngineStoppedMidRun(t *testing.T) {
-	driverReports.flush(io.Discard)
-	defer driverReports.flush(io.Discard)
+	driverReports.Flush(io.Discard)
+	defer driverReports.Flush(io.Discard)
 
 	d := &closingDriver{evs: make(chan engine.Event)}
 	m := fixedModel()
@@ -45,7 +45,7 @@ func TestEngineStoppedMidRun(t *testing.T) {
 	d.evs <- engine.StepStarted{ID: "a", Index: 0}
 	waitForText(t, tm, "Doing a…")
 
-	driverReports.add(errors.New("driver: the engine panicked: boom\ngoroutine 1 [running]:"))
+	driverReports.Add(errors.New("driver: the engine panicked: boom\ngoroutine 1 [running]:"))
 	close(d.evs)
 	waitForText(t, tm, "engine stopped unexpectedly")
 
@@ -62,7 +62,7 @@ func TestEngineStoppedMidRun(t *testing.T) {
 		t.Errorf("the notice doesn't say a key quits:\n%s", v)
 	}
 	var stderr bytes.Buffer
-	driverReports.flush(&stderr)
+	driverReports.Flush(&stderr)
 	if !strings.Contains(stderr.String(), "archmaid: driver: the engine panicked: boom\ngoroutine 1") {
 		t.Errorf("the full report is gone: stderr %q", stderr.String())
 	}
@@ -97,27 +97,5 @@ func TestEngineStoppedClosesPrompts(t *testing.T) {
 	var bare model
 	if got := update(bare, engineStoppedMsg{}); got.screen != bare.screen {
 		t.Errorf("a model without a Driver moved to screen %d", got.screen)
-	}
-}
-
-// summary is the newest report's first line, clipped, and forgets nothing.
-func TestReportSummary(t *testing.T) {
-	var r reportLog
-	if got := r.summary(); got != "no error was reported" {
-		t.Errorf("empty: %q", got)
-	}
-	r.add(errors.New("first"))
-	r.add(errors.New("second\nstack"))
-	if got := r.summary(); got != "second" {
-		t.Errorf("summary %q, want the newest report's first line", got)
-	}
-	r.add(errors.New(strings.Repeat("x", 100)))
-	if got := r.summary(); len([]rune(got)) > 60 {
-		t.Errorf("not clipped: %q", got)
-	}
-	var b bytes.Buffer
-	r.flush(&b)
-	if strings.Count(b.String(), "archmaid: ") != 3 {
-		t.Errorf("summary forgot reports: %q", b.String())
 	}
 }
