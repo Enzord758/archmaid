@@ -8,10 +8,13 @@ import (
 )
 
 // TTY is the terminal's attributes, the seam the password prompt turns echo
-// off through. Get returns a copy; Set applies one.
+// off through. Get returns a copy; Set applies one. Flush discards what was
+// typed and not read yet (TCIFLUSH), so nothing typed before a question is
+// shown can answer it.
 type TTY interface {
 	Get() (unix.Termios, error)
 	Set(unix.Termios) error
+	Flush() error
 }
 
 // fdTTY is a real terminal, by file descriptor.
@@ -27,6 +30,10 @@ func (t fdTTY) Get() (unix.Termios, error) {
 
 func (t fdTTY) Set(tio unix.Termios) error {
 	return unix.IoctlSetTermios(t.fd, unix.TCSETS, &tio)
+}
+
+func (t fdTTY) Flush() error {
+	return unix.IoctlSetInt(t.fd, unix.TCFLSH, unix.TCIFLUSH)
 }
 
 // FileTTY is f's terminal, or nil when f is not a terminal.

@@ -472,6 +472,15 @@ comments and `git log`; this is the "read before you touch it" list.
     (`kill -INT`) still asks. Ctrl+\\ and Ctrl+Z are plain input during a
     run, as in the TUI. `TestCtrlCOnTheTerminalReachesNoStep` runs the CLI
     as the session leader of a pty with a real step child.
+  - *Nothing typed ahead answers a question:* `runner.typeAhead`, called
+    as a question or "Stop the run?" is shown, flushes the terminal's input
+    queue (`TTY.Flush`, TCIFLUSH) and then bumps `runner.epoch`; `loop`
+    drops a line stamped with an older epoch (the one the reader already
+    held, which used to race the prompt's event in the `select`). Before, a
+    stray "y" could answer the orphan removal and a password typed early,
+    with echo on, was sent. Flush first, then the bump: a line read in
+    between is dropped, never kept. `TestTypeAheadNeverAnswersAQuestion`
+    (queued and held lines; destructive confirm, gate, askpass prompt).
 - **`SUDO_ASKPASS` goes only to steps that use sudo.** It is never set in
   archmaid's own environment: `privilege.Sudo.Command`/`Env` give it to `NeedsPriv` steps (sudo
   steps and the update) and strips it from every other child, including a value

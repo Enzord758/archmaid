@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -58,9 +59,10 @@ type Options struct {
 // lineMsg is one line of input, or a Ctrl+C typed (intr); ok false is the
 // end of the input.
 type lineMsg struct {
-	b    []byte
-	ok   bool
-	intr bool
+	b     []byte
+	ok    bool
+	intr  bool
+	epoch uint64 // runner.epoch when the line was read
 }
 
 // prompt is the question the engine has open.
@@ -88,12 +90,15 @@ type runner struct {
 	aborting  bool // an Abort was sent
 	aborted   bool // an Aborted event, or aborting
 	eof       bool
-	gateDone  bool // the proceed-gate was answered yes in front of a password
-	failed    bool // a discovery failed
-	report    *engine.RunReport
-	finished  *engine.Finished
-	action    string
-	started   time.Time
+	// epoch counts the questions shown; a line read before the current one
+	// was shown is not its answer (typeAhead).
+	epoch    atomic.Uint64
+	gateDone bool // the proceed-gate was answered yes in front of a password
+	failed   bool // a discovery failed
+	report   *engine.RunReport
+	finished *engine.Finished
+	action   string
+	started  time.Time
 }
 
 var sgrRE = regexp.MustCompile(`\x1b\[[0-9;]*m`)
@@ -155,7 +160,7 @@ func Run(drv engine.Driver, action string, in io.Reader, out io.Writer, opts Opt
 				return
 			}
 			select {
-			case lines <- lineMsg{b: b, ok: true, intr: isIntr}:
+			case lines <- lineMsg{b: b, ok: true, intr: isIntr, epoch: r.epoch.Load()}:
 			case <-stop:
 				clear(b)
 				return
@@ -207,6 +212,10 @@ func (r *runner) loop(lines <-chan lineMsg, sigs, term <-chan os.Signal) int {
 				r.interrupt()
 				continue
 			}
+			if m.epoch != r.epoch.Load() {
+				clear(m.b) // typed before the question was shown
+				continue
+			}
 			r.line(m.b)
 		case <-sigs:
 			r.interrupt()
@@ -256,6 +265,7 @@ func (r *runner) interrupt() {
 }
 
 func (r *runner) askStop() {
+	r.typeAhead()
 	if r.rootRunning() {
 		fmt.Fprintln(r.out, r.yellow(RootWarning))
 	}
@@ -571,6 +581,7 @@ func (r *runner) show() {
 	if p == nil {
 		return
 	}
+	r.typeAhead()
 	switch ev := p.ev.(type) {
 	case engine.NeedsConfirm:
 		r.showConfirm(ev)
@@ -748,6 +759,22 @@ func (r *runner) answer(raw []byte) {
 		r.pending = nil
 		r.drv.Send(engine.Confirm{Prompt: ev.ID, Yes: yes})
 	}
+}
+
+// typeAhead is called as a question is shown: nothing typed before it can
+// answer it. A stray Enter or "y" typed while output scrolled, or a password
+// typed early (with echo on, so it is on the screen), would otherwise be read
+// as the answer: from the terminal's queue (flushed here, TCIFLUSH), or as
+// the line the reader already holds, which raced the prompt's event in
+// loop's select (dropped there: it carries an older epoch). Flush comes
+// first, so a line read in between is dropped rather than kept. The one
+// window left is the nanoseconds between the reader's read returning and its
+// epoch load; nobody can type into it.
+func (r *runner) typeAhead() {
+	if r.echo.tty != nil {
+		r.echo.tty.Flush() // a failure only leaves type-ahead in the queue
+	}
+	r.epoch.Add(1)
 }
 
 // syncEchoAfterLine restores echo right after the password line, before

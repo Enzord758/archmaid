@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Enzord758/archmaid/internal/engine"
 	"golang.org/x/sys/unix"
@@ -87,6 +88,7 @@ type brokenTTY struct{ getErr, setErr error }
 
 func (b brokenTTY) Get() (unix.Termios, error) { return unix.Termios{Lflag: unix.ECHO}, b.getErr }
 func (b brokenTTY) Set(unix.Termios) error     { return b.setErr }
+func (b brokenTTY) Flush() error               { return b.setErr }
 
 func TestEchoErrorsAreReported(t *testing.T) {
 	for _, b := range []brokenTTY{{getErr: errors.New("no get")}, {setErr: errors.New("no set")}} {
@@ -136,4 +138,26 @@ func TestLastLine(t *testing.T) {
 func readCappedErr(t *testing.T) error {
 	_, err := readCapped(t.TempDir())
 	return err
+}
+
+// TestRealTerminalFlushDropsTypeAhead: Flush (TCIFLUSH) on a real terminal
+// discards lines typed and not read yet; what is typed after it is read.
+func TestRealTerminalFlushDropsTypeAhead(t *testing.T) {
+	master, slave := openPty(t)
+	if _, err := master.Write([]byte("typed ahead\npartial")); err != nil {
+		t.Fatal(err)
+	}
+	// The line discipline takes the bytes asynchronously.
+	time.Sleep(100 * time.Millisecond)
+	if err := FileTTY(slave).Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := master.Write([]byte("answer\n")); err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 64)
+	n, err := slave.Read(b)
+	if err != nil || string(b[:n]) != "answer\n" {
+		t.Errorf("read %q, %v; want only the line typed after the flush", b[:n], err)
+	}
 }

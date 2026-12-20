@@ -37,10 +37,22 @@ func (b *buf) String() string {
 
 // fakeTTY records every termios call.
 type fakeTTY struct {
-	mu    sync.Mutex
-	cur   unix.Termios
-	calls []string
-	lastL []uint32
+	mu      sync.Mutex
+	cur     unix.Termios
+	calls   []string
+	lastL   []uint32
+	onFlush func() // what Flush discards (a typedInput's queue)
+}
+
+// Flush is TCIFLUSH: input typed but not read yet is gone.
+func (f *fakeTTY) Flush() error {
+	f.mu.Lock()
+	on := f.onFlush
+	f.mu.Unlock()
+	if on != nil {
+		on()
+	}
+	return nil
 }
 
 // fakeOrig is the fake terminal as a run finds it: a shell's cooked mode,
