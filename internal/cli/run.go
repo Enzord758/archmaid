@@ -55,10 +55,12 @@ type Options struct {
 	Interrupt, Terminate <-chan os.Signal
 }
 
-// lineMsg is one line of input; ok false is the end of the input.
+// lineMsg is one line of input, or a Ctrl+C typed (intr); ok false is the
+// end of the input.
 type lineMsg struct {
-	b  []byte
-	ok bool
+	b    []byte
+	ok   bool
+	intr bool
 }
 
 // prompt is the question the engine has open.
@@ -116,8 +118,13 @@ func Run(drv engine.Driver, action string, in io.Reader, out io.Writer, opts Opt
 		}
 	}
 	r.echo.tty = tty
-	// Whatever happens, the terminal comes back.
-	defer r.echo.restore()
+	// Ctrl+C is read, not signalled, while the run goes on (echo.begin).
+	// Whatever happens, the terminal comes back as it was.
+	defer r.echo.end()
+	intr, err := r.echo.begin()
+	if err != nil {
+		fmt.Fprintln(out, "(can't set the terminal up: "+err.Error()+"; Ctrl+C reaches the running step too)")
+	}
 
 	sigs, term := opts.Interrupt, opts.Terminate
 	if sigs == nil {
@@ -137,9 +144,9 @@ func Run(drv engine.Driver, action string, in io.Reader, out io.Writer, opts Opt
 	stop := make(chan struct{})
 	defer close(stop)
 	go func() {
-		lr := newLineReader(in)
+		lr := newLineReader(in, intr)
 		for {
-			b, err := lr.next()
+			b, isIntr, err := lr.next()
 			if err != nil {
 				select {
 				case lines <- lineMsg{}:
@@ -148,7 +155,7 @@ func Run(drv engine.Driver, action string, in io.Reader, out io.Writer, opts Opt
 				return
 			}
 			select {
-			case lines <- lineMsg{b: b, ok: true}:
+			case lines <- lineMsg{b: b, ok: true, intr: isIntr}:
 			case <-stop:
 				clear(b)
 				return
@@ -163,8 +170,8 @@ func Run(drv engine.Driver, action string, in io.Reader, out io.Writer, opts Opt
 	return code
 }
 
-// pause is -p: wait for Enter, so a terminal opened just for the run stays
-// until it was read.
+// pause is -p: wait for Enter (or Ctrl+C), so a terminal opened just for
+// the run stays until it was read.
 func (r *runner) pause(lines <-chan lineMsg) {
 	r.echo.restore()
 	fmt.Fprintln(r.out, "Press Enter to close")
@@ -194,6 +201,10 @@ func (r *runner) loop(lines <-chan lineMsg, sigs, term <-chan os.Signal) int {
 			if !m.ok {
 				r.eof, lines = true, nil
 				r.inputGone()
+				continue
+			}
+			if m.intr {
+				r.interrupt()
 				continue
 			}
 			r.line(m.b)

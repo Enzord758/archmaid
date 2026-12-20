@@ -462,6 +462,16 @@ comments and `git log`; this is the "read before you touch it" list.
     it) until `engine.Secret`, the one copy the engine keeps, a Go string
     as in the TUI (accepted there: not dumpable, no core).
     `TestPasswordLeavesNoCopyInTheReader`.
+  - *Ctrl+C is read, not signalled:* the step children share archmaid's
+    session and process group (`TestNoSetsid`), so with the terminal's ISIG
+    on, Ctrl+C was a SIGINT to pacman, yay and sudo at once, before "Stop
+    the run?" was answered. `echo.begin` turns ISIG off for the run (as the
+    TUI's raw mode does) and sets `VEOL` to the interrupt character, so the
+    line discipline hands it to `lineReader` at once; `echo.end` (deferred
+    in `Run`) puts the terminal back as it was. A SIGINT from elsewhere
+    (`kill -INT`) still asks. Ctrl+\\ and Ctrl+Z are plain input during a
+    run, as in the TUI. `TestCtrlCOnTheTerminalReachesNoStep` runs the CLI
+    as the session leader of a pty with a real step child.
 - **`SUDO_ASKPASS` goes only to steps that use sudo.** It is never set in
   archmaid's own environment: `privilege.Sudo.Command`/`Env` give it to `NeedsPriv` steps (sudo
   steps and the update) and strips it from every other child, including a value

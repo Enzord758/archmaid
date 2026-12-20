@@ -18,6 +18,10 @@ func openPty(t *testing.T) (master, slave *os.File) {
 	if err != nil {
 		t.Skipf("no /dev/ptmx: %v", err)
 	}
+	// Non-blocking, so the File is pollable and Close ends a pending Read.
+	if err := unix.SetNonblock(fd, true); err != nil {
+		t.Fatal(err)
+	}
 	m := os.NewFile(uintptr(fd), "ptmx")
 	t.Cleanup(func() { m.Close() })
 	if err := unix.IoctlSetPointerInt(fd, unix.TIOCSPTLCK, 0); err != nil {

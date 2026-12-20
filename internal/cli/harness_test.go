@@ -43,10 +43,21 @@ type fakeTTY struct {
 	lastL []uint32
 }
 
-func newFakeTTY() *fakeTTY {
-	t := &fakeTTY{}
-	t.cur.Lflag = unix.ECHO | unix.ICANON | unix.ISIG
-	return t
+// fakeOrig is the fake terminal as a run finds it: a shell's cooked mode,
+// Ctrl+C the interrupt character.
+func fakeOrig() unix.Termios {
+	var tio unix.Termios
+	tio.Lflag = unix.ECHO | unix.ICANON | unix.ISIG
+	tio.Cc[unix.VINTR] = 3
+	return tio
+}
+
+func newFakeTTY() *fakeTTY { return &fakeTTY{cur: fakeOrig()} }
+
+func (f *fakeTTY) now() unix.Termios {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.cur
 }
 
 func (f *fakeTTY) Get() (unix.Termios, error) {

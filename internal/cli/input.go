@@ -8,33 +8,43 @@ import "io"
 // the line it returns (which the caller zeroes) until it becomes the
 // engine.Secret. bufio keeps the last 4 KiB read in its buffer, and the
 // string conversions it invited made two more copies.
+//
+// intr, when not 0, is the terminal's interrupt character (Ctrl+C), which
+// echo.begin makes a line end: next reports it as intr, and drops (zeroed)
+// what was typed on the line in front of it.
 type lineReader struct {
 	r     io.Reader
+	intr  byte
 	pend  []byte // read, not handed out yet
 	chunk []byte // one Read's worth
 	err   error  // the input's end (or failure), once pend is used up
 }
 
-func newLineReader(r io.Reader) *lineReader {
-	return &lineReader{r: r, chunk: make([]byte, 256)}
+func newLineReader(r io.Reader, intr byte) *lineReader {
+	return &lineReader{r: r, intr: intr, chunk: make([]byte, 256)}
 }
 
-// next returns the next line without its "\n" or "\r\n". At the end of the
-// input it returns the last, unterminated line first (if any), then err.
-func (l *lineReader) next() (line []byte, err error) {
+// next returns the next line without its "\n" or "\r\n", or intr true
+// for a Ctrl+C. At the end of the input it returns the last, unterminated
+// line first (if any), then err.
+func (l *lineReader) next() (line []byte, intr bool, err error) {
 	for {
 		for i, c := range l.pend {
+			if l.intr != 0 && c == l.intr {
+				l.drop(i + 1)
+				return nil, true, nil
+			}
 			if c == '\n' {
 				line = trimCR(l.take(i))
 				l.drop(1)
-				return line, nil
+				return line, false, nil
 			}
 		}
 		if l.err != nil {
 			if len(l.pend) > 0 {
-				return trimCR(l.take(len(l.pend))), nil
+				return trimCR(l.take(len(l.pend))), false, nil
 			}
-			return nil, l.err
+			return nil, false, l.err
 		}
 		n, err := l.r.Read(l.chunk)
 		l.add(l.chunk[:n])

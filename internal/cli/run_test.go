@@ -11,6 +11,7 @@ import (
 	"github.com/Enzord758/archmaid/internal/engine/stub"
 	runreport "github.com/Enzord758/archmaid/internal/report"
 	"github.com/Enzord758/archmaid/internal/steps"
+	"golang.org/x/sys/unix"
 )
 
 func TestGateYesRunsToTheEnd(t *testing.T) {
@@ -246,17 +247,22 @@ func TestWrongPasswordThenRight(t *testing.T) {
 	if out := s.out.String(); strings.Contains(out, "hunter2") || strings.Contains(out, stub.WrongPassword+"\n") {
 		t.Errorf("a password is in the output:\n%s", out)
 	}
-	// Termios through the seam: off (get, set) per prompt, restored after each.
+	// Termios through the seam: the run's mode first (ISIG off), then echo
+	// off (get, set) per prompt and back after each, then the terminal as
+	// it was.
 	s.tty.mu.Lock()
 	defer s.tty.mu.Unlock()
-	if got := strings.Join(s.tty.calls, " "); got != "get set set get set set" {
-		t.Errorf("termios calls %q, want get set set get set set", got)
+	if got, want := strings.Join(s.tty.calls, " "), "get set get set set get set set set"; got != want {
+		t.Errorf("termios calls %q, want %s", got, want)
 	}
 	for i, l := range s.tty.lastL {
-		wantOff := i%2 == 0
-		if (l&0x8 == 0) != wantOff { // unix.ECHO
-			t.Errorf("set %d: Lflag %#x, echo off = %v wanted", i, l, wantOff)
+		wantOff, wantISIG := i == 1 || i == 3, i == len(s.tty.lastL)-1
+		if (l&unix.ECHO == 0) != wantOff || (l&unix.ISIG != 0) != wantISIG {
+			t.Errorf("set %d: Lflag %#x, echo off = %v and ISIG = %v wanted", i, l, wantOff, wantISIG)
 		}
+	}
+	if s.tty.cur != fakeOrig() {
+		t.Errorf("the terminal was left as %+v", s.tty.cur)
 	}
 }
 
@@ -286,8 +292,13 @@ func TestGateInFrontOfThePasswordDeclined(t *testing.T) {
 	}
 	s.tty.mu.Lock()
 	defer s.tty.mu.Unlock()
-	if len(s.tty.calls) != 0 {
-		t.Errorf("the terminal was touched: %v", s.tty.calls)
+	for i, l := range s.tty.lastL {
+		if l&unix.ECHO == 0 {
+			t.Errorf("set %d turned the echo off: Lflag %#x", i, l)
+		}
+	}
+	if s.tty.cur != fakeOrig() {
+		t.Errorf("the terminal was left as %+v", s.tty.cur)
 	}
 }
 
@@ -446,6 +457,46 @@ func TestCtrlCYesAbortsAndNoWarningForAUserStep(t *testing.T) {
 	s.send("y")
 	if code := s.wait(); code != ExitAborted {
 		t.Fatalf("exit %d", code)
+	}
+}
+
+// TestCtrlCTypedIsReadNotSignalled: during the run ISIG is off and Ctrl+C
+// ends a line (VEOL), so the reader gets it: the first asks, the second
+// stops. Afterwards the terminal is as it was. (TestCtrlCOnTheTerminal-
+// ReachesNoStep is the same in a real terminal, with a real step child.)
+func TestCtrlCTypedIsReadNotSignalled(t *testing.T) {
+	f := runningRoot()
+	s := start(t, f, actions.IDFullCleanup, nil)
+	s.waitFor("working")
+	if cur := s.tty.now(); cur.Lflag&unix.ISIG != 0 || cur.Cc[unix.VEOL] != 3 || cur.Lflag&unix.ECHO == 0 {
+		t.Errorf("during the run: Lflag %#x, VEOL %d; want ISIG off, echo on, VEOL Ctrl+C", cur.Lflag, cur.Cc[unix.VEOL])
+	}
+	io.WriteString(s.in, "half typed\x03")
+	s.waitFor("Stop the run? [y/N]")
+	io.WriteString(s.in, "\x03")
+	if code := s.wait(); code != ExitAborted {
+		t.Fatalf("exit %d:\n%s", code, s.out.String())
+	}
+	if _, ok := f.lastCmd().(engine.Abort); !ok {
+		t.Errorf("last command %#v", f.lastCmd())
+	}
+	if cur := s.tty.now(); cur != fakeOrig() {
+		t.Errorf("the terminal was left as %+v", cur)
+	}
+}
+
+// TestNoInterruptCharacterLeavesTheTerminal: with VINTR disabled there is no
+// Ctrl+C to take over, and the terminal's modes are not touched.
+func TestNoInterruptCharacterLeavesTheTerminal(t *testing.T) {
+	f := newFake(func(engine.Command) []engine.Event { return []engine.Event{finished(engine.OutcomeCompleted, 0)} })
+	tty := newFakeTTY()
+	tty.cur.Cc[unix.VINTR] = 0
+	s := start(t, f, "x", func(o *Options) { o.TTY = tty })
+	s.wait()
+	tty.mu.Lock()
+	defer tty.mu.Unlock()
+	if got := strings.Join(tty.calls, " "); got != "get" {
+		t.Errorf("termios calls %q, want only a get", got)
 	}
 }
 

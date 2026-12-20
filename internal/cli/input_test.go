@@ -29,17 +29,17 @@ func (c *chunks) Read(p []byte) (int, error) {
 
 func TestLineReaderSplitsLikeReadBytes(t *testing.T) {
 	c := &chunks{parts: []string{"a\r\n\nb", "c\nd\r", "\ntail"}}
-	lr := newLineReader(c)
+	lr := newLineReader(c, 0)
 	for _, want := range []string{"a", "", "bc", "d", "tail"} {
-		got, err := lr.next()
-		if err != nil || string(got) != want {
-			t.Fatalf("next() = %q, %v; want %q", got, err, want)
+		got, intr, err := lr.next()
+		if err != nil || intr || string(got) != want {
+			t.Fatalf("next() = %q, %v, %v; want %q", got, intr, err, want)
 		}
 	}
-	if got, err := lr.next(); err != io.EOF || got != nil {
+	if got, _, err := lr.next(); err != io.EOF || got != nil {
 		t.Fatalf("at the end: %q, %v", got, err)
 	}
-	if got, err := lr.next(); err != io.EOF || got != nil {
+	if got, _, err := lr.next(); err != io.EOF || got != nil {
 		t.Fatalf("after the end: %q, %v", got, err)
 	}
 }
@@ -57,9 +57,9 @@ func TestPasswordLeavesNoCopyInTheReader(t *testing.T) {
 	}
 	parts[len(parts)-1] += "\r\nnext line\n"
 	c := &chunks{parts: parts}
-	lr := newLineReader(c)
+	lr := newLineReader(c, 0)
 	c.lr = lr
-	got, err := lr.next()
+	got, _, err := lr.next()
 	if err != nil || string(got) != secret {
 		t.Fatalf("next() = %q, %v", got, err)
 	}
@@ -77,5 +77,33 @@ func TestPasswordLeavesNoCopyInTheReader(t *testing.T) {
 	// What is not handed out yet is still there.
 	if !bytes.Contains(lr.pend, []byte("next line")) {
 		t.Errorf("the next line is gone: %q", lr.pend)
+	}
+}
+
+// TestLineReaderInterrupt: the interrupt character ends a line at once and
+// is reported as such; what was typed in front of it is dropped, zeroed.
+func TestLineReaderInterrupt(t *testing.T) {
+	c := &chunks{parts: []string{"half a passw\x03", "y\n\x03"}}
+	lr := newLineReader(c, 3)
+	c.lr = lr
+	if got, intr, err := lr.next(); err != nil || !intr || got != nil {
+		t.Fatalf("first: %q, %v, %v; want a Ctrl+C", got, intr, err)
+	}
+	c.backed = append(c.backed, lr.pend[:cap(lr.pend)], lr.chunk)
+	for i, b := range c.backed {
+		if bytes.Contains(b, []byte("passw")) {
+			t.Errorf("buffer %d still holds the line in front of Ctrl+C: %q", i, b)
+		}
+	}
+	if got, intr, err := lr.next(); err != nil || intr || string(got) != "y" {
+		t.Fatalf("second: %q, %v, %v", got, intr, err)
+	}
+	if _, intr, err := lr.next(); err != nil || !intr {
+		t.Fatalf("third: %v, %v; want a Ctrl+C", intr, err)
+	}
+	// Without an interrupt character, 0x03 is just a byte of the line.
+	lr = newLineReader(&chunks{parts: []string{"a\x03b\n"}}, 0)
+	if got, intr, _ := lr.next(); intr || string(got) != "a\x03b" {
+		t.Errorf("intr 0: %q, %v", got, intr)
 	}
 }
