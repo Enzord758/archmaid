@@ -29,7 +29,7 @@ func (r *runner) summary(f engine.Finished) {
 		} else {
 			r.printf("Done.\n")
 		}
-	case f.Errs > 0 || f.Refused > 0:
+	case r.problems(&f):
 		r.printf("%s\n", r.red("Finished with problems in "+fmtDur(f.Elapsed)+"."))
 	default:
 		r.printf("%s\n", r.green("Finished in "+fmtDur(f.Elapsed)+"."))
@@ -37,6 +37,7 @@ func (r *runner) summary(f engine.Finished) {
 	if r.report != nil {
 		r.reportLines(r.report.Report)
 	} else if f.Outcome == engine.OutcomeCompleted || f.Outcome == engine.OutcomeAborted {
+		f.Errs, f.Refused = max(f.Errs, r.stepErrs), max(f.Refused, r.stepRefused)
 		r.printf("Steps: %s\n", tally(f))
 	}
 	if dir := r.logFolder(); dir != "" {

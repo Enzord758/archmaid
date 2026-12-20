@@ -488,6 +488,19 @@ comments and `git log`; this is the "read before you touch it" list.
     runs `drv.Close`, the release, `StopAskpass`, `Finish` and the drop in a
     defer, so a panic in the run skips none of them. Each is bounded.
     `TestRunCLICleanupSurvivesLateSignals`, `TestRunCLICleanupRunsOnAPanic`.
+  - *Exit codes:* 0 done (a declined gate: "Nothing was run."), 1 a failed
+    or refused root step, a failed discovery or a run without a result, 2
+    the command line or no terminal (main), 130 stopped by the user. The
+    CLI counts the Failed and AuthRefused `StepDone`s it shows as well as
+    `Finished.Errs`/`Refused` (`runner.problems`): the stub's scripts never
+    set `Finished.Refused` (stub fidelity, open), and a run whose root steps
+    were all refused said "Finished in 4s." and exited 0 on it.
+    `TestExitCodesOnTheStub`.
+  - *`--update`'s timeout* kills only the script (no process group,
+    `TestNoSetsid`): its checkupdates or AUR query may run on until it ends
+    by itself (it changes nothing; its temporary database stays locked until
+    then, and the script, which would write the cache, is gone). Accepted;
+    the message says so.
 - **`SUDO_ASKPASS` goes only to steps that use sudo.** It is never set in
   archmaid's own environment: `privilege.Sudo.Command`/`Env` give it to `NeedsPriv` steps (sudo
   steps and the update) and strips it from every other child, including a value

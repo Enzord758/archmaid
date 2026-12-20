@@ -95,10 +95,14 @@ type runner struct {
 	epoch    atomic.Uint64
 	gateDone bool // the proceed-gate was answered yes in front of a password
 	failed   bool // a discovery failed
-	report   *engine.RunReport
-	finished *engine.Finished
-	action   string
-	started  time.Time
+	// stepErrs and stepRefused count the Failed and AuthRefused StepDones
+	// shown, so the exit code and the summary never say success after one,
+	// whatever the Driver's Finished tally says (problems).
+	stepErrs, stepRefused int
+	report                *engine.RunReport
+	finished              *engine.Finished
+	action                string
+	started               time.Time
 }
 
 var sgrRE = regexp.MustCompile(`\x1b\[[0-9;]*m`)
@@ -234,10 +238,16 @@ func (r *runner) exitCode() int {
 	switch {
 	case r.aborted:
 		return ExitAborted
-	case r.failed || (f != nil && (f.Errs > 0 || f.Refused > 0)):
+	case r.failed || r.problems(f):
 		return ExitFailed
 	}
 	return ExitOK
+}
+
+// problems reports a step that failed or was refused its privilege: by the
+// Driver's tally, or by a StepDone the run showed.
+func (r *runner) problems(f *engine.Finished) bool {
+	return r.stepErrs > 0 || r.stepRefused > 0 || (f != nil && (f.Errs > 0 || f.Refused > 0))
 }
 
 // abort sends engine.Abort.
@@ -536,8 +546,10 @@ func (r *runner) stepDone(ev engine.StepDone) {
 	case steps.OK:
 		r.printf("    %s %s\n", r.green("OK"), r.dim("("+fmtDur(ev.Elapsed)+")"))
 	case steps.Failed:
+		r.stepErrs++
 		r.printf("    %s%s\n", r.red("FAILED"), msg)
 	case steps.AuthRefused:
+		r.stepRefused++
 		r.printf("    %s%s\n", r.yellow("skipped, not authorised"), msg)
 	default:
 		r.printf("    %s%s\n", r.yellow("skipped"), msg)
