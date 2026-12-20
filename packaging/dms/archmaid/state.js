@@ -810,8 +810,11 @@ function ago(then, now) {
 //   hasGui      archmaid-gui is on PATH
 //   terminal    value of $TERMINAL ("" or undefined when unset)
 //   hasXdgTerm  xdg-terminal-exec is on PATH
-// The TUI fallback passes --full-cleanup, so it opens Full Cleanup's gate like
-// the GUI's --confirm fullcleanup does.
+// The terminal fallback runs the line-based CLI (archmaid v1.4, no TUI):
+// --full-cleanup asks Full Cleanup's gate as a [y/N] line like the GUI's
+// --confirm fullcleanup does, and --pause keeps the terminal open after the
+// run (and after a refusal), so the summary or the error stays on screen
+// until Enter.
 // Returns {argv:[...]} or {error:"..."}. argv is never run through a shell.
 function launchPlan(hasGui, terminal, hasXdgTerm) {
     if (hasGui)
@@ -820,10 +823,10 @@ function launchPlan(hasGui, terminal, hasXdgTerm) {
         return w.length > 0;
     });
     if (words.length > 0)
-        return { argv: words.concat(["-e", "archmaid", "--full-cleanup"]) };
+        return { argv: words.concat(["-e", "archmaid", "--full-cleanup", "--pause"]) };
     if (hasXdgTerm)
-        return { argv: ["xdg-terminal-exec", "archmaid", "--full-cleanup"] };
-    return { error: "Set $TERMINAL (for example kitty) or install xdg-terminal-exec to open the archmaid TUI" };
+        return { argv: ["xdg-terminal-exec", "archmaid", "--full-cleanup", "--pause"] };
+    return { error: "Set $TERMINAL (for example kitty) or install xdg-terminal-exec to run archmaid in a terminal" };
 }
 
 // --- the hero's fill: always a surface its text can be read on (#301) ---

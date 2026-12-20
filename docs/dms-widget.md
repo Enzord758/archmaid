@@ -237,8 +237,11 @@ Found: dms-shell 1.6.2-1, quickshell 0.3.1-1.1. Installed plugins in
 - Helper: installed or not (hint text only).
 - Button **Run Full Cleanup**: launches `archmaid-gui --confirm fullcleanup` (the
   GTK app opened on Full Cleanup's confirm) if `archmaid-gui` is on PATH, else
-  `$TERMINAL -e archmaid --full-cleanup` (setting: command override; the TUI
-  opens on the same gate). It only *starts a UI*;
+  `$TERMINAL -e archmaid --full-cleanup --pause` (setting: command override;
+  the line-based CLI asks the same gate as a `[y/N]` line, and `--pause`
+  keeps the terminal open until Enter so the summary or an error stays on screen;
+  with `xdg-terminal-exec` instead of `$TERMINAL`: `xdg-terminal-exec archmaid
+  --full-cleanup --pause`). It only *starts a UI*;
   all authentication happens there.
 - Button Refresh.
 
