@@ -228,6 +228,13 @@ type NeedsPassword struct {
 	// ("Proceed with full cleanup?"), so a dialog can ask it with the
 	// password; "" when the action has none, and for askpass.
 	Gate string
+	// Plan and YesLabel are, with a Gate, what the gate's NeedsConfirm
+	// carries (ConfirmGate): the steps it would run and its yes word
+	// ("Proceed"); empty without a Gate, and for askpass. A front end that
+	// asks the gate with the password may show them, or ignore them (the
+	// GUI does).
+	Plan     []PlanStep
+	YesLabel string
 	// Polkit marks an askpass prompt from polkit's text agent for a helper
 	// step (AskpassRequest.Polkit), not sudo's; Action is the polkit action
 	// id it authenticates, as the agent read it (an org.archmaid.helper.*

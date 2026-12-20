@@ -2,6 +2,7 @@ package stub
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -32,8 +33,15 @@ func passwordPrompts(evs []engine.Event) []engine.NeedsPassword {
 func TestUncachedOpensWithPassword(t *testing.T) {
 	evs := playAnswers(t, IDFullCleanupUncached, cancelled)
 	np := passwordPrompts(evs)
-	want := engine.NeedsPassword{ID: 1, Kind: engine.PasswordUpFront, Gate: "Proceed with full cleanup?", AttemptsLeft: 3}
-	if len(np) != 1 || np[0] != want {
+	want := engine.NeedsPassword{ID: 1, Kind: engine.PasswordUpFront, Gate: "Proceed with full cleanup?", AttemptsLeft: 3,
+		YesLabel: "Proceed"}
+	if len(np) == 1 && len(np[0].Plan) == 0 {
+		t.Error("the prompt that stands in for the gate lists no plan")
+	}
+	if len(np) == 1 {
+		want.Plan = np[0].Plan
+	}
+	if len(np) != 1 || !reflect.DeepEqual(np[0], want) {
 		t.Errorf("prompts %#v, want [%#v]", np, want)
 	}
 	for _, ev := range evs {
@@ -92,12 +100,12 @@ func TestUncachedWrongOnce(t *testing.T) {
 		engine.AuthWaiting{Kind: engine.WaitPasswordCheck},
 		engine.AuthResolved{Granted: false, AttemptsLeft: 2},
 		engine.NeedsPassword{ID: 2, Kind: engine.PasswordUpFront, Gate: "Proceed with full cleanup?", AttemptsLeft: 2,
-			Error: "Incorrect password — 2 attempts left"},
+			Error: "Incorrect password — 2 attempts left", Plan: evs[at].(engine.NeedsPassword).Plan, YesLabel: "Proceed"},
 		engine.AuthWaiting{Kind: engine.WaitPasswordCheck},
 		engine.AuthResolved{Granted: true},
 	}
 	for i, w := range want {
-		if got := evs[at+1+i]; got != w {
+		if got := evs[at+1+i]; !reflect.DeepEqual(got, w) {
 			t.Fatalf("event +%d: got %#v, want %#v", 1+i, got, w)
 		}
 	}
@@ -166,7 +174,7 @@ func TestAskpassMidStep(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			evs := playAnswers(t, IDFullCleanupAskpass, yes, c.h)
 			np := passwordPrompts(evs)
-			if len(np) != 1 || np[0] != want {
+			if len(np) != 1 || !reflect.DeepEqual(np[0], want) {
 				t.Fatalf("prompts %#v, want [%#v]", np, want)
 			}
 			var auth []engine.Event

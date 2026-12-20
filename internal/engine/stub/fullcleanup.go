@@ -210,7 +210,8 @@ func fullCleanupWith(start time.Time, o fcOpts) Script {
 	cancelled := func(c *builder) { c.finish("fullcleanup", engine.OutcomeCancelled) }
 	if o.uncached {
 		// The probe found no ticket: the password prompt is the gate.
-		b.password(engine.NeedsPassword{Kind: engine.PasswordUpFront, Gate: gate, AttemptsLeft: 3},
+		b.password(engine.NeedsPassword{Kind: engine.PasswordUpFront, Gate: gate, AttemptsLeft: 3,
+			Plan: append([]engine.PlanStep(nil), b.plan...), YesLabel: "Proceed"},
 			func(c *builder) { fcQueue(c, o) }, fcGone, cancelled)
 		return b.script
 	}

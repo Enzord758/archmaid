@@ -112,8 +112,15 @@ func (s *Session) askPassword(o *Output, why string) {
 	if s.opts.GateAfterAuth {
 		gate = "" // the confirm follows the password (authorized)
 	}
-	o.event(NeedsPassword{ID: r.prompt, Kind: PasswordUpFront, AttemptsLeft: maxAttempts - r.attempts, Error: why,
-		Gate: gate})
+	np := NeedsPassword{ID: r.prompt, Kind: PasswordUpFront, AttemptsLeft: maxAttempts - r.attempts, Error: why,
+		Gate: gate}
+	if gate != "" {
+		// The prompt stands in for the gate: it carries what the gate's
+		// NeedsConfirm would (authorized), so a front end can list the plan
+		// before it asks.
+		np.Plan, np.YesLabel = planSteps(hyprpmLast(r.pending)), "Proceed"
+	}
+	o.event(np)
 }
 
 // submitUpFront hands the password to the Driver's two-stage check, with

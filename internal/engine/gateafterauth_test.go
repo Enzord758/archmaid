@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	. "github.com/Enzord758/archmaid/internal/engine"
+	"reflect"
 	"testing"
 )
 
@@ -66,4 +67,36 @@ func TestGateAfterAuthOffKeepsThePromptAsTheGate(t *testing.T) {
 	h.password("pw")
 	o := h.handle(AuthDone{OK: true})
 	event[QueueStarted](t, o)
+}
+
+// #353: with no cached ticket the gate arrives inside NeedsPassword, and
+// carries the plan and the yes word the gate's NeedsConfirm carries.
+func TestUpFrontPasswordCarriesTheGatesPlan(t *testing.T) {
+	h := newHarness(t, Options{}, sudoQueue())
+	np := h.toPrompt("q")
+
+	c := newHarness(t, Options{}, sudoQueue())
+	c.start("q")
+	nc := event[NeedsConfirm](t, c.handle(ProbeDone{Cached: true}))
+	if len(nc.Plan) == 0 {
+		t.Fatal("the gate's NeedsConfirm has no plan")
+	}
+	if !reflect.DeepEqual(np.Plan, nc.Plan) || np.YesLabel != nc.YesLabel || np.YesLabel != "Proceed" {
+		t.Errorf("NeedsPassword plan %+v / %q, want the gate's %+v / %q", np.Plan, np.YesLabel, nc.Plan, nc.YesLabel)
+	}
+	// A wrong password asks again with the same gate.
+	h.password("bad")
+	np2 := event[NeedsPassword](t, h.handle(AuthDone{OK: false}))
+	if !reflect.DeepEqual(np2.Plan, nc.Plan) {
+		t.Errorf("the re-ask's plan = %+v", np2.Plan)
+	}
+}
+
+// No gate, no plan: the GateAfterAuth prompt (the GUI's, the TUI's) and an
+// action without a gate carry none.
+func TestUpFrontPasswordWithoutGateHasNoPlan(t *testing.T) {
+	h := newHarness(t, Options{GateAfterAuth: true}, sudoQueue())
+	if np := h.toPrompt("q"); np.Plan != nil || np.YesLabel != "" {
+		t.Errorf("plan %+v / %q on a prompt that is not the gate", np.Plan, np.YesLabel)
+	}
 }

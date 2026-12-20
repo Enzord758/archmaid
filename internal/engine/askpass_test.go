@@ -42,7 +42,7 @@ func TestSessionAskpassRight(t *testing.T) {
 	np := event[NeedsPassword](t, o)
 	want := NeedsPassword{ID: np.ID, Kind: PasswordAskpass, Step: "p", Requester: "/usr/bin/update (pid 42)",
 		Prompt: "[sudo] password for me:", AttemptsLeft: 3}
-	if np != want {
+	if !reflect.DeepEqual(np, want) {
 		t.Errorf("NeedsPassword = %+v,\nwant %+v", np, want)
 	}
 	noOutput(t, "Confirm on an askpass prompt", h.s.Confirm(np.ID, true))
