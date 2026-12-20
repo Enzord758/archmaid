@@ -69,7 +69,7 @@ func TestOrphanConfirmShowsBothListsAndNeverDefaultsYes(t *testing.T) {
 	s.send("y")
 	s.waitFor("Remove 2 orphaned package(s)")
 	out := s.out.String()
-	for _, want := range []string{"Orphaned packages (2):", "  libfoo", "Removed with them, 3 in all:", "  libbaz", "[y/N] (y = Remove)"} {
+	for _, want := range []string{"Orphaned packages (2):", "  libfoo", "Removed with them (1):", "  libbaz", "[y/N] (y = Remove)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("orphan confirm lacks %q:\n%s", want, out)
 		}
@@ -231,9 +231,11 @@ func TestWrongPasswordThenRight(t *testing.T) {
 	s.waitFor("Password for sudo")
 	waitEcho(t, s, false)
 	s.send(stub.WrongPassword)
-	s.waitFor("Incorrect password")
-	s.waitFor("2 attempt(s) left.")
+	s.waitFor("Incorrect password — 2 attempts left")
 	waitEcho(t, s, false)
+	if got := strings.Count(s.out.String(), "attempts left") + strings.Count(s.out.String(), "attempt(s) left"); got != 1 {
+		t.Errorf("the attempts left are said %d times, want once:\n%s", got, s.out.String())
+	}
 	s.send("hunter2")
 	s.waitFor("Checking the password")
 	s.waitFor("Remove 2 orphaned package(s)")
@@ -576,7 +578,7 @@ func TestFailedStepExits1(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	out := s.out.String()
-	for _, want := range []string{"FAILED: exit status 1", "skipped: nothing to do", "Dry run", "Finished with problems", "1 failed, 1 skipped"} {
+	for _, want := range []string{"FAILED: exit status 1", "skipped: nothing to do", "Dry run", "Finished with problems", "1 failed (Updating system), 1 skipped"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q:\n%s", want, out)
 		}
@@ -673,7 +675,7 @@ func TestPlanChangesAndInsertions(t *testing.T) {
 	s := start(t, f, "x", nil)
 	s.wait()
 	out := s.out.String()
-	for _, want := range []string{"Plan: added Removing orphans", "Updating Hyprland plugins changed (asks first) (optional)", "==> Removing orphans", "==> gone", "4 lines skipped", "\nred\n"} {
+	for _, want := range []string{"Added to the plan: Removing orphans", "Updating Hyprland plugins changed (asks first) (optional)", "==> Removing orphans", "==> gone", "4 lines skipped", "\nred\n"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q:\n%s", want, out)
 		}

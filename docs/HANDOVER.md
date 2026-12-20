@@ -501,6 +501,15 @@ comments and `git log`; this is the "read before you touch it" list.
     by itself (it changes nothing; its temporary database stays locked until
     then, and the script, which would write the cache, is gone). Accepted;
     the message says so.
+  - *The gate with no cached ticket (#353):* the CLI runs with
+    `GateAfterAuth` false, so with no ticket the gate is the up-front
+    `NeedsPassword.Gate`; `NeedsPassword` carries the gate's `Plan` and
+    `YesLabel` (engine `askPassword`, the stub's uncached script) and the
+    CLI prints them as for a `NeedsConfirm` gate. `NeedsPassword` is no
+    longer comparable with `==` (a slice): tests use `reflect.DeepEqual`.
+    The orphan probe's output is held (`runner.probeLines`) until its
+    removal step is inserted (then dropped, the question lists the orphans)
+    or the next event (then shown); `TestOrphansShownOnce`.
 - **`SUDO_ASKPASS` goes only to steps that use sudo.** It is never set in
   archmaid's own environment: `privilege.Sudo.Command`/`Env` give it to `NeedsPriv` steps (sudo
   steps and the update) and strips it from every other child, including a value

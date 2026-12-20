@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -95,6 +96,18 @@ type runner struct {
 	epoch    atomic.Uint64
 	gateDone bool // the proceed-gate was answered yes in front of a password
 	failed   bool // a discovery failed
+	// ran is set when a step started: a stop before that ran nothing.
+	ran bool
+	// failedSteps are the titles of the steps that failed, for the summary.
+	failedSteps []string
+	// askShown is set once the stop question was shown again after output
+	// arrived while it was open.
+	askShown bool
+	// probe holds the orphan probe's output and its "OK" line until the
+	// removal's own question shows the list (probeLines, probeDone).
+	probing    bool
+	probeLines []string
+	probeDone  string
 	// stepErrs and stepRefused count the Failed and AuthRefused StepDones
 	// shown, so the exit code and the summary never say success after one,
 	// whatever the Driver's Finished tally says (problems).
@@ -279,7 +292,21 @@ func (r *runner) askStop() {
 	if r.rootRunning() {
 		fmt.Fprintln(r.out, r.yellow(RootWarning))
 	}
-	fmt.Fprint(r.out, "Stop the run? [y/N] (Ctrl+C again stops) ")
+	r.askShown = false
+	fmt.Fprint(r.out, stopQuestion)
+}
+
+const stopQuestion = "Stop the run? [y/N] (Ctrl+C again stops) "
+
+// reask shows the stop question again, once, after output arrived while it
+// was open: a download's progress lines would otherwise bury it. It starts
+// on a fresh line and leaves what the user has typed alone (no flush).
+func (r *runner) reask() {
+	if !r.asking || r.askShown {
+		return
+	}
+	r.askShown = true
+	fmt.Fprint(r.out, "\n"+stopQuestion)
 }
 
 func (r *runner) rootRunning() bool {
@@ -393,6 +420,28 @@ func (r *runner) printPlan(plan []engine.PlanStep) {
 	}
 }
 
+// titleOf is the plan's title of the step ev is about.
+func (r *runner) titleOf(ev engine.StepDone) string {
+	if ev.Index >= 0 && ev.Index < len(r.plan) && r.plan[ev.Index].ID == ev.ID {
+		return stepTitle(r.plan[ev.Index])
+	}
+	for _, p := range r.plan {
+		if p.ID == ev.ID {
+			return stepTitle(p)
+		}
+	}
+	return ev.ID
+}
+
+// flushProbe shows what the orphan probe printed, and its result line.
+func (r *runner) flushProbe() {
+	for _, l := range r.probeLines {
+		r.printf("%s\n", l)
+	}
+	r.out.Write([]byte(r.probeDone))
+	r.probeLines, r.probeDone = nil, ""
+}
+
 func fmtDur(d time.Duration) string {
 	if d < time.Second {
 		return "<1s"
@@ -404,6 +453,11 @@ func fmtDur(d time.Duration) string {
 
 // event shows ev; it returns true when the run is over.
 func (r *runner) event(ev engine.Event) bool {
+	switch ev.(type) {
+	case engine.OutputChunk, engine.StepDone, engine.StepInserted:
+	default:
+		r.flushProbe() // the probe's lines wait only for its removal step
+	}
 	switch ev := ev.(type) {
 	case engine.PhaseChanged:
 		if ev.Phase == engine.PhaseDiscovering && ev.Busy != "" {
@@ -423,7 +477,13 @@ func (r *runner) event(ev engine.Event) bool {
 	case engine.StepInserted:
 		i := min(max(ev.Index, 0), len(r.plan))
 		r.plan = append(r.plan[:i], append([]engine.PlanStep{ev.Step}, r.plan[i:]...)...)
-		r.printf("%s\n", r.dim("Plan: added "+stepTitle(ev.Step)))
+		if ev.Step.ID == steps.IDOrphansRemove {
+			// Its question lists the orphans: the probe's own preview of
+			// them is dropped, not shown a second time.
+			r.probeLines = nil
+		}
+		r.flushProbe()
+		r.printf("%s\n", r.dim("Added to the plan: "+stepTitle(ev.Step)))
 	case engine.PlanChanged:
 		if ev.Index >= 0 && ev.Index < len(r.plan) {
 			r.plan[ev.Index] = ev.Step
@@ -437,13 +497,23 @@ func (r *runner) event(ev engine.Event) bool {
 		}
 		r.printf("%s\n", r.dim("Plan: "+stepTitle(ev.Step)+" changed"+extra))
 	case engine.StepStarted:
-		r.running = ev.Index
+		r.running, r.ran = ev.Index, true
+		r.probing = ev.ID == steps.IDOrphansProbe
 		title := ev.ID
 		if ev.Index >= 0 && ev.Index < len(r.plan) {
 			title = stepTitle(r.plan[ev.Index])
 		}
 		r.printf("%s\n", r.bold("==> "+title))
 	case engine.OutputChunk:
+		if r.probing {
+			for _, l := range ev.Lines {
+				if !r.colour {
+					l = sgrRE.ReplaceAllString(l, "")
+				}
+				r.probeLines = append(r.probeLines, l)
+			}
+			break
+		}
 		if ev.Dropped > 0 {
 			r.printf("%s\n", r.dim(fmt.Sprintf("… %d lines skipped, the log has them", ev.Dropped)))
 		}
@@ -453,8 +523,19 @@ func (r *runner) event(ev engine.Event) bool {
 			}
 			r.printf("%s\n", l)
 		}
+		r.reask()
 	case engine.StepDone:
-		r.stepDone(ev)
+		if r.probing {
+			r.probing = false
+			var b strings.Builder
+			save := r.out
+			r.out = &b
+			r.stepDone(ev)
+			r.out = save
+			r.probeDone = b.String()
+		} else {
+			r.stepDone(ev)
+		}
 		r.running = -1
 	case engine.Aborted:
 		r.aborted, r.running = true, -1
@@ -476,7 +557,10 @@ func (r *runner) event(ev engine.Event) bool {
 		if r.pending != nil && r.pending.id == ev.ID {
 			r.pending = nil
 			r.syncEcho()
-			r.printf("\n%s\n", r.dim("(the question was withdrawn)"))
+			if !r.aborting {
+				// An abort withdraws the question itself: the summary says it.
+				r.printf("\n%s\n", r.dim("(the question was withdrawn)"))
+			}
 		}
 	case engine.AuthWaiting:
 		if ev.Kind == engine.WaitPolkit {
@@ -547,6 +631,7 @@ func (r *runner) stepDone(ev engine.StepDone) {
 		r.printf("    %s %s\n", r.green("OK"), r.dim("("+fmtDur(ev.Elapsed)+")"))
 	case steps.Failed:
 		r.stepErrs++
+		r.failedSteps = append(r.failedSteps, r.titleOf(ev))
 		r.printf("    %s%s\n", r.red("FAILED"), msg)
 	case steps.AuthRefused:
 		r.stepRefused++
@@ -601,7 +686,17 @@ func (r *runner) show() {
 		r.showSelection(p, ev)
 	case engine.NeedsPassword:
 		if p.needGate {
-			r.printf("%s [y/N] ", ev.Gate)
+			// The gate stands in front of the password: the plan first, as
+			// for the confirm of a cached ticket.
+			if len(ev.Plan) > 0 {
+				r.printPlan(ev.Plan)
+				r.planShown = true
+			}
+			hint := ""
+			if ev.YesLabel != "" {
+				hint = " (y = " + ev.YesLabel + ")"
+			}
+			r.printf("%s [y/N]%s ", ev.Gate, hint)
 		} else {
 			r.showPassword(ev)
 		}
@@ -624,9 +719,17 @@ func (r *runner) showConfirm(ev engine.NeedsConfirm) {
 		for _, s := range ev.Direct {
 			r.printf("  %s\n", s)
 		}
-		if len(ev.Cascade) > 0 {
-			r.printf("%s\n", r.bold(fmt.Sprintf("Removed with them, %d in all:", len(ev.Cascade))))
-			for _, s := range ev.Cascade {
+		// The cascade is pacman's list, the orphans included: what goes
+		// with them is the rest (as the GUI's second column).
+		var extra []string
+		for _, c := range ev.Cascade {
+			if name, _, _ := strings.Cut(c, " "); !slices.Contains(ev.Direct, name) {
+				extra = append(extra, c)
+			}
+		}
+		if len(extra) > 0 {
+			r.printf("%s\n", r.bold(fmt.Sprintf("Removed with them (%d):", len(extra))))
+			for _, s := range extra {
 				r.printf("  %s\n", s)
 			}
 		}
@@ -643,6 +746,15 @@ func (r *runner) showConfirm(ev engine.NeedsConfirm) {
 			q += "\n" + ev.Body
 		}
 	}
+	if len(ev.Items) > 0 && len(ev.Direct) == 0 && ev.Title != "" {
+		// The items are listed above: the question's own copy of the list
+		// (the first names and "…and N more") goes, and the question stands
+		// on a line of its own after the list.
+		q = ev.Title
+		if body := bodyWithoutItems(ev.Body, ev.Items); body != "" {
+			q += "\n" + body
+		}
+	}
 	if ev.Destructive {
 		q = r.red(q)
 	}
@@ -655,6 +767,28 @@ func (r *runner) showConfirm(ev engine.NeedsConfirm) {
 		hint = " (y = " + ev.YesLabel + ")"
 	}
 	r.printf("%s %s%s ", q, choice, hint)
+}
+
+var moreLine = regexp.MustCompile(`^(…|\.\.\.)and \d+ more$`)
+
+// bodyWithoutItems is body without the lines that list items (or the "…and
+// N more" line), as the GUI's confirm does.
+func bodyWithoutItems(body string, items []string) string {
+	var keep []string
+	for _, l := range strings.Split(body, "\n") {
+		t := strings.TrimSpace(l)
+		if t != "" && (moreLine.MatchString(t) || slices.Contains(items, t) || shortened(t, items)) {
+			continue
+		}
+		keep = append(keep, l)
+	}
+	return strings.Trim(strings.Join(keep, "\n"), "\n")
+}
+
+// shortened: the TUI's text cuts a long name with "…".
+func shortened(line string, items []string) bool {
+	cut, ok := strings.CutSuffix(line, "…")
+	return ok && slices.ContainsFunc(items, func(it string) bool { return strings.HasPrefix(it, cut) })
 }
 
 func (r *runner) showSelection(p *prompt, ev engine.NeedsSelection) {
@@ -691,8 +825,14 @@ func (r *runner) showSelection(p *prompt, ev engine.NeedsSelection) {
 func (r *runner) showPassword(ev engine.NeedsPassword) {
 	if ev.Error != "" {
 		r.printf("%s\n", r.red(ev.Error))
-		if ev.AttemptsLeft > 0 {
-			r.printf("%d attempt(s) left.\n", ev.AttemptsLeft)
+		// The engine's "Incorrect password — 2 attempts left" says it
+		// already; a lockout notice in its place doesn't.
+		if ev.AttemptsLeft > 0 && !strings.Contains(ev.Error, "attempt") {
+			n := "attempts"
+			if ev.AttemptsLeft == 1 {
+				n = "attempt"
+			}
+			r.printf("%d %s left.\n", ev.AttemptsLeft, n)
 		}
 	}
 	switch {

@@ -183,6 +183,10 @@ Options:
   -h,  --help               show this help and exit
   --version                 print the version and exit
 
+-cc, -ds and -dd ask through their pick or their own question, not a
+"Proceed?" gate; -rp asks for the password first, as it needs root to scan. A
+dry run still asks the orphan question.
+
 Every action but -u and -l refuses to start unless stdin is a terminal (it
 asks questions and may need your password), and exits 2. Ctrl+C asks
 "Stop the run?"; a second Ctrl+C at that question stops it.

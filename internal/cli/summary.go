@@ -17,6 +17,11 @@ func (r *runner) summary(f engine.Finished) {
 		r.printf("Nothing was run.\n")
 		return
 	}
+	if r.aborted && !r.ran {
+		// Stopped at a question, before any step.
+		r.printf("%s\n", r.yellow("Stopped. Nothing was run."))
+		return
+	}
 	r.printf("\n%s\n", r.bold("Summary"))
 	switch {
 	case r.aborted || f.Outcome == engine.OutcomeAborted && r.aborting:
@@ -38,15 +43,23 @@ func (r *runner) summary(f engine.Finished) {
 		r.reportLines(r.report.Report)
 	} else if f.Outcome == engine.OutcomeCompleted || f.Outcome == engine.OutcomeAborted {
 		f.Errs, f.Refused = max(f.Errs, r.stepErrs), max(f.Refused, r.stepRefused)
-		r.printf("Steps: %s\n", tally(f))
+		r.printf("Steps: %s\n", tally(f, r.failedSteps))
 	}
 	if dir := r.logFolder(); dir != "" {
 		r.printf("Logs: %s\n", dir)
 	}
 }
 
-func tally(f engine.Finished) string {
-	parts := []string{fmt.Sprintf("%d failed", f.Errs), fmt.Sprintf("%d skipped", f.Skipped)}
+// failedNames is " (A, B)" for the steps that failed, "" for none.
+func failedNames(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(names, ", ") + ")"
+}
+
+func tally(f engine.Finished, failed []string) string {
+	parts := []string{fmt.Sprintf("%d failed%s", f.Errs, failedNames(failed)), fmt.Sprintf("%d skipped", f.Skipped)}
 	if f.Refused > 0 {
 		parts = append(parts, fmt.Sprintf("%d not authorised", f.Refused))
 	}
@@ -58,7 +71,7 @@ func tally(f engine.Finished) string {
 
 func (r *runner) reportLines(rep runreport.Report) {
 	if rep.Steps.Total() > 0 {
-		r.printf("Steps: %d done, %d skipped, %d failed\n", rep.Steps.Done, rep.Steps.Skipped, rep.Steps.Failed)
+		r.printf("Steps: %d done, %d skipped, %d failed%s\n", rep.Steps.Done, rep.Steps.Skipped, rep.Steps.Failed, failedNames(r.failedSteps))
 	}
 	if p := rep.Packages; p != nil {
 		if n := len(p.Upgraded); n > 0 {

@@ -50,6 +50,8 @@ If you have an old number, this is its new name:
 
 - **`archmaid -fc` runs the CLI, not the TUI** (#347). It used to open the TUI with Full Cleanup's question; it now runs Full Cleanup in the terminal. Full Cleanup in the TUI is still on its menu.
 - **The question comes before the password on the command line** (#347): "Proceed with full cleanup? [y/N]" is asked first, and "n" runs nothing and asks for no password. The TUI keeps asking for the password first.
+- **The command line's gate lists the plan first, also with no cached sudo ticket** (#353): `NeedsPassword` carries the gate's plan and yes word (`Plan`, `YesLabel`), as `NeedsConfirm` does, and the CLI prints them before "Proceed with full cleanup? [y/N] (y = Proceed)". The GUI ignores the new fields.
+- **Command line wording** (#353): a wrong password says the attempts left once; the `-dd` list is shown once and the question stands on its own line after it; the orphan list is shown once, in the question ("Orphaned packages" and, separately, "Removed with them"), and the plan line reads "Added to the plan: Removing orphaned packages"; stopping at the gate question says "Stopped. Nothing was run."; "Stop the run?" is shown again, once, when output arrives while it is open; the summary names a failed step ("1 failed (Checking package integrity)"); `--help` says which actions ask a "Proceed?" gate.
 - **The DMS widget's terminal fallback runs the CLI** (#349): `$TERMINAL -e archmaid --full-cleanup --pause`, so the window stays open with the summary until you press Enter.
 - **`--help` describes every flag** (#347, #349).
 - Every action but `-u` and `-l` refuses to start without a terminal and says why (exit 2): they ask questions and may need your password.

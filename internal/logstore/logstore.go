@@ -413,6 +413,17 @@ func (s *Store) runDirs() []string {
 	return runs
 }
 
+// NewestRun is the name of the newest run directory under the root, "" if
+// there is none: the last by name, as the GUI's log view lists them first
+// (the dry-run slot never counts).
+func (s *Store) NewestRun() string {
+	runs := s.runDirs()
+	if len(runs) == 0 {
+		return ""
+	}
+	return runs[len(runs)-1]
+}
+
 // discoveryLogs reads the run directory dir: the discovery categories whose
 // log it holds, and whether it is discovery-only — at least one discovery
 // log and nothing else at all. Anything it can't read or doesn't know (a

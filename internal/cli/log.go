@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/Enzord758/archmaid/internal/logstore"
@@ -33,28 +31,6 @@ func ParseCategory(id string) (logstore.Category, error) {
 	return "", fmt.Errorf("unknown log category %q (valid: %s)", id, strings.Join(CategoryIDs(), ", "))
 }
 
-// runDirName matches a run folder's name, as logstore names them.
-var runDirName = regexp.MustCompile(`^\d{8}-\d{4}(-\d{2})?$`)
-
-// newestRun is the name of the newest run folder under root ("" if none).
-func newestRun(root string) string {
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return ""
-	}
-	var runs []string
-	for _, e := range entries {
-		if e.IsDir() && runDirName.MatchString(e.Name()) {
-			runs = append(runs, e.Name())
-		}
-	}
-	sort.Strings(runs)
-	if len(runs) == 0 {
-		return ""
-	}
-	return runs[len(runs)-1]
-}
-
 // RunFolder is the folder of the newest run under stateDir ("" is archmaid's
 // state folder), or the dry-run slot when dry. "" when there is none.
 func RunFolder(stateDir string, dry bool) string {
@@ -65,7 +41,7 @@ func RunFolder(stateDir string, dry bool) string {
 		}
 		return st.RunDir()
 	}
-	name := newestRun(st.Root())
+	name := st.NewestRun()
 	if name == "" {
 		return ""
 	}
@@ -83,7 +59,7 @@ func Log(w, errw io.Writer, stateDir string, dry bool, cat logstore.Category) in
 		st = logstore.New(logstore.Options{Dir: stateDir, DryRun: true})
 	} else {
 		base := logstore.New(logstore.Options{Dir: stateDir})
-		name := newestRun(base.Root())
+		name := base.NewestRun()
 		if name == "" {
 			fmt.Fprintln(errw, "archmaid: no run logs yet")
 			return 1
