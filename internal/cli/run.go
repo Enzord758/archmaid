@@ -1,0 +1,799 @@
+package cli
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"regexp"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/Enzord758/archmaid/internal/engine"
+	"github.com/Enzord758/archmaid/internal/steps"
+)
+
+// Exit codes of Run.
+const (
+	ExitOK      = 0
+	ExitFailed  = 1   // a step failed, or the run could not be completed
+	ExitUsage   = 2   // the command line (main's, not Run's)
+	ExitAborted = 130 // the user stopped the run
+)
+
+// RootWarning is what the stop question says while a root step runs; it is
+// the TUI's wording (v1.3, #342).
+const RootWarning = "pacman is still working. Stopping now can leave the package database locked or a package half-installed."
+
+// Options configure Run. The zero value is the real thing.
+type Options struct {
+	// DryRun says the run only logs what it would do; it picks the dry-run
+	// slot for the log folder the summary names.
+	DryRun bool
+	// Pause prints "Press Enter to close" after the run and waits for a line.
+	Pause bool
+	// StateDir is the folder of the run logs ("" is archmaid's state
+	// folder). Only read, to name the run's folder at the end.
+	StateDir string
+	// LogDir, when set, gives the run's log folder, as the Driver's store
+	// names it, read at the end of the run; nil or "" finds the newest run
+	// under StateDir.
+	LogDir func() string
+	// Getenv reads NO_COLOR; nil is os.Getenv.
+	Getenv func(string) string
+	// IsTerminal says whether out is a terminal (colour only then); nil is
+	// the real check.
+	IsTerminal func(io.Writer) bool
+	// TTY is the input terminal's attributes, for reading a password without
+	// echo; nil is in's own terminal when it is one, else no echo control
+	// (input from a pipe).
+	TTY TTY
+	// Interrupt delivers Ctrl+C; nil subscribes to SIGINT. Terminate delivers
+	// SIGTERM and SIGHUP (they abort at once); nil subscribes to both.
+	Interrupt, Terminate <-chan os.Signal
+}
+
+// lineMsg is one line of input; ok false is the end of the input.
+type lineMsg struct {
+	b  []byte
+	ok bool
+}
+
+// prompt is the question the engine has open.
+type prompt struct {
+	id       engine.PromptID
+	ev       engine.Event
+	needGate bool     // an up-front password prompt whose gate is asked first
+	items    []string // a pick list's rows' answers, by number-1
+	disabled []string // "" or the note of a row that can't be picked
+}
+
+type runner struct {
+	drv  engine.Driver
+	out  io.Writer
+	opts Options
+
+	colour bool
+	echo   echo
+
+	plan      []engine.PlanStep
+	planShown bool
+	running   int // plan index of the running step, -1 none
+	pending   *prompt
+	asking    bool // the "Stop the run?" question is open
+	aborting  bool // an Abort was sent
+	aborted   bool // an Aborted event, or aborting
+	eof       bool
+	gateDone  bool // the proceed-gate was answered yes in front of a password
+	failed    bool // a discovery failed
+	report    *engine.RunReport
+	finished  *engine.Finished
+	action    string
+	started   time.Time
+}
+
+var sgrRE = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+// Run runs the menu action (an actions.ID*) on drv, line by line on in and
+// out, and returns the exit code: 0 ok, 1 a step failed, 130 aborted. It
+// never closes drv.
+func Run(drv engine.Driver, action string, in io.Reader, out io.Writer, opts Options) int {
+	r := &runner{drv: drv, out: out, opts: opts, running: -1, action: action}
+	getenv, isTerm := opts.Getenv, opts.IsTerminal
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	if isTerm == nil {
+		isTerm = IsTerminal
+	}
+	r.colour = isTerm(out) && getenv("NO_COLOR") == ""
+	tty := opts.TTY
+	if tty == nil {
+		if f, ok := in.(*os.File); ok {
+			tty = FileTTY(f)
+		}
+	}
+	r.echo.tty = tty
+	// Whatever happens, the terminal comes back.
+	defer r.echo.restore()
+
+	sigs, term := opts.Interrupt, opts.Terminate
+	if sigs == nil {
+		c := make(chan os.Signal, 2)
+		signal.Notify(c, syscall.SIGINT)
+		defer signal.Stop(c)
+		sigs = c
+	}
+	if term == nil {
+		c := make(chan os.Signal, 1)
+		signal.Notify(c, syscall.SIGTERM, syscall.SIGHUP)
+		defer signal.Stop(c)
+		term = c
+	}
+
+	lines := make(chan lineMsg)
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		br := bufio.NewReader(in)
+		for {
+			b, err := br.ReadBytes('\n')
+			if len(b) > 0 || err == nil {
+				select {
+				case lines <- lineMsg{b: trimEOL(b), ok: true}:
+				case <-stop:
+					return
+				}
+			}
+			if err != nil {
+				select {
+				case lines <- lineMsg{}:
+				case <-stop:
+				}
+				return
+			}
+		}
+	}()
+
+	code := r.loop(lines, sigs, term)
+	if opts.Pause {
+		r.pause(lines)
+	}
+	return code
+}
+
+func trimEOL(b []byte) []byte {
+	b = []byte(strings.TrimSuffix(string(b), "\n"))
+	if n := len(b); n > 0 && b[n-1] == '\r' {
+		b = b[:n-1]
+	}
+	return b
+}
+
+// pause is -p: wait for Enter, so a terminal opened just for the run stays
+// until it was read.
+func (r *runner) pause(lines <-chan lineMsg) {
+	r.echo.restore()
+	fmt.Fprintln(r.out, "Press Enter to close")
+	if !r.eof {
+		<-lines
+	}
+}
+
+func (r *runner) loop(lines <-chan lineMsg, sigs, term <-chan os.Signal) int {
+	if !r.drv.Send(engine.Start{Action: r.action}) {
+		fmt.Fprintln(r.out, r.red("archmaid: the run could not be started"))
+		return ExitFailed
+	}
+	events := r.drv.Events()
+	for {
+		select {
+		case ev, ok := <-events:
+			if !ok {
+				r.echo.restore()
+				fmt.Fprintln(r.out, r.red("archmaid: the run ended without a result"))
+				return ExitFailed
+			}
+			if r.event(ev) {
+				return r.exitCode()
+			}
+		case m := <-lines:
+			if !m.ok {
+				r.eof, lines = true, nil
+				r.inputGone()
+				continue
+			}
+			r.line(string(m.b), m.b)
+		case <-sigs:
+			r.interrupt()
+		case <-term:
+			r.echo.restore()
+			if !r.aborting {
+				fmt.Fprintln(r.out, "\nStopping the run…")
+				r.abort()
+			}
+		}
+	}
+}
+
+func (r *runner) exitCode() int {
+	f := r.finished
+	switch {
+	case r.aborted:
+		return ExitAborted
+	case r.failed || (f != nil && (f.Errs > 0 || f.Refused > 0)):
+		return ExitFailed
+	}
+	return ExitOK
+}
+
+// abort sends engine.Abort.
+func (r *runner) abort() {
+	r.aborting, r.aborted = true, true
+	r.asking = false
+	r.drv.Send(engine.Abort{})
+}
+
+// interrupt is Ctrl+C: the first asks, the second at the question stops.
+func (r *runner) interrupt() {
+	switch {
+	case r.aborting:
+		fmt.Fprintln(r.out, "\nAlready stopping; waiting for the step to end.")
+	case r.asking:
+		fmt.Fprintln(r.out, "\nStopping the run…")
+		r.abort()
+		r.syncEcho()
+	default:
+		r.asking = true
+		r.syncEcho()
+		fmt.Fprintln(r.out)
+		r.askStop()
+	}
+}
+
+func (r *runner) askStop() {
+	if r.rootRunning() {
+		fmt.Fprintln(r.out, r.yellow(RootWarning))
+	}
+	fmt.Fprint(r.out, "Stop the run? [y/N] (Ctrl+C again stops) ")
+}
+
+func (r *runner) rootRunning() bool {
+	if r.running < 0 || r.running >= len(r.plan) {
+		return false
+	}
+	p := r.plan[r.running]
+	return p.NeedsPriv || p.Verb != ""
+}
+
+// inputGone: the input ended. What waits for an answer is declined.
+func (r *runner) inputGone() {
+	r.syncEcho()
+	r.asking = false
+	r.cancelPending()
+}
+
+func (r *runner) cancelPending() {
+	if r.pending == nil {
+		return
+	}
+	id := r.pending.id
+	r.pending = nil
+	r.syncEcho()
+	fmt.Fprintln(r.out, "(no answer: cancelled)")
+	r.drv.Send(engine.CancelPrompt{Prompt: id})
+}
+
+// syncEcho keeps echo off exactly while a password is being asked and no
+// other question is open.
+func (r *runner) syncEcho() {
+	if r.pending != nil && !r.asking && !r.pending.needGate {
+		if _, ok := r.pending.ev.(engine.NeedsPassword); ok {
+			if err := r.echo.off(); err != nil {
+				fmt.Fprintln(r.out, "(can't turn the echo off:", err.Error()+")")
+			}
+			return
+		}
+	}
+	r.echo.restore()
+}
+
+// line handles one input line: the stop question first, else the prompt.
+func (r *runner) line(s string, raw []byte) {
+	switch {
+	case r.asking:
+		for i := range raw {
+			raw[i] = 0
+		}
+		if yes, ok := parseYesNo(s, false); ok && yes {
+			fmt.Fprintln(r.out, "Stopping the run…")
+			r.abort()
+			r.syncEcho()
+			return
+		}
+		r.asking = false
+		r.syncEcho()
+		r.show()
+	case r.pending != nil:
+		r.answer(s, raw)
+	default:
+		for i := range raw {
+			raw[i] = 0
+		}
+	}
+}
+
+func parseYesNo(s string, def bool) (yes, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "":
+		return def, true
+	case "y", "yes":
+		return true, true
+	case "n", "no":
+		return false, true
+	}
+	return false, false
+}
+
+// ── output helpers ───────────────────────────────────────────────────────────
+
+func (r *runner) sgr(code, s string) string {
+	if !r.colour {
+		return s
+	}
+	return "\x1b[" + code + "m" + s + "\x1b[0m"
+}
+func (r *runner) bold(s string) string   { return r.sgr("1", s) }
+func (r *runner) dim(s string) string    { return r.sgr("2", s) }
+func (r *runner) red(s string) string    { return r.sgr("31", s) }
+func (r *runner) green(s string) string  { return r.sgr("32", s) }
+func (r *runner) yellow(s string) string { return r.sgr("33", s) }
+
+func (r *runner) printf(format string, a ...any) { fmt.Fprintf(r.out, format, a...) }
+
+func stepTitle(p engine.PlanStep) string {
+	return strings.TrimSuffix(strings.TrimSuffix(p.Title, "…"), "...")
+}
+
+func (r *runner) printPlan(plan []engine.PlanStep) {
+	r.printf("%s\n", r.bold("Plan"))
+	for i, p := range plan {
+		root := ""
+		if p.NeedsPriv || p.Verb != "" {
+			root = r.yellow("  [root]")
+		}
+		opt := ""
+		if p.Optional {
+			opt = r.dim("  (optional)")
+		}
+		r.printf("  %2d. %s%s%s\n", i+1, stepTitle(p), root, opt)
+	}
+}
+
+func fmtDur(d time.Duration) string {
+	if d < time.Second {
+		return "<1s"
+	}
+	return d.Round(time.Second).String()
+}
+
+// ── events ───────────────────────────────────────────────────────────────────
+
+// event shows ev; it returns true when the run is over.
+func (r *runner) event(ev engine.Event) bool {
+	switch ev := ev.(type) {
+	case engine.PhaseChanged:
+		if ev.Phase == engine.PhaseDiscovering && ev.Busy != "" {
+			r.printf("%s\n", r.dim(ev.Busy))
+		}
+	case engine.DiscoveryResult:
+		r.discovery(ev)
+	case engine.QueueStarted:
+		r.plan = append([]engine.PlanStep(nil), ev.Steps...)
+		if !r.planShown {
+			r.printPlan(r.plan)
+		}
+		r.planShown = false
+		if ev.DryRun {
+			r.printf("%s\n", r.yellow("Dry run: nothing is changed, each step is only logged."))
+		}
+	case engine.StepInserted:
+		i := min(max(ev.Index, 0), len(r.plan))
+		r.plan = append(r.plan[:i], append([]engine.PlanStep{ev.Step}, r.plan[i:]...)...)
+		r.printf("%s\n", r.dim("Plan: added "+stepTitle(ev.Step)))
+	case engine.PlanChanged:
+		if ev.Index >= 0 && ev.Index < len(r.plan) {
+			r.plan[ev.Index] = ev.Step
+		}
+		extra := ""
+		if ev.Step.Confirm {
+			extra = " (asks first)"
+		}
+		if ev.Step.Optional {
+			extra += " (optional)"
+		}
+		r.printf("%s\n", r.dim("Plan: "+stepTitle(ev.Step)+" changed"+extra))
+	case engine.StepStarted:
+		r.running = ev.Index
+		title := ev.ID
+		if ev.Index >= 0 && ev.Index < len(r.plan) {
+			title = stepTitle(r.plan[ev.Index])
+		}
+		r.printf("%s\n", r.bold("==> "+title))
+	case engine.OutputChunk:
+		if ev.Dropped > 0 {
+			r.printf("%s\n", r.dim(fmt.Sprintf("… %d lines skipped, the log has them", ev.Dropped)))
+		}
+		for _, l := range ev.Lines {
+			if !r.colour {
+				l = sgrRE.ReplaceAllString(l, "")
+			}
+			r.printf("%s\n", l)
+		}
+	case engine.StepDone:
+		r.stepDone(ev)
+		r.running = -1
+	case engine.Aborted:
+		r.aborted, r.running = true, -1
+		r.printf("%s\n", r.yellow("    stopped"))
+	case engine.NeedsConfirm:
+		r.open(&prompt{id: ev.ID, ev: ev})
+	case engine.NeedsSelection:
+		r.open(selectionPrompt(ev))
+	case engine.NeedsPassword:
+		// The gate comes before the password (termhost's GateAfterAuth
+		// false): "no" costs nothing, and the password is typed only for a
+		// run the user has said yes to.
+		r.open(&prompt{id: ev.ID, ev: ev, needGate: ev.Gate != "" && ev.Error == "" && !r.gateDone})
+	case engine.OutputReport:
+		r.report0(ev)
+	case engine.ReportAccepted:
+		r.printf("%s\n", ev.Text)
+	case engine.PromptClosed:
+		if r.pending != nil && r.pending.id == ev.ID {
+			r.pending = nil
+			r.syncEcho()
+			r.printf("\n%s\n", r.dim("(the question was withdrawn)"))
+		}
+	case engine.AuthWaiting:
+		if ev.Kind == engine.WaitPolkit {
+			r.printf("%s\n", r.dim("Waiting for the polkit dialog…"))
+		} else {
+			r.printf("%s\n", r.dim("Checking the password…"))
+		}
+	case engine.AuthResolved:
+		if ev.Detail != "" {
+			r.printf("%s\n", ev.Detail)
+		}
+		if !ev.Granted && ev.AttemptsLeft == 0 {
+			r.printf("%s\n", r.red("Authentication failed."))
+		}
+	case engine.FaillockState:
+		if ev.Locked {
+			r.printf("%s\n", r.red("The account is locked after failed logins"+untilText(ev)+"."))
+		} else if ev.Deny > 0 && ev.Failures+1 >= ev.Deny {
+			r.printf("%s\n", r.yellow("One more wrong password locks the account."))
+		}
+	case engine.Notice:
+		r.printf("%s\n", ev.Text)
+	case engine.RunReport:
+		rep := ev
+		r.report = &rep
+	case engine.Finished:
+		f := ev
+		r.finished = &f
+		r.echo.restore()
+		r.summary(f)
+		return true
+	}
+	return false
+}
+
+func untilText(ev engine.FaillockState) string {
+	if ev.Unlock.IsZero() {
+		return ""
+	}
+	return ", until " + ev.Unlock.Format("15:04")
+}
+
+func (r *runner) discovery(ev engine.DiscoveryResult) {
+	if ev.Outcome == engine.DiscoveryFound {
+		if ev.Summary != "" {
+			r.printf("%s\n", r.dim(ev.Summary))
+		}
+		return
+	}
+	if ev.Outcome == engine.DiscoveryFailed {
+		r.failed = true
+		r.printf("%s\n", r.red(ev.Summary))
+	} else {
+		r.printf("%s\n", ev.Summary)
+	}
+	for _, d := range ev.Details {
+		r.printf("  %s\n", d)
+	}
+}
+
+func (r *runner) stepDone(ev engine.StepDone) {
+	msg := ""
+	if ev.Err != "" {
+		msg = ": " + ev.Err
+	}
+	switch ev.Status {
+	case steps.OK:
+		r.printf("    %s %s\n", r.green("OK"), r.dim("("+fmtDur(ev.Elapsed)+")"))
+	case steps.Failed:
+		r.printf("    %s%s\n", r.red("FAILED"), msg)
+	case steps.AuthRefused:
+		r.printf("    %s%s\n", r.yellow("skipped, not authorised"), msg)
+	default:
+		r.printf("    %s%s\n", r.yellow("skipped"), msg)
+	}
+}
+
+// ── prompts ──────────────────────────────────────────────────────────────────
+
+func selectionPrompt(ev engine.NeedsSelection) *prompt {
+	p := &prompt{id: ev.ID, ev: ev}
+	p.items = ev.Items
+	p.disabled = make([]string, len(ev.Items))
+	for i := range ev.Items {
+		if i < len(ev.Rows) && ev.Rows[i].Disabled {
+			p.disabled[i] = ev.Rows[i].Note
+			if p.disabled[i] == "" {
+				p.disabled[i] = "can't be picked"
+			}
+		}
+	}
+	return p
+}
+
+// open makes p the open question and shows it, unless the stop question is
+// open (it is shown once that is answered) or the input is gone.
+func (r *runner) open(p *prompt) {
+	r.pending = p
+	if r.eof {
+		r.show()
+		r.cancelPending()
+		return
+	}
+	if !r.asking {
+		r.show()
+	}
+}
+
+// show prints the open question and sets the terminal for its answer.
+func (r *runner) show() {
+	p := r.pending
+	if p == nil {
+		return
+	}
+	switch ev := p.ev.(type) {
+	case engine.NeedsConfirm:
+		r.showConfirm(ev)
+	case engine.NeedsSelection:
+		r.showSelection(p, ev)
+	case engine.NeedsPassword:
+		if p.needGate {
+			r.printf("%s [y/N] ", ev.Gate)
+		} else {
+			r.showPassword(ev)
+		}
+	case engine.OutputReport:
+		r.printf("Accept the flagged findings as checked? [y/N] ")
+	}
+	r.syncEcho()
+}
+
+func confirmDefault(ev engine.NeedsConfirm) bool { return ev.Default && !ev.Destructive }
+
+func (r *runner) showConfirm(ev engine.NeedsConfirm) {
+	if len(ev.Plan) > 0 {
+		r.printPlan(ev.Plan)
+		r.planShown = true
+	}
+	switch {
+	case len(ev.Direct) > 0:
+		r.printf("%s\n", r.bold(fmt.Sprintf("Orphaned packages (%d):", len(ev.Direct))))
+		for _, s := range ev.Direct {
+			r.printf("  %s\n", s)
+		}
+		if len(ev.Cascade) > 0 {
+			r.printf("%s\n", r.bold(fmt.Sprintf("Removed with them, %d in all:", len(ev.Cascade))))
+			for _, s := range ev.Cascade {
+				r.printf("  %s\n", s)
+			}
+		}
+	case len(ev.Items) > 0:
+		r.printf("%s\n", r.bold(fmt.Sprintf("%d item(s):", len(ev.Items))))
+		for _, s := range ev.Items {
+			r.printf("  %s\n", s)
+		}
+	}
+	q := ev.Msg
+	if q == "" {
+		q = ev.Title
+		if ev.Body != "" {
+			q += "\n" + ev.Body
+		}
+	}
+	if ev.Destructive {
+		q = r.red(q)
+	}
+	choice := "[y/N]"
+	if confirmDefault(ev) {
+		choice = "[Y/n]"
+	}
+	hint := ""
+	if ev.YesLabel != "" {
+		hint = " (y = " + ev.YesLabel + ")"
+	}
+	r.printf("%s %s%s ", q, choice, hint)
+}
+
+func (r *runner) showSelection(p *prompt, ev engine.NeedsSelection) {
+	if ev.Title != "" {
+		r.printf("%s\n", r.bold(ev.Title))
+	}
+	n := 0
+	for i, it := range ev.Items {
+		label, note := it, ""
+		if i < len(ev.Rows) {
+			if ev.Rows[i].Label != "" {
+				label = ev.Rows[i].Label
+			}
+			note = ev.Rows[i].Note
+		}
+		if p.disabled[i] != "" {
+			r.printf("   -  %s  %s\n", r.dim(label), r.dim("("+p.disabled[i]+")"))
+			continue
+		}
+		n++
+		line := fmt.Sprintf("  %2d. %s", i+1, label)
+		if note != "" {
+			line += "  " + r.yellow("("+note+")")
+		}
+		r.printf("%s\n", line)
+	}
+	verb := ev.Go
+	if verb == "" {
+		verb = "pick"
+	}
+	r.printf("Which to %s? Numbers separated by spaces or commas, \"all\", or Enter for none: ", verb)
+}
+
+func (r *runner) showPassword(ev engine.NeedsPassword) {
+	if ev.Error != "" {
+		r.printf("%s\n", r.red(ev.Error))
+		if ev.AttemptsLeft > 0 {
+			r.printf("%d attempt(s) left.\n", ev.AttemptsLeft)
+		}
+	}
+	switch {
+	case ev.Polkit:
+		r.printf("Password for the polkit action %s", ev.Action)
+	case ev.Kind == engine.PasswordAskpass:
+		who := ev.Requester
+		if who == "" {
+			who = "a program"
+		}
+		prompt := ev.Prompt
+		if prompt == "" {
+			prompt = "password"
+		}
+		r.printf("%s asks: %s", who, prompt)
+	default:
+		r.printf("Password for sudo")
+	}
+	r.printf(" (nothing is shown as you type; Enter alone cancels): ")
+}
+
+// answer handles the line typed to the open question.
+func (r *runner) answer(s string, raw []byte) {
+	p := r.pending
+	switch ev := p.ev.(type) {
+	case engine.NeedsPassword:
+		if p.needGate {
+			yes, ok := parseYesNo(s, false)
+			switch {
+			case !ok:
+				r.printf("Please answer y or n: ")
+			case yes:
+				p.needGate, r.gateDone = false, true
+				r.show()
+			default:
+				r.pending = nil
+				r.drv.Send(engine.CancelPrompt{Prompt: ev.ID})
+			}
+			return
+		}
+		r.syncEchoAfterLine()
+		if len(raw) == 0 {
+			r.pending = nil
+			r.printf("%s\n", r.dim("(cancelled)"))
+			r.drv.Send(engine.CancelPrompt{Prompt: ev.ID})
+			return
+		}
+		pw := engine.Secret(raw)
+		for i := range raw {
+			raw[i] = 0
+		}
+		r.pending = nil
+		r.drv.Send(engine.SubmitPassword{Prompt: ev.ID, Password: pw})
+	case engine.NeedsConfirm:
+		yes, ok := parseYesNo(s, confirmDefault(ev))
+		if !ok {
+			r.printf("Please answer y or n: ")
+			return
+		}
+		r.pending = nil
+		r.drv.Send(engine.Confirm{Prompt: ev.ID, Yes: yes})
+	case engine.NeedsSelection:
+		picked, msg := parsePick(s, p)
+		if msg != "" {
+			r.printf("%s\n", r.red(msg))
+			r.show()
+			return
+		}
+		r.pending = nil
+		r.drv.Send(engine.Select{Prompt: ev.ID, Picked: picked})
+	case engine.OutputReport:
+		yes, ok := parseYesNo(s, false)
+		if !ok {
+			r.printf("Please answer y or n: ")
+			return
+		}
+		r.pending = nil
+		r.drv.Send(engine.Confirm{Prompt: ev.ID, Yes: yes})
+	}
+}
+
+// syncEchoAfterLine restores echo right after the password line, before
+// anything else is printed.
+func (r *runner) syncEchoAfterLine() { r.echo.restore() }
+
+// parsePick reads a pick list's answer: numbers separated by spaces or
+// commas, "all", or nothing. msg is why it is wrong, "" when it is not.
+func parsePick(s string, p *prompt) (picked []string, msg string) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" {
+		return nil, ""
+	}
+	if s == "all" {
+		for i, it := range p.items {
+			if p.disabled[i] == "" {
+				picked = append(picked, it)
+			}
+		}
+		return picked, ""
+	}
+	seen := map[int]bool{}
+	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == ',' || r == '\t' }) {
+		var n int
+		if _, err := fmt.Sscanf(f, "%d", &n); err != nil || fmt.Sprint(n) != f {
+			return nil, fmt.Sprintf("%q is not a number from the list.", f)
+		}
+		if n < 1 || n > len(p.items) {
+			return nil, fmt.Sprintf("%d is not in the list (1-%d).", n, len(p.items))
+		}
+		if note := p.disabled[n-1]; note != "" {
+			return nil, fmt.Sprintf("%d can't be picked: %s.", n, note)
+		}
+		if !seen[n] {
+			seen[n] = true
+			picked = append(picked, p.items[n-1])
+		}
+	}
+	return picked, ""
+}
+
+func (r *runner) report0(ev engine.OutputReport) {
+	r.printf("%s\n", ev.Text)
+	if ev.Audit != nil && ev.Audit.CanAccept {
+		r.open(&prompt{id: ev.ID, ev: ev})
+		return
+	}
+	r.drv.Send(engine.Confirm{Prompt: ev.ID, Yes: false})
+}

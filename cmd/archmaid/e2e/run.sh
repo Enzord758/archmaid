@@ -652,15 +652,15 @@ if want fullcleanup-flag-declined; then
 	# --dryrun --full-cleanup: the tape sends no key before the gate shows, so
 	# the gate was opened by the flag alone. Declined, as the menu's pick is.
 	run_tape fullcleanup-flag-declined
-	need "$TXT" "Proceed with full cleanup" "flag: --full-cleanup did not open the gate"
-	[[ "$(awk '/Proceed with full cleanup/{a=NR} /Full Cleanup/{m=NR} END{print (m>a)}' "$TXT")" == 1 ]] ||
-		fail "flag: the menu did not reappear after declining"
+	need "$TXT" "Proceed with full cleanup\? \[y/N\]" "flag: --full-cleanup did not ask the gate as a line"
+	need "$TXT" "Nothing was run" "flag: a declined gate did not say nothing was run"
+	refuse "$TXT" "Full Cleanup \(Recommended\)" "flag: --full-cleanup opened the TUI menu"
 	if grep -qvE "^pacman -Qqm --color never$" "$SHIM_LOG"; then cat "$SHIM_LOG"; fail "flag: a declined gate ran commands"; fi
 	refuse "$TXT" "Summary|DRYRUN" "flag: a declined gate produced a summary"
 	[[ ! -e "$STATE_DIR/dryrun/last-run.json" ]] || fail "flag: a declined gate wrote a dry-run last-run record"
 	[[ ! -e "$STATE_DIR/last-run.json" ]] || fail "flag: a dry run wrote the real last-run slot"
 	refuse "$CLEANUP_LOG" "." "flag: a declined gate wrote to the cleanup log"
-	echo "PASS: --full-cleanup opened the gate; declined: the menu, nothing ran, no last-run record"
+	echo "PASS: --full-cleanup (CLI, no TUI) asked the gate; declined: nothing ran, no last-run record"
 fi
 
 if want health-report; then

@@ -130,21 +130,58 @@ straight over via `lipgloss`).
 
 ## Dry run
 
-`go run ./cmd/archmaid --dryrun` (or `./archmaid --dryrun`) makes every mutating step *report what
+`go run ./cmd/archmaid --dryrun` (or `./archmaid --dryrun`; it goes with every action flag too, e.g. `archmaid -fc --dryrun`) makes every mutating step *report what
 it would do* instead of running it, logs **every** step (not just failures) to
 `~/.local/state/archmaid/dryrun/<category>.log`, and skips sudo entirely. Read-only
 discovery still runs, so the menus show real data. A `[dry-run]` tag appears in
 the header. This is the safe way to exercise the whole UI.
 
-## Start at Full Cleanup
+## Command line
 
-`archmaid -fc` (or `archmaid --full-cleanup`, the same flag) starts the TUI and opens Full Cleanup
-at once, as if you had picked "Full Cleanup (Recommended)" in the menu: its gate shows first and
-nothing runs before you confirm; the password and audit flow then follows as usual. Declining the
-gate lands on the menu, as after picking it by hand. It combines with `--dryrun` and `--downloads`
-in any order, and repeating it is harmless. `-fc` is a single token, not combined short flags:
-`-f` and `-c` alone are unknown options (exit 2). The GUI's counterpart is `archmaid-gui --confirm
-fullcleanup`.
+`archmaid` with no action flag opens the TUI. With an action flag (v1.4) it runs that menu action
+straight in the terminal with no TUI, line by line (`internal/cli`): it prints the plan (root steps
+marked), asks each question on one line (`[y/N]`, a numbered list for a pick, the password without
+echo), streams the output and ends with a summary and the run's log folder. Only one action per
+call. `archmaid --help` prints the same list.
+
+| Flag | Action |
+| --- | --- |
+| `-fc`, `--full-cleanup` | Full Cleanup |
+| `-u`, `--update` | look for updates and list them, like `apt update`; installs nothing (below) |
+| `-ug`, `--upgrade` | install the updates: the "Update system" action, like `apt upgrade` |
+| `-cc`, `--clear-caches` | Clear caches |
+| `-rp`, `--repair` | Repair broken packages |
+| `-dd`, `--delete-downloads` | Delete old downloads (`--downloads <dir>` goes with it) |
+| `-ds`, `--disable-services` | Disable unused services |
+| `-aa`, `--aur-audit` | Audit AUR packages |
+| `-l`, `--log [<category>]` | print the newest run's logs, every category under a header, or only one |
+| `-p`, `--pause` | after the action print "Press Enter to close" and wait |
+
+Each short flag is one token (`-fc`, not `-f -c`). Two action flags in one call is an error (exit
+2); the same one twice is harmless. `--dryrun` goes with every action (with `-l` it reads the
+dry-run log); `--downloads <dir>` goes with `-dd` and the TUI; `--pause` needs an action.
+`--health-report`, `-h/--help` and `--version` are unchanged.
+
+- **Terminal.** Every action but `-u` and `-l` refuses to start unless stdin is a terminal
+  (explains why, exit 2), because it asks questions and may need your password.
+- **`-u` is read-only.** It runs the widget's update check (`packaging/systemd/archmaid-updates-check`:
+  `checkupdates`, which syncs a temporary database of its own, and the AUR helper's `-Qua`),
+  as you, waits up to 120 s, then prints the repo updates as `name from -> to`, the AUR updates (held
+  ones marked with their age and "younger than yay's cooldown") and a count. It never runs `pacman -Sy`
+  (a sync without an upgrade is Arch's partial-upgrade trap, and needs root). It refreshes the
+  widget's count too. A cache from an earlier check is never shown as fresh (the `checked` time must be
+  from this run). Flatpak, npm and the other updaters have no read-only check yet: `-u` covers
+  repositories and AUR. If the script is missing, fails or times out, it says so and exits 1.
+- **`-l` only reads** and may be piped. The category ids are `logstore`'s: `update`, `topgrade`,
+  `orphans`, `cleanup`, `packages`, `audit`, `services`, `repair`, `downloads`, `auraudit`,
+  `pkgcache`; an unknown one is an error that lists them.
+- **Ctrl+C** asks "Stop the run?" (No is the default; while a root step runs it adds the pacman
+  warning); a second Ctrl+C at the question stops the run.
+- **Colour** only when stdout is a terminal and `NO_COLOR` is unset.
+- **Exit codes:** 0 done, 1 a step failed (or `-u`'s check failed), 2 bad command line or no terminal,
+  130 stopped by you.
+
+The GUI's counterpart of `-fc` is `archmaid-gui --confirm fullcleanup`.
 
 ## Downloads folder
 

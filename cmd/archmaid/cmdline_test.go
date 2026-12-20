@@ -55,6 +55,10 @@ func TestStartupDeletesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	oldTTY := stdinIsTerminal
+	stdinIsTerminal = func() bool { return false }
+	t.Cleanup(func() { stdinIsTerminal = oldTTY })
+
 	oldVersion := version.Version
 	version.Version = "v1.0.0-3-g6ba8744"
 	t.Cleanup(func() { version.Version = oldVersion })
@@ -72,6 +76,10 @@ func TestStartupDeletesNothing(t *testing.T) {
 		{name: "downloads", args: []string{"--downloads", "/data/dl", "--dryrun"}, start: true,
 			flags: flags{dryRun: true, downloads: "/data/dl"}},
 		{name: "help", args: []string{"--help"}, out: "Usage: archmaid"},
+		{name: "log", args: []string{"-l"}, out: "==> Cleanup (cleanup)\nx\n"},
+		{name: "log of one category", args: []string{"--log=update", "--pause"}, out: "(no log in this run)\n"},
+		{name: "bad log category", args: []string{"-l", "nope"}, code: 2, errs: "valid: update, topgrade"},
+		{name: "action without a terminal", args: []string{"-fc"}, code: 2, errs: "needs a terminal"},
 		{name: "version", args: []string{"--version"}, out: "archmaid 1.0.0 + 3 commits (6ba8744)\n"},
 		{name: "version after a flag", args: []string{"--dryrun", "--version"}, out: "archmaid 1.0.0 + 3 commits (6ba8744)\n"},
 		{name: "-h", args: []string{"--dryrun", "-h"}, out: "Usage: archmaid"},
@@ -84,7 +92,7 @@ func TestStartupDeletesNothing(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			before := tree(t, home)
 			var stdout, stderr bytes.Buffer
-			f, code, start := startup(tc.args, &stdout, &stderr)
+			f, code, start := startup(tc.args, strings.NewReader(""), &stdout, &stderr)
 			if code != tc.code || start != tc.start || f != tc.flags {
 				t.Fatalf("startup(%q) = %+v, %d, %v; want %+v, %d, %v (stderr %q)",
 					tc.args, f, code, start, tc.flags, tc.code, tc.start, stderr.String())
@@ -136,38 +144,5 @@ func TestParseArgsDownloads(t *testing.T) {
 	_, err := parseArgs([]string{"--downloads", "--dryrun"})
 	if err == nil || !strings.Contains(err.Error(), `not the option "--dryrun"`) {
 		t.Fatalf("err = %v, want it to name the option", err)
-	}
-}
-
-// TestParseArgsFullCleanup: -fc and --full-cleanup are one flag, a single
-// token (not combined short flags), in any order with the others; repeating
-// it is harmless; -f and -c alone stay unknown.
-func TestParseArgsFullCleanup(t *testing.T) {
-	for _, tc := range []struct {
-		args []string
-		want flags
-		err  bool
-	}{
-		{args: []string{"-fc"}, want: flags{fullCleanup: true}},
-		{args: []string{"--full-cleanup"}, want: flags{fullCleanup: true}},
-		{args: []string{"-fc", "--full-cleanup", "-fc"}, want: flags{fullCleanup: true}},
-		{args: []string{"-fc", "--dryrun"}, want: flags{fullCleanup: true, dryRun: true}},
-		{args: []string{"--dryrun", "--full-cleanup"}, want: flags{fullCleanup: true, dryRun: true}},
-		{args: []string{"--downloads", "/d", "-fc"}, want: flags{fullCleanup: true, downloads: "/d"}},
-		{args: []string{"--full-cleanup", "--dryrun", "--downloads=/d"}, want: flags{fullCleanup: true, dryRun: true, downloads: "/d"}},
-		{args: []string{"-f"}, err: true},
-		{args: []string{"-c"}, err: true},
-		{args: []string{"-cf"}, err: true},
-		{args: []string{"-fc", "-f"}, err: true},
-		{args: []string{"--full"}, err: true},
-		{args: []string{"--full-cleanup=1"}, err: true},
-	} {
-		f, err := parseArgs(tc.args)
-		if (err != nil) != tc.err || (!tc.err && f != tc.want) {
-			t.Fatalf("parseArgs(%q) = %+v, %v; want %+v, err=%v", tc.args, f, err, tc.want, tc.err)
-		}
-	}
-	if !strings.Contains(usage, "  -fc, --full-cleanup   open Full Cleanup straight away (asks before anything runs)\n") {
-		t.Fatalf("usage does not list -fc, --full-cleanup:\n%s", usage)
 	}
 }

@@ -33,7 +33,7 @@ func TestParseArgsHealthReport(t *testing.T) {
 			t.Fatalf("parseArgs(%q) = %+v, %v; want %+v, err=%v", tc.args, f, err, tc.want, tc.err)
 		}
 	}
-	if !strings.Contains(usage, "--health-report") {
+	if !strings.Contains(usageText(), "--health-report") {
 		t.Fatalf("usage does not list --health-report:\n%s", usage)
 	}
 }
@@ -51,7 +51,7 @@ func TestStartupHealthReport(t *testing.T) {
 	t.Cleanup(func() { healthDeps, healthStateDir = oldDeps, oldDir })
 
 	var out, errb bytes.Buffer
-	_, code, start := startup([]string{"--health-report"}, &out, &errb)
+	_, code, start := startup([]string{"--health-report"}, strings.NewReader(""), &out, &errb)
 	if start || code != 0 || out.Len() != 0 || errb.Len() != 0 {
 		t.Fatalf("start=%v code=%d stdout=%q stderr=%q", start, code, out.String(), errb.String())
 	}
@@ -84,7 +84,7 @@ func TestStartupHealthReportCannotWrite(t *testing.T) {
 	healthDeps, healthStateDir = fakeHealthDeps, file
 	t.Cleanup(func() { healthDeps, healthStateDir = oldDeps, oldDir })
 	var out, errb bytes.Buffer
-	_, code, start := startup([]string{"--health-report"}, &out, &errb)
+	_, code, start := startup([]string{"--health-report"}, strings.NewReader(""), &out, &errb)
 	if start || code != 1 || !strings.Contains(errb.String(), "--health-report") {
 		t.Fatalf("start=%v code=%d stderr=%q", start, code, errb.String())
 	}
