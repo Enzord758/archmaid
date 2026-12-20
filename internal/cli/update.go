@@ -85,7 +85,12 @@ func Update(w, errw io.Writer, o UpdateOptions) int {
 	fmt.Fprintln(w, "Checking for updates (repositories and AUR)…")
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		return fail("the check took longer than %s and was stopped", timeout)
+		// Only the script was killed: what it started (checkupdates, which
+		// syncs a temporary database of its own, or the AUR helper's query)
+		// may run on until it ends by itself. It changes nothing on the
+		// system and, with the script gone, writes no result.
+		return fail("the check took longer than %s and was stopped; a checkupdates or AUR query it started "+
+			"may still be running and ends on its own (it changes nothing on the system)", timeout)
 	}
 	if err != nil {
 		reason := lastLine(stderr.String())

@@ -154,6 +154,11 @@ func TestUpdateTimesOutAndKillsTheScript(t *testing.T) {
 	if code != ExitFailed || !strings.Contains(e, "took longer than 300ms") {
 		t.Errorf("exit %d %s", code, e)
 	}
+	// Only the script is killed (no process group: TestNoSetsid); the
+	// message says what may still be running and that it changes nothing.
+	if !strings.Contains(e, "checkupdates or AUR query it started may still be running") || !strings.Contains(e, "nothing on the system") {
+		t.Errorf("the timeout doesn't say a straggler may finish on its own: %s", e)
+	}
 	if d := time.Since(t0); d > 10*time.Second {
 		t.Errorf("took %v to give up", d)
 	}
