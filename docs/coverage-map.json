@@ -1,5 +1,5 @@
 {
- "base": "3f8f0d0",
+ "base": "7cfd980",
  "measured": "scripts/cover-report.sh with COVER_GUI=1: unit (cover-unit.sh) + e2e tapes + GUI headless, merged",
  "categories": {
   "A": "unit",
@@ -10,28 +10,28 @@
  },
  "totals": {
   "core": {
-   "stmts": 10275,
-   "covered": 10023,
+   "stmts": 11900,
+   "covered": 11592,
    "exempt": 94
   },
   "helper": {
-   "stmts": 1806,
-   "covered": 1691,
+   "stmts": 1875,
+   "covered": 1757,
    "exempt": 3
   },
   "gui": {
-   "stmts": 8405,
-   "covered": 7919,
+   "stmts": 8603,
+   "covered": 8109,
    "exempt": 29
   },
   "testonly": {
-   "stmts": 574,
-   "covered": 394,
+   "stmts": 582,
+   "covered": 402,
    "exempt": 69
   },
   "all": {
-   "stmts": 21060,
-   "covered": 20027,
+   "stmts": 22960,
+   "covered": 21860,
    "exempt": 195
   }
  },
@@ -44,31 +44,31 @@
   },
   "2": {
    "name": "Helper and privilege edge cases",
-   "stmts": 95,
-   "security_stmts": 95,
+   "stmts": 97,
+   "security_stmts": 97,
    "role": "security"
   },
   "3": {
    "name": "Core: TUI keys, driver, engine, actions, logstore",
-   "stmts": 85,
+   "stmts": 117,
    "security_stmts": 0,
    "role": "architecture (driver/keep.go and the askpass bits: security)"
   },
   "4": {
    "name": "Leaf packages and the polkit agent",
    "stmts": 89,
-   "security_stmts": 45,
+   "security_stmts": 47,
    "role": "performance-QA (polkitagent, realdriver, downloads: security)"
   },
   "5": {
    "name": "GUI logs, timeline and signals pages",
-   "stmts": 36,
+   "stmts": 32,
    "security_stmts": 0,
    "role": "GUI"
   },
   "6": {
    "name": "GUI windows, dialogs, settings, run view",
-   "stmts": 313,
+   "stmts": 325,
    "security_stmts": 0,
    "role": "GUI"
   },
@@ -352,7 +352,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "201-202",
+   "lines": "202-203",
    "func": "session.installPlan",
    "stmts": 1,
    "cat": "A",
@@ -363,7 +363,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "214-215",
+   "lines": "215-216",
    "func": "session.installPlan",
    "stmts": 1,
    "cat": "A",
@@ -374,7 +374,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "219-220",
+   "lines": "220-221",
    "func": "session.installPlan",
    "stmts": 1,
    "cat": "A",
@@ -385,7 +385,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "222-223",
+   "lines": "223-224",
    "func": "session.installPlan",
    "stmts": 1,
    "cat": "A",
@@ -396,7 +396,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "232-233",
+   "lines": "233-234",
    "func": "session.installPlan",
    "stmts": 1,
    "cat": "A",
@@ -407,7 +407,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "275-276",
+   "lines": "283-284",
    "func": "session.checkNoUpdates",
    "stmts": 1,
    "cat": "A",
@@ -418,7 +418,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "282-282",
+   "lines": "290-290",
    "func": "session.checkNoUpdates",
    "stmts": 1,
    "cat": "A",
@@ -429,7 +429,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "293-294",
+   "lines": "301-302",
    "func": "session.installedVersions",
    "stmts": 1,
    "cat": "A",
@@ -440,7 +440,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "296-297",
+   "lines": "304-305",
    "func": "session.installedVersions",
    "stmts": 1,
    "cat": "A",
@@ -451,7 +451,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "302-303",
+   "lines": "310-311",
    "func": "session.installedVersions",
    "stmts": 1,
    "cat": "A",
@@ -462,7 +462,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "321-322",
+   "lines": "329-330",
    "func": "session.syncDetails",
    "stmts": 1,
    "cat": "A",
@@ -473,7 +473,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "324-325",
+   "lines": "332-333",
    "func": "session.syncDetails",
    "stmts": 1,
    "cat": "A",
@@ -484,7 +484,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "353-354",
+   "lines": "361-362",
    "func": "parseSize",
    "stmts": 1,
    "cat": "A",
@@ -495,7 +495,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "357-358",
+   "lines": "365-366",
    "func": "parseSize",
    "stmts": 1,
    "cat": "A",
@@ -506,7 +506,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "387-387",
+   "lines": "395-395",
    "func": "parseSyncInfo",
    "stmts": 1,
    "cat": "A",
@@ -517,7 +517,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "459-460",
+   "lines": "467-468",
    "func": "session.removePlan",
    "stmts": 1,
    "cat": "A",
@@ -528,7 +528,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "462-463",
+   "lines": "470-471",
    "func": "session.removePlan",
    "stmts": 1,
    "cat": "A",
@@ -539,7 +539,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "485-486",
+   "lines": "493-494",
    "func": "session.removePlan",
    "stmts": 1,
    "cat": "A",
@@ -550,7 +550,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "494-495",
+   "lines": "502-503",
    "func": "session.removePlan",
    "stmts": 1,
    "cat": "A",
@@ -561,7 +561,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "521-522",
+   "lines": "529-530",
    "func": "session.removePlan",
    "stmts": 1,
    "cat": "A",
@@ -572,7 +572,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "603-604",
+   "lines": "611-612",
    "func": "session.pkgRun",
    "stmts": 1,
    "cat": "A",
@@ -583,7 +583,7 @@
   },
   {
    "file": "cmd/archmaid-helper/internal/helper/pkg.go",
-   "lines": "635-636",
+   "lines": "643-644",
    "func": "session.pkgRun",
    "stmts": 1,
    "cat": "A",
@@ -1044,6 +1044,39 @@
    "package": 2
   },
   {
+   "file": "cmd/archmaid-helper/internal/helper/vercmp.go",
+   "lines": "24-25",
+   "func": "vercmp",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \\r",
+   "home": "cmd/archmaid-helper/internal/helper/*_test.go",
+   "security": true,
+   "package": 2
+  },
+  {
+   "file": "cmd/archmaid-helper/internal/helper/vercmp.go",
+   "lines": "36-37",
+   "func": "vcSplitEVR",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \\r",
+   "home": "cmd/archmaid-helper/internal/helper/*_test.go",
+   "security": true,
+   "package": 2
+  },
+  {
+   "file": "cmd/archmaid-helper/internal/helper/vercmp.go",
+   "lines": "69-69",
+   "func": "rpmVercmp",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \\r",
+   "home": "cmd/archmaid-helper/internal/helper/*_test.go",
+   "security": true,
+   "package": 2
+  },
+  {
    "file": "cmd/archmaid-helper/main.go",
    "lines": "25-26",
    "func": "main",
@@ -1100,7 +1133,7 @@
   },
   {
    "file": "cmd/archmaid/main.go",
-   "lines": "34-35",
+   "lines": "36-37",
    "func": "main",
    "stmts": 1,
    "cat": "B",
@@ -1111,7 +1144,7 @@
   },
   {
    "file": "cmd/archmaid/main.go",
-   "lines": "42-44",
+   "lines": "44-46",
    "func": "main",
    "stmts": 2,
    "cat": "B",
@@ -1122,7 +1155,7 @@
   },
   {
    "file": "cmd/archmaid/main.go",
-   "lines": "65-68",
+   "lines": "67-70",
    "func": "main",
    "stmts": 3,
    "cat": "B",
@@ -1264,52 +1297,8 @@
    "package": 6
   },
   {
-   "file": "gui/internal/overview/held.go",
-   "lines": "114-114",
-   "func": "ParseHeld",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a dry-run last-run record",
-   "home": "gui/internal/overview/overview_test.go",
-   "security": false,
-   "package": 5
-  },
-  {
-   "file": "gui/internal/overview/held.go",
-   "lines": "134-135",
-   "func": "ReadHeld",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a dry-run last-run record",
-   "home": "gui/internal/overview/overview_test.go",
-   "security": false,
-   "package": 5
-  },
-  {
-   "file": "gui/internal/overview/held.go",
-   "lines": "146-146",
-   "func": "ReadHeld",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a dry-run last-run record",
-   "home": "gui/internal/overview/overview_test.go",
-   "security": false,
-   "package": 5
-  },
-  {
-   "file": "gui/internal/overview/held.go",
-   "lines": "159-160",
-   "func": "clip",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a dry-run last-run record",
-   "home": "gui/internal/overview/overview_test.go",
-   "security": false,
-   "package": 5
-  },
-  {
    "file": "gui/internal/overview/overview.go",
-   "lines": "88-89",
+   "lines": "87-88",
    "func": "Label",
    "stmts": 1,
    "cat": "A",
@@ -1375,8 +1364,19 @@
   },
   {
    "file": "gui/internal/pkgview/controller.go",
-   "lines": "135-136",
+   "lines": "137-138",
    "func": "Controller.Review",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test",
+   "home": "gui/internal/pkgview/*_test.go + gui/internal/ui scenarios",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/pkgview/controller.go",
+   "lines": "182-182",
+   "func": "Controller.dropStale",
    "stmts": 1,
    "cat": "A",
    "reason": "a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test",
@@ -1969,7 +1969,7 @@
   },
   {
    "file": "gui/internal/pkgview/sheet.go",
-   "lines": "465-465",
+   "lines": "463-463",
    "func": "RefusalHeading",
    "stmts": 1,
    "cat": "A",
@@ -2002,7 +2002,18 @@
   },
   {
    "file": "gui/internal/pkgview/sheet.go",
-   "lines": "475-476",
+   "lines": "471-471",
+   "func": "RefusalHeading",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test",
+   "home": "gui/internal/pkgview/*_test.go + gui/internal/ui scenarios",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/pkgview/sheet.go",
+   "lines": "477-478",
    "func": "joinAnd",
    "stmts": 1,
    "cat": "A",
@@ -2013,7 +2024,7 @@
   },
   {
    "file": "gui/internal/pkgview/sheet.go",
-   "lines": "484-484",
+   "lines": "486-486",
    "func": "RefusalText",
    "stmts": 1,
    "cat": "A",
@@ -2024,7 +2035,7 @@
   },
   {
    "file": "gui/internal/pkgview/sheet.go",
-   "lines": "491-492",
+   "lines": "493-494",
    "func": "RefusalTextFor",
    "stmts": 1,
    "cat": "A",
@@ -2035,7 +2046,7 @@
   },
   {
    "file": "gui/internal/pkgview/sheet.go",
-   "lines": "495-496",
+   "lines": "497-498",
    "func": "RefusalTextFor",
    "stmts": 1,
    "cat": "A",
@@ -2046,7 +2057,7 @@
   },
   {
    "file": "gui/internal/pkgview/sheet.go",
-   "lines": "540-540",
+   "lines": "547-547",
    "func": "RefusalTextFor",
    "stmts": 1,
    "cat": "A",
@@ -2057,7 +2068,7 @@
   },
   {
    "file": "gui/internal/pkgview/sheet.go",
-   "lines": "542-542",
+   "lines": "549-549",
    "func": "RefusalTextFor",
    "stmts": 1,
    "cat": "A",
@@ -2442,7 +2453,7 @@
   },
   {
    "file": "gui/internal/realdriver/realdriver.go",
-   "lines": "170-171",
+   "lines": "171-172",
    "func": "Start",
    "stmts": 1,
    "cat": "A",
@@ -2453,7 +2464,7 @@
   },
   {
    "file": "gui/internal/realdriver/realdriver.go",
-   "lines": "175-176",
+   "lines": "181-182",
    "func": "Start",
    "stmts": 1,
    "cat": "A",
@@ -2464,7 +2475,18 @@
   },
   {
    "file": "gui/internal/realdriver/realdriver.go",
-   "lines": "246-247",
+   "lines": "186-187",
+   "func": "Start",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake polkit agent that keeps ending or fails to start; no XDG_RUNTIME_DIR in Config",
+   "home": "gui/internal/realdriver/agent_test.go",
+   "security": true,
+   "package": 4
+  },
+  {
+   "file": "gui/internal/realdriver/realdriver.go",
+   "lines": "259-260",
    "func": "Wiring.New",
    "stmts": 1,
    "cat": "A",
@@ -2475,8 +2497,19 @@
   },
   {
    "file": "gui/internal/realdriver/realdriver.go",
-   "lines": "265-266",
+   "lines": "278-279",
    "func": "Wiring.env",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "Options() with no fake PlanOrphans picks helperclient.PlanOrphans (assignment only; running it is C)",
+   "home": "gui/internal/realdriver/realdriver_test.go",
+   "security": true,
+   "package": 4
+  },
+  {
+   "file": "gui/internal/realdriver/realdriver.go",
+   "lines": "290-290",
+   "func": "Wiring.env.func",
    "stmts": 1,
    "cat": "A",
    "reason": "Options() with no fake PlanOrphans picks helperclient.PlanOrphans (assignment only; running it is C)",
@@ -2595,8 +2628,19 @@
    "package": 6
   },
   {
+   "file": "gui/internal/settings/updaters.go",
+   "lines": "113-114",
+   "func": "RiskText",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "no XDG_CONFIG_HOME nor HOME, an unreadable gui.json, a read-only config dir, a rename onto a directory, a bad downloads folder",
+   "home": "gui/internal/settings/settings_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
    "file": "gui/internal/ui/app.go",
-   "lines": "137-138",
+   "lines": "144-145",
    "func": "Main",
    "stmts": 2,
    "cat": "B",
@@ -2607,7 +2651,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "139-141",
+   "lines": "146-148",
    "func": "Main",
    "stmts": 2,
    "cat": "B",
@@ -2618,7 +2662,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "142-142",
+   "lines": "149-149",
    "func": "Main",
    "stmts": 1,
    "cat": "B",
@@ -2629,7 +2673,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "143-144",
+   "lines": "150-151",
    "func": "Main",
    "stmts": 1,
    "cat": "B",
@@ -2640,7 +2684,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "145-145",
+   "lines": "152-152",
    "func": "Main",
    "stmts": 1,
    "cat": "B",
@@ -2651,7 +2695,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "205-211",
+   "lines": "212-218",
    "func": "mainReal",
    "stmts": 6,
    "cat": "B",
@@ -2662,7 +2706,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "213-213",
+   "lines": "220-220",
    "func": "mainReal",
    "stmts": 1,
    "cat": "B",
@@ -2673,7 +2717,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "214-216",
+   "lines": "221-223",
    "func": "mainReal",
    "stmts": 2,
    "cat": "B",
@@ -2684,7 +2728,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "217-217",
+   "lines": "224-224",
    "func": "mainReal",
    "stmts": 1,
    "cat": "B",
@@ -2695,7 +2739,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "226-226",
+   "lines": "232-232",
    "func": "realConfig.func",
    "stmts": 1,
    "cat": "A",
@@ -2706,7 +2750,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "244-244",
+   "lines": "250-250",
    "func": "stubDriver.func",
    "stmts": 1,
    "cat": "B",
@@ -2717,7 +2761,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "245-245",
+   "lines": "251-251",
    "func": "stubDriver.func",
    "stmts": 1,
    "cat": "B",
@@ -2728,7 +2772,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "245-245",
+   "lines": "251-251",
    "func": "stubDriver.func",
    "stmts": 1,
    "cat": "B",
@@ -2739,41 +2783,8 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "247-247",
+   "lines": "253-253",
    "func": "stubDriver.func",
-   "stmts": 1,
-   "cat": "B",
-   "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
-   "home": "gui/scripts/headless.sh + cover archmaid-gui (new)",
-   "security": false,
-   "package": 8
-  },
-  {
-   "file": "gui/internal/ui/app.go",
-   "lines": "248-248",
-   "func": "stubDriver.func",
-   "stmts": 1,
-   "cat": "B",
-   "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
-   "home": "gui/scripts/headless.sh + cover archmaid-gui (new)",
-   "security": false,
-   "package": 8
-  },
-  {
-   "file": "gui/internal/ui/app.go",
-   "lines": "249-250",
-   "func": "stubDriver.func",
-   "stmts": 1,
-   "cat": "B",
-   "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
-   "home": "gui/scripts/headless.sh + cover archmaid-gui (new)",
-   "security": false,
-   "package": 8
-  },
-  {
-   "file": "gui/internal/ui/app.go",
-   "lines": "252-252",
-   "func": "stubDriver",
    "stmts": 1,
    "cat": "B",
    "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
@@ -2784,7 +2795,7 @@
   {
    "file": "gui/internal/ui/app.go",
    "lines": "254-254",
-   "func": "stubDriver",
+   "func": "stubDriver.func",
    "stmts": 1,
    "cat": "B",
    "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
@@ -2794,8 +2805,8 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "256-256",
-   "func": "stubDriver",
+   "lines": "255-256",
+   "func": "stubDriver.func",
    "stmts": 1,
    "cat": "B",
    "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
@@ -2817,6 +2828,39 @@
   {
    "file": "gui/internal/ui/app.go",
    "lines": "260-260",
+   "func": "stubDriver",
+   "stmts": 1,
+   "cat": "B",
+   "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
+   "home": "gui/scripts/headless.sh + cover archmaid-gui (new)",
+   "security": false,
+   "package": 8
+  },
+  {
+   "file": "gui/internal/ui/app.go",
+   "lines": "262-262",
+   "func": "stubDriver",
+   "stmts": 1,
+   "cat": "B",
+   "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
+   "home": "gui/scripts/headless.sh + cover archmaid-gui (new)",
+   "security": false,
+   "package": 8
+  },
+  {
+   "file": "gui/internal/ui/app.go",
+   "lines": "264-264",
+   "func": "stubDriver",
+   "stmts": 1,
+   "cat": "B",
+   "reason": "archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself)",
+   "home": "gui/scripts/headless.sh + cover archmaid-gui (new)",
+   "security": false,
+   "package": 8
+  },
+  {
+   "file": "gui/internal/ui/app.go",
+   "lines": "266-266",
    "func": "stubDriver.func",
    "stmts": 1,
    "cat": "B",
@@ -2827,7 +2871,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "261-264",
+   "lines": "267-270",
    "func": "stubDriver.func",
    "stmts": 3,
    "cat": "B",
@@ -2838,7 +2882,7 @@
   },
   {
    "file": "gui/internal/ui/app.go",
-   "lines": "266-266",
+   "lines": "272-272",
    "func": "stubDriver",
    "stmts": 1,
    "cat": "B",
@@ -2970,7 +3014,7 @@
   },
   {
    "file": "gui/internal/ui/glass.go",
-   "lines": "106-107",
+   "lines": "105-106",
    "func": "Window.applyGlass",
    "stmts": 1,
    "cat": "A",
@@ -2981,7 +3025,18 @@
   },
   {
    "file": "gui/internal/ui/glass.go",
-   "lines": "143-144",
+   "lines": "124-125",
+   "func": "<package>",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/glass.go",
+   "lines": "141-142",
    "func": "Window.dialogOpened",
    "stmts": 1,
    "cat": "A",
@@ -3135,7 +3190,7 @@
   },
   {
    "file": "gui/internal/ui/health_real.go",
-   "lines": "41-44",
+   "lines": "46-49",
    "func": "realHealthSource.Run",
    "stmts": 1,
    "cat": "A",
@@ -3146,7 +3201,7 @@
   },
   {
    "file": "gui/internal/ui/health_real.go",
-   "lines": "78-79",
+   "lines": "83-84",
    "func": "realHealthSource.Unignore",
    "stmts": 1,
    "cat": "A",
@@ -3157,7 +3212,7 @@
   },
   {
    "file": "gui/internal/ui/health_real.go",
-   "lines": "88-89",
+   "lines": "93-94",
    "func": "realHealthSource.UnreadNews",
    "stmts": 2,
    "cat": "A",
@@ -3168,7 +3223,7 @@
   },
   {
    "file": "gui/internal/ui/health_real.go",
-   "lines": "90-91",
+   "lines": "95-96",
    "func": "realHealthSource.UnreadNews",
    "stmts": 1,
    "cat": "A",
@@ -3179,7 +3234,7 @@
   },
   {
    "file": "gui/internal/ui/health_real.go",
-   "lines": "92-92",
+   "lines": "97-97",
    "func": "realHealthSource.UnreadNews",
    "stmts": 1,
    "cat": "A",
@@ -3201,17 +3256,6 @@
   },
   {
    "file": "gui/internal/ui/held.go",
-   "lines": "139-140",
-   "func": "Window.reviewHeld",
-   "stmts": 2,
-   "cat": "A",
-   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
-   "home": "gui/internal/ui/harness_test.go",
-   "security": false,
-   "package": 6
-  },
-  {
-   "file": "gui/internal/ui/held.go",
    "lines": "142-143",
    "func": "Window.reviewHeld",
    "stmts": 2,
@@ -3223,7 +3267,7 @@
   },
   {
    "file": "gui/internal/ui/held.go",
-   "lines": "148-149",
+   "lines": "145-146",
    "func": "Window.reviewHeld",
    "stmts": 2,
    "cat": "A",
@@ -3234,7 +3278,18 @@
   },
   {
    "file": "gui/internal/ui/held.go",
-   "lines": "151-151",
+   "lines": "151-152",
+   "func": "Window.reviewHeld",
+   "stmts": 2,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/held.go",
+   "lines": "154-154",
    "func": "Window.reviewHeld",
    "stmts": 1,
    "cat": "A",
@@ -3245,7 +3300,7 @@
   },
   {
    "file": "gui/internal/ui/held.go",
-   "lines": "153-153",
+   "lines": "156-156",
    "func": "Window.reviewHeld",
    "stmts": 1,
    "cat": "A",
@@ -3256,7 +3311,7 @@
   },
   {
    "file": "gui/internal/ui/held.go",
-   "lines": "155-155",
+   "lines": "158-158",
    "func": "Window.reviewHeld",
    "stmts": 1,
    "cat": "A",
@@ -3267,7 +3322,7 @@
   },
   {
    "file": "gui/internal/ui/held.go",
-   "lines": "157-157",
+   "lines": "160-160",
    "func": "Window.reviewHeld",
    "stmts": 1,
    "cat": "A",
@@ -3278,7 +3333,7 @@
   },
   {
    "file": "gui/internal/ui/held.go",
-   "lines": "165-167",
+   "lines": "168-170",
    "func": "Window.openHeldAudit",
    "stmts": 2,
    "cat": "A",
@@ -3555,17 +3610,6 @@
   },
   {
    "file": "gui/internal/ui/overview.go",
-   "lines": "197-198",
-   "func": "Window.fillHeroPlan",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
-   "home": "gui/internal/ui/harness_test.go",
-   "security": false,
-   "package": 6
-  },
-  {
-   "file": "gui/internal/ui/overview.go",
    "lines": "215-216",
    "func": "Window.fillHeroPlan",
    "stmts": 1,
@@ -3577,7 +3621,18 @@
   },
   {
    "file": "gui/internal/ui/overview.go",
-   "lines": "304-305",
+   "lines": "242-243",
+   "func": "Window.refreshHeroPlan",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/overview.go",
+   "lines": "325-326",
    "func": "Window.stackButtons",
    "stmts": 1,
    "cat": "A",
@@ -3588,7 +3643,7 @@
   },
   {
    "file": "gui/internal/ui/overview.go",
-   "lines": "608-609",
+   "lines": "629-630",
    "func": "Window.refreshLastRun",
    "stmts": 1,
    "cat": "A",
@@ -3654,7 +3709,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "193-194",
+   "lines": "194-195",
    "func": "Window.newPackages.func",
    "stmts": 1,
    "cat": "A",
@@ -3665,7 +3720,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "205-206",
+   "lines": "206-207",
    "func": "Window.newPackages.func",
    "stmts": 1,
    "cat": "A",
@@ -3676,7 +3731,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "279-279",
+   "lines": "280-280",
    "func": "pkgPage.build.func",
    "stmts": 1,
    "cat": "A",
@@ -3687,7 +3742,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "280-281",
+   "lines": "281-282",
    "func": "pkgPage.build.func",
    "stmts": 1,
    "cat": "A",
@@ -3698,7 +3753,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "457-458",
+   "lines": "458-459",
    "func": "pkgPage.setNarrow",
    "stmts": 1,
    "cat": "A",
@@ -3709,18 +3764,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "462-463",
-   "func": "pkgPage.setNarrow",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
-   "home": "gui/internal/ui/harness_test.go",
-   "security": false,
-   "package": 6
-  },
-  {
-   "file": "gui/internal/ui/packages.go",
-   "lines": "469-470",
+   "lines": "470-471",
    "func": "pkgPage.rowActivated",
    "stmts": 1,
    "cat": "A",
@@ -3731,7 +3775,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "500-501",
+   "lines": "501-502",
    "func": "pkgPage.refresh",
    "stmts": 1,
    "cat": "A",
@@ -3742,7 +3786,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "538-539",
+   "lines": "539-540",
    "func": "pkgPage.refreshList",
    "stmts": 1,
    "cat": "A",
@@ -3753,7 +3797,7 @@
   },
   {
    "file": "gui/internal/ui/packages.go",
-   "lines": "566-567",
+   "lines": "567-568",
    "func": "pkgPage.refreshList",
    "stmts": 1,
    "cat": "A",
@@ -4368,6 +4412,17 @@
    "package": 6
   },
   {
+   "file": "gui/internal/ui/rootstop.go",
+   "lines": "35-36",
+   "func": "Window.askRootStop",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
    "file": "gui/internal/ui/secret.go",
    "lines": "30-31",
    "func": "editableBytes",
@@ -4380,27 +4435,7 @@
   },
   {
    "file": "gui/internal/ui/settings.go",
-   "lines": "226-226",
-   "func": "Window.topgradeCard.func",
-   "stmts": 1,
-   "cat": "C",
-   "reason": "Open folder / Choose folder through the real launcher (VM desktop); a fake launcher in the harness would make these A",
-   "home": "VM desktop",
-   "security": false
-  },
-  {
-   "file": "gui/internal/ui/settings.go",
-   "lines": "227-228",
-   "func": "Window.topgradeCard.func",
-   "stmts": 1,
-   "cat": "C",
-   "reason": "Open folder / Choose folder through the real launcher (VM desktop); a fake launcher in the harness would make these A",
-   "home": "VM desktop",
-   "security": false
-  },
-  {
-   "file": "gui/internal/ui/settings.go",
-   "lines": "271-272",
+   "lines": "240-241",
    "func": "Window.logFolderCard.func",
    "stmts": 1,
    "cat": "C",
@@ -4410,7 +4445,7 @@
   },
   {
    "file": "gui/internal/ui/settings.go",
-   "lines": "288-288",
+   "lines": "257-257",
    "func": "blurIndex",
    "stmts": 1,
    "cat": "A",
@@ -4421,7 +4456,7 @@
   },
   {
    "file": "gui/internal/ui/settings.go",
-   "lines": "329-330",
+   "lines": "298-299",
    "func": "Window.appearanceCard.func",
    "stmts": 1,
    "cat": "A",
@@ -4432,7 +4467,7 @@
   },
   {
    "file": "gui/internal/ui/settings.go",
-   "lines": "347-348",
+   "lines": "316-317",
    "func": "Window.chooseDownloads",
    "stmts": 1,
    "cat": "C",
@@ -4442,7 +4477,18 @@
   },
   {
    "file": "gui/internal/ui/shell.go",
-   "lines": "367-367",
+   "lines": "241-242",
+   "func": "Window.buildShell.func",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/shell.go",
+   "lines": "374-374",
    "func": "Window.updateStop",
    "stmts": 1,
    "cat": "A",
@@ -4793,6 +4839,72 @@
    "package": 5
   },
   {
+   "file": "gui/internal/ui/updaters_card.go",
+   "lines": "69-70",
+   "func": "Window.scanUpdaters",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/updaters_card.go",
+   "lines": "79-80",
+   "func": "Window.scanUpdaters.func",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/updaters_card.go",
+   "lines": "127-127",
+   "func": "Window.renderUpdaters.func",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/updaters_card.go",
+   "lines": "239-240",
+   "func": "Window.addRepo.func",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/updaters_card.go",
+   "lines": "257-258",
+   "func": "Window.changeRepos",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/updaters_card.go",
+   "lines": "260-262",
+   "func": "Window.changeRepos",
+   "stmts": 2,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
    "file": "gui/internal/ui/updates_card.go",
    "lines": "135-136",
    "func": "Window.renderUpdates",
@@ -4947,19 +5059,8 @@
    "package": 6
   },
   {
-   "file": "gui/internal/ui/widedialog.go",
-   "lines": "456-457",
-   "func": "amDialog.DefaultResponse",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
-   "home": "gui/internal/ui/harness_test.go",
-   "security": false,
-   "package": 6
-  },
-  {
    "file": "gui/internal/ui/window.go",
-   "lines": "213-213",
+   "lines": "219-219",
    "func": "newWindow.func",
    "stmts": 1,
    "cat": "A",
@@ -4970,8 +5071,19 @@
   },
   {
    "file": "gui/internal/ui/window.go",
-   "lines": "261-262",
+   "lines": "268-269",
    "func": "newWindow.func",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
+   "home": "gui/internal/ui/harness_test.go",
+   "security": false,
+   "package": 6
+  },
+  {
+   "file": "gui/internal/ui/window.go",
+   "lines": "396-397",
+   "func": "Window.stop",
    "stmts": 1,
    "cat": "A",
    "reason": "a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt",
@@ -5390,6 +5502,17 @@
    "file": "internal/actions/clearcaches.go",
    "lines": "180-180",
    "func": "userSummary",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "the cache measure/discovery with a fake FS that fails",
+   "home": "internal/actions/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/actions/queues.go",
+   "lines": "412-412",
+   "func": "helperPins",
    "stmts": 1,
    "cat": "A",
    "reason": "the cache measure/discovery with a fake FS that fails",
@@ -5883,8 +6006,8 @@
   },
   {
    "file": "internal/aurhelper/aurhelper.go",
-   "lines": "157-158",
-   "func": "Deps.TopgradeConfigPaths",
+   "lines": "156-157",
+   "func": "Deps.ConfigPath",
    "stmts": 1,
    "cat": "A",
    "reason": "a topgrade config of an odd form, an AUR helper missing from PATH",
@@ -5894,7 +6017,18 @@
   },
   {
    "file": "internal/aurhelper/aurhelper.go",
-   "lines": "306-306",
+   "lines": "168-169",
+   "func": "ConfiguredManager",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a topgrade config of an odd form, an AUR helper missing from PATH",
+   "home": "internal/aurhelper/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/aurhelper/aurhelper.go",
+   "lines": "283-283",
    "func": "yayBuildDir",
    "stmts": 1,
    "cat": "A",
@@ -5905,7 +6039,7 @@
   },
   {
    "file": "internal/aurhelper/aurhelper.go",
-   "lines": "349-349",
+   "lines": "326-326",
    "func": "parseParuClone",
    "stmts": 1,
    "cat": "A",
@@ -5916,7 +6050,7 @@
   },
   {
    "file": "internal/aurhelper/aurhelper.go",
-   "lines": "360-360",
+   "lines": "337-337",
    "func": "parseParuClone",
    "stmts": 1,
    "cat": "A",
@@ -6147,7 +6281,7 @@
   },
   {
    "file": "internal/driver/driver.go",
-   "lines": "335-336",
+   "lines": "351-352",
    "func": "currentFaillock",
    "stmts": 1,
    "cat": "E",
@@ -6158,7 +6292,7 @@
   },
   {
    "file": "internal/driver/driver.go",
-   "lines": "550-550",
+   "lines": "566-566",
    "func": "Driver.command.func",
    "stmts": 1,
    "cat": "E",
@@ -6180,7 +6314,7 @@
   },
   {
    "file": "internal/driver/pathguard.go",
-   "lines": "118-118",
+   "lines": "116-116",
    "func": "configTool",
    "stmts": 1,
    "cat": "A",
@@ -6400,7 +6534,7 @@
   },
   {
    "file": "internal/engine/packages.go",
-   "lines": "145-146",
+   "lines": "146-147",
    "func": "packagesQuestion",
    "stmts": 1,
    "cat": "A",
@@ -6419,17 +6553,6 @@
    "recommend": "keep-exempt",
    "note": "keep: programming-error panic",
    "security": false
-  },
-  {
-   "file": "internal/frontend/topgrade.go",
-   "lines": "85-86",
-   "func": "EnsureTopgradeConfigWith",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "Lstat error other than not-exist (0000 parent), MkdirAll under a file, the file appearing between Lstat and OpenFile (O_EXCL), a 0500 dir",
-   "home": "internal/frontend/topgrade_test.go",
-   "security": false,
-   "package": 3
   },
   {
    "file": "internal/health/health.go",
@@ -6675,28 +6798,6 @@
   },
   {
    "file": "internal/health/packages.go",
-   "lines": "51-52",
-   "func": "localForeign",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
-   "home": "internal/health/*_test.go",
-   "security": false,
-   "package": 3
-  },
-  {
-   "file": "internal/health/packages.go",
-   "lines": "70-71",
-   "func": "aurInfo",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
-   "home": "internal/health/*_test.go",
-   "security": false,
-   "package": 3
-  },
-  {
-   "file": "internal/health/packages.go",
    "lines": "265-266",
    "func": "readHeld",
    "stmts": 1,
@@ -6719,7 +6820,7 @@
   },
   {
    "file": "internal/health/packages.go",
-   "lines": "331-332",
+   "lines": "333-334",
    "func": "auditSeen",
    "stmts": 1,
    "cat": "A",
@@ -6730,7 +6831,7 @@
   },
   {
    "file": "internal/health/packages.go",
-   "lines": "410-411",
+   "lines": "412-413",
    "func": "checkMirror",
    "stmts": 1,
    "cat": "A",
@@ -6741,7 +6842,7 @@
   },
   {
    "file": "internal/health/packages.go",
-   "lines": "508-508",
+   "lines": "510-510",
    "func": "firstMirror",
    "stmts": 1,
    "cat": "A",
@@ -6776,6 +6877,116 @@
    "file": "internal/health/pacmanlog.go",
    "lines": "107-108",
    "func": "pacFiles",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "48-49",
+   "func": "ReportJSON",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "67-68",
+   "func": "ReportJSON",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "89-90",
+   "func": "WriteReportFile",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "97-98",
+   "func": "WriteReportFile",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "100-101",
+   "func": "WriteReportFile",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "103-104",
+   "func": "WriteReportFile",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "107-108",
+   "func": "WriteReportFile",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "111-113",
+   "func": "WriteReportFile",
+   "stmts": 2,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "115-117",
+   "func": "WriteReportFile",
+   "stmts": 2,
+   "cat": "A",
+   "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
+   "home": "internal/health/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/health/reportfile.go",
+   "lines": "119-120",
+   "func": "WriteReportFile",
    "stmts": 1,
    "cat": "A",
    "reason": "a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile",
@@ -6861,6 +7072,24 @@
    "package": 3
   },
   {
+   "file": "internal/held/held.go",
+   "lines": "176-177",
+   "func": "Read",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/held/held.go",
+   "lines": "189-189",
+   "func": "Read",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
    "file": "internal/helperclient/helpertest/helpertest.go",
    "lines": "16-16",
    "func": "testOnly",
@@ -6906,7 +7135,7 @@
   },
   {
    "file": "internal/helperclient/pkgplan.go",
-   "lines": "220-221",
+   "lines": "223-224",
    "func": "modeName",
    "stmts": 1,
    "cat": "A",
@@ -6917,19 +7146,8 @@
   },
   {
    "file": "internal/helperclient/pkgplan.go",
-   "lines": "232-233",
+   "lines": "235-236",
    "func": "PlanPackages",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH",
-   "home": "internal/helperclient/*_test.go",
-   "security": true,
-   "package": 2
-  },
-  {
-   "file": "internal/helperclient/pkgplan.go",
-   "lines": "254-255",
-   "func": "planPackages",
    "stmts": 1,
    "cat": "A",
    "reason": "a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH",
@@ -6950,7 +7168,18 @@
   },
   {
    "file": "internal/helperclient/pkgplan.go",
-   "lines": "329-330",
+   "lines": "260-261",
+   "func": "planPackages",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH",
+   "home": "internal/helperclient/*_test.go",
+   "security": true,
+   "package": 2
+  },
+  {
+   "file": "internal/helperclient/pkgplan.go",
+   "lines": "332-333",
    "func": "decoder.readPkgPlan",
    "stmts": 1,
    "cat": "A",
@@ -6961,7 +7190,7 @@
   },
   {
    "file": "internal/helperclient/pkgplan.go",
-   "lines": "361-362",
+   "lines": "364-365",
    "func": "decoder.readPkgPlan",
    "stmts": 1,
    "cat": "A",
@@ -7092,7 +7321,7 @@
   },
   {
    "file": "internal/logstore/logstore.go",
-   "lines": "247-248",
+   "lines": "303-304",
    "func": "freeRun",
    "stmts": 1,
    "cat": "A",
@@ -7279,7 +7508,7 @@
   },
   {
    "file": "internal/privilege/askpass.go",
-   "lines": "547-548",
+   "lines": "546-547",
    "func": "verifyPeer",
    "stmts": 1,
    "cat": "E",
@@ -7290,7 +7519,7 @@
   },
   {
    "file": "internal/privilege/configguard.go",
-   "lines": "109-109",
+   "lines": "174-174",
    "func": "configRisk",
    "stmts": 1,
    "cat": "A",
@@ -7301,7 +7530,7 @@
   },
   {
    "file": "internal/privilege/configguard.go",
-   "lines": "116-117",
+   "lines": "181-182",
    "func": "configRisk",
    "stmts": 1,
    "cat": "A",
@@ -7312,19 +7541,8 @@
   },
   {
    "file": "internal/privilege/configguard.go",
-   "lines": "121-122",
+   "lines": "186-187",
    "func": "configRisk",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "a sudoers/config line with an odd form (empty, comment-only, a quote that never closes): a table row each",
-   "home": "internal/privilege/configguard_test.go",
-   "security": true,
-   "package": 2
-  },
-  {
-   "file": "internal/privilege/configguard.go",
-   "lines": "144-145",
-   "func": "cleanValue",
    "stmts": 1,
    "cat": "A",
    "reason": "a sudoers/config line with an odd form (empty, comment-only, a quote that never closes): a table row each",
@@ -7341,6 +7559,15 @@
    "reason": "the wipe check can't see non-zero bytes after the wipe",
    "recommend": "keep-exempt",
    "note": "keep-exempt",
+   "security": true
+  },
+  {
+   "file": "internal/privilege/pins.go",
+   "lines": "51-52",
+   "func": "HelperPinsFlag",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
    "security": true
   },
   {
@@ -7410,8 +7637,44 @@
    "security": true
   },
   {
-   "file": "internal/proc/detach.go",
+   "file": "internal/privilege/userenv.go",
    "lines": "57-58",
+   "func": "NewDenyDir",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": true
+  },
+  {
+   "file": "internal/privilege/userenv.go",
+   "lines": "61-63",
+   "func": "NewDenyDir",
+   "stmts": 2,
+   "cat": "?",
+   "reason": "",
+   "security": true
+  },
+  {
+   "file": "internal/privilege/userenv.go",
+   "lines": "66-68",
+   "func": "NewDenyDir",
+   "stmts": 2,
+   "cat": "?",
+   "reason": "",
+   "security": true
+  },
+  {
+   "file": "internal/privilege/userenv.go",
+   "lines": "155-156",
+   "func": "Sudo.UserCommand",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": true
+  },
+  {
+   "file": "internal/proc/detach.go",
+   "lines": "63-64",
    "func": "groupAlive",
    "stmts": 1,
    "cat": "E",
@@ -7444,7 +7707,7 @@
   },
   {
    "file": "internal/proc/proc.go",
-   "lines": "85-86",
+   "lines": "87-88",
    "func": "checkSudo",
    "stmts": 1,
    "cat": "A",
@@ -7455,7 +7718,7 @@
   },
   {
    "file": "internal/proc/proc.go",
-   "lines": "149-149",
+   "lines": "151-151",
    "func": "envCommand",
    "stmts": 1,
    "cat": "A",
@@ -7466,7 +7729,7 @@
   },
   {
    "file": "internal/proc/proc.go",
-   "lines": "154-154",
+   "lines": "156-156",
    "func": "envCommand",
    "stmts": 1,
    "cat": "A",
@@ -7477,7 +7740,7 @@
   },
   {
    "file": "internal/proc/proc.go",
-   "lines": "158-158",
+   "lines": "160-160",
    "func": "envCommand",
    "stmts": 1,
    "cat": "A",
@@ -7488,7 +7751,7 @@
   },
   {
    "file": "internal/proc/proc.go",
-   "lines": "387-388",
+   "lines": "390-391",
    "func": "Runner.Start",
    "stmts": 1,
    "cat": "A",
@@ -7499,19 +7762,8 @@
   },
   {
    "file": "internal/proc/proc.go",
-   "lines": "475-476",
+   "lines": "478-479",
    "func": "Child.GroupStopped",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files",
-   "home": "internal/proc/*_test.go",
-   "security": false,
-   "package": 4
-  },
-  {
-   "file": "internal/proc/proc.go",
-   "lines": "498-498",
-   "func": "Child.escalateGroup",
    "stmts": 1,
    "cat": "A",
    "reason": "sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files",
@@ -7544,17 +7796,6 @@
   {
    "file": "internal/proc/procfs.go",
    "lines": "51-52",
-   "func": "readAt",
-   "stmts": 1,
-   "cat": "A",
-   "reason": "sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files",
-   "home": "internal/proc/*_test.go",
-   "security": false,
-   "package": 4
-  },
-  {
-   "file": "internal/proc/procfs.go",
-   "lines": "57-58",
    "func": "readAt",
    "stmts": 1,
    "cat": "A",
@@ -7760,6 +8001,50 @@
    "home": "internal/sysstat/sysstat_test.go",
    "security": false,
    "package": 4
+  },
+  {
+   "file": "internal/termhost/askpass.go",
+   "lines": "63-64",
+   "func": "Host.StartAskpass",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "os.Executable fails only without /proc",
+   "recommend": "keep-exempt",
+   "note": "keep-exempt",
+   "security": true
+  },
+  {
+   "file": "internal/termhost/exit.go",
+   "lines": "43-44",
+   "func": "DisableCoreDumps",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "prctl(PR_SET_DUMPABLE) on our own process doesn't fail",
+   "recommend": "keep-exempt",
+   "note": "keep-exempt",
+   "security": true
+  },
+  {
+   "file": "internal/termhost/terminal.go",
+   "lines": "25-26",
+   "func": "Host.HoldTerminal",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "ttyguard.Hold reports an error only when TIOCGEXCL/TIOCEXCL fails on a terminal that just answered TCGETS; a closed or non-terminal stdin is a Guard that does nothing, no error",
+   "recommend": "keep-exempt",
+   "note": "keep-exempt",
+   "security": true
+  },
+  {
+   "file": "internal/termhost/terminal.go",
+   "lines": "31-32",
+   "func": "Host.HoldTerminal.func",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "Release of the guard fails only if the fd was closed concurrently",
+   "recommend": "keep-exempt",
+   "note": "keep-exempt",
+   "security": true
   },
   {
    "file": "internal/testenv/cover.go",
@@ -8478,7 +8763,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "108-111",
+   "lines": "139-142",
    "func": "Run",
    "stmts": 3,
    "cat": "E",
@@ -8489,7 +8774,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "127-128",
+   "lines": "158-159",
    "func": "mkScratch",
    "stmts": 1,
    "cat": "E",
@@ -8500,62 +8785,18 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "142-144",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "148-150",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "156-158",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "163-165",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "168-170",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
    "lines": "173-175",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "179-181",
    "func": "run",
    "stmts": 2,
    "cat": "E",
@@ -8577,7 +8818,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "193-195",
+   "lines": "194-196",
    "func": "run",
    "stmts": 2,
    "cat": "E",
@@ -8599,7 +8840,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "232-234",
+   "lines": "204-206",
    "func": "run",
    "stmts": 2,
    "cat": "E",
@@ -8610,7 +8851,51 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "242-245",
+   "lines": "218-220",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "224-226",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "230-232",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "266-268",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "276-279",
    "func": "run",
    "stmts": 3,
    "cat": "E",
@@ -8621,194 +8906,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "246-246",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "247-247",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "248-249",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "250-251",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "254-255",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "256-258",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "259-259",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "260-261",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "262-263",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "264-264",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "266-266",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "267-269",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "270-271",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "272-272",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "274-274",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "275-277",
-   "func": "run",
-   "stmts": 2,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "278-278",
-   "func": "run",
-   "stmts": 1,
-   "cat": "E",
-   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
-   "recommend": "keep-exempt",
-   "note": "keep: fail closed",
-   "security": false
-  },
-  {
-   "file": "internal/testenv/testenv.go",
-   "lines": "279-280",
+   "lines": "280-280",
    "func": "run",
    "stmts": 1,
    "cat": "E",
@@ -8830,7 +8928,194 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "289-290",
+   "lines": "282-283",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "284-285",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "288-289",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "290-292",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "293-293",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "294-295",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "296-297",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "298-298",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "300-300",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "301-303",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "304-305",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "306-306",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "308-308",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "309-311",
+   "func": "run",
+   "stmts": 2,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "312-312",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "313-314",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "315-315",
+   "func": "run",
+   "stmts": 1,
+   "cat": "E",
+   "reason": "setup failures (MkdirTemp, crypto/rand, PR_SET_CHILD_SUBREAPER, writing traps into a fresh temp dir)",
+   "recommend": "keep-exempt",
+   "note": "keep: fail closed",
+   "security": false
+  },
+  {
+   "file": "internal/testenv/testenv.go",
+   "lines": "323-324",
    "func": "guardScript",
    "stmts": 1,
    "cat": "A",
@@ -8841,7 +9126,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "298-299",
+   "lines": "332-333",
    "func": "guardScript",
    "stmts": 1,
    "cat": "A",
@@ -8852,7 +9137,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "312-313",
+   "lines": "346-347",
    "func": "guardSnapshot",
    "stmts": 1,
    "cat": "A",
@@ -8863,7 +9148,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "321-323",
+   "lines": "355-357",
    "func": "guardCompare",
    "stmts": 2,
    "cat": "A",
@@ -8874,7 +9159,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "333-334",
+   "lines": "367-368",
    "func": "InstallTraps",
    "stmts": 1,
    "cat": "E",
@@ -8885,7 +9170,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "336-337",
+   "lines": "370-371",
    "func": "InstallTraps",
    "stmts": 1,
    "cat": "E",
@@ -8896,7 +9181,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "345-346",
+   "lines": "379-380",
    "func": "InstallTraps",
    "stmts": 1,
    "cat": "E",
@@ -8907,7 +9192,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "376-378",
+   "lines": "410-412",
    "func": "TrapInstalled",
    "stmts": 2,
    "cat": "E",
@@ -8918,7 +9203,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "402-403",
+   "lines": "436-437",
    "func": "newMarker",
    "stmts": 1,
    "cat": "E",
@@ -8929,7 +9214,7 @@
   },
   {
    "file": "internal/testenv/testenv.go",
-   "lines": "412-413",
+   "lines": "446-447",
    "func": "setChildSubreaper",
    "stmts": 1,
    "cat": "E",
@@ -9071,52 +9356,206 @@
    "security": true
   },
   {
-   "file": "internal/tui/askpass.go",
-   "lines": "45-46",
-   "func": "startAskpassServer",
+   "file": "internal/tui/health.go",
+   "lines": "102-103",
+   "func": "model.startHealth",
    "stmts": 1,
-   "cat": "E",
-   "reason": "os.Executable fails only without /proc",
-   "recommend": "keep-exempt",
-   "note": "keep-exempt",
-   "security": true
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
   },
   {
-   "file": "internal/tui/tui.go",
-   "lines": "77-78",
-   "func": "Run",
+   "file": "internal/tui/health.go",
+   "lines": "351-351",
+   "func": "model.healthWidth",
    "stmts": 1,
-   "cat": "E",
-   "reason": "Release of the guard fails only if the fd was closed concurrently",
-   "recommend": "keep-exempt",
-   "note": "keep-exempt",
-   "security": false
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
   },
   {
-   "file": "internal/tui/tui.go",
-   "lines": "83-84",
-   "func": "Run.func",
+   "file": "internal/tui/health.go",
+   "lines": "501-502",
+   "func": "model.healthLayout",
    "stmts": 1,
-   "cat": "E",
-   "reason": "Release of the guard fails only if the fd was closed concurrently",
-   "recommend": "keep-exempt",
-   "note": "keep-exempt",
-   "security": false
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
   },
   {
-   "file": "internal/tui/tui.go",
-   "lines": "142-143",
-   "func": "DisableCoreDumps",
+   "file": "internal/tui/health.go",
+   "lines": "518-518",
+   "func": "model.viewHealth",
    "stmts": 1,
-   "cat": "E",
-   "reason": "prctl(PR_SET_DUMPABLE) on our own process doesn't fail",
-   "recommend": "keep-exempt",
-   "note": "keep-exempt",
-   "security": false
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/held.go",
+   "lines": "30-30",
+   "func": "<package>",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "136-137",
+   "func": "updatersState.cur",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "170-171",
+   "func": "without",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "212-214",
+   "func": "updatersState.save",
+   "stmts": 2,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "221-222",
+   "func": "model.updatersKey",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "232-232",
+   "func": "model.updatersKey",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "233-234",
+   "func": "model.updatersKey",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "236-236",
+   "func": "model.updatersKey",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "248-248",
+   "func": "model.updatersKey",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "249-250",
+   "func": "model.updatersKey",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "350-351",
+   "func": "model.viewUpdaters",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "353-356",
+   "func": "model.viewUpdaters",
+   "stmts": 3,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "374-375",
+   "func": "tags",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
+  },
+  {
+   "file": "internal/tui/updaters_screen.go",
+   "lines": "383-383",
+   "func": "riskStyle",
+   "stmts": 1,
+   "cat": "A",
+   "reason": "key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome",
+   "home": "internal/tui/*_test.go",
+   "security": false,
+   "package": 3
   },
   {
    "file": "internal/tui/view.go",
-   "lines": "90-90",
+   "lines": "96-96",
    "func": "model.viewOf",
    "stmts": 1,
    "cat": "E",
@@ -9126,8 +9565,134 @@
    "security": false
   },
   {
+   "file": "internal/updaters/config.go",
+   "lines": "220-221",
+   "func": "Save",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/config.go",
+   "lines": "233-235",
+   "func": "Save",
+   "stmts": 2,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/config.go",
+   "lines": "237-239",
+   "func": "Save",
+   "stmts": 2,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/config.go",
+   "lines": "241-243",
+   "func": "Save",
+   "stmts": 2,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/config.go",
+   "lines": "245-246",
+   "func": "Save",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/dmsplugins.go",
+   "lines": "91-92",
+   "func": "DMSPlugins",
+   "stmts": 2,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/dmsplugins.go",
+   "lines": "157-158",
+   "func": "DetectEnv.readDir",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/dmsplugins.go",
+   "lines": "164-165",
+   "func": "DetectEnv.evalSymlinks",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/dmsplugins.go",
+   "lines": "171-172",
+   "func": "DetectEnv.readFile",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/registry_editors.go",
+   "lines": "212-213",
+   "func": "<package>",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/registry_editors.go",
+   "lines": "256-257",
+   "func": "globalDirCheck.func",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/registry_editors.go",
+   "lines": "289-290",
+   "func": "nearestExisting",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/registry_editors.go",
+   "lines": "295-296",
+   "func": "nearestExisting",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
+   "file": "internal/updaters/registry_editors.go",
+   "lines": "299-299",
+   "func": "nearestExisting",
+   "stmts": 1,
+   "cat": "?",
+   "reason": "",
+   "security": false
+  },
+  {
    "file": "internal/version/version.go",
-   "lines": "27-28",
+   "lines": "39-40",
    "func": "String",
    "stmts": 1,
    "cat": "A",

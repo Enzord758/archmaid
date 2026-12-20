@@ -3,7 +3,7 @@
 Every statement the tests leave uncovered, sorted by what it takes to cover
 it, the exemption list for what can't be covered, the work packages that
 turn the rest into tests, and the tooling that lets runs outside `go test`
-count. Base: `3f8f0d0` (refactor/p0 = main, v0.8.1-beta; refreshed in #293). Machine-readable copies, one
+count. Base: `7cfd980` (#348, on #346's internal/termhost; refreshed with the documented run below. The work-package prose and the classify.py rules still date from `3f8f0d0`, #293: the 21 blocks they don't place are `?` in the JSON). Machine-readable copies, one
 entry per uncovered block: [`coverage-map.json`](coverage-map.json) and, for
 category E, [`coverage-exempt.tsv`](coverage-exempt.tsv) with its reviewed
 list [`coverage-exempt.md`](coverage-exempt.md). How the suite is run and
@@ -49,32 +49,32 @@ doesn't measure it), and **gui** is the `gui/` module (the gate doesn't
 measure it either). `gui/cmd/archmaid-gui` (6 statements) is linked by no
 test, so it appears in no run's data; the map counts it in by hand.
 
-What each kind of run adds, for core (statements 10275, test-only packages
-excluded; measured at 3f8f0d0):
+What each kind of run adds, for core (statements 11900, test-only packages
+excluded; measured at 7cfd980):
 
 | Run | core |
 |---|---|
-| `check.sh` (`go test -coverprofile`, no children) | 97.3 % (9994/10275, the floor `MIN_TOTAL` 97.0 holds it) |
-| `cover-unit.sh` (the same tests, plus the re-executed children: the TTY child running the real `tui.Run`, the askpass relay) | 97.3 % (10000/10275) |
-| + the e2e tapes on the cover binary (`main`, the real startup) | 97.5 % (10019/10275) |
-| + the GUI's tests (they drive `internal/engine`, `driver`, `frontend` and more through the GUI) | 97.5 % (10023/10275) |
+| `check.sh` (`go test -coverprofile`, no children) | 97.1 % (11556/11900, the floor `MIN_TOTAL` 97.0 holds it, with 0.1 points of margin) |
+| `cover-unit.sh` (the same tests, plus the re-executed children: the TTY child running the real `tui.Run`, the askpass relay) | 97.1 % (11563/11900) |
+| + the e2e tapes on the cover binary (`main`, the real startup) | 97.3 % (11588/11900) |
+| + the GUI's tests (they drive `internal/engine`, `driver`, `frontend` and more through the GUI) | 97.4 % (11592/11900) |
 
-testonly: 68.6 % (394/574), not part of core. helper: 93.6 % (1691/1806),
-unit tests only. gui: 94.2 % (7919/8399, plus the 6 hand-counted statements of
+testonly: 69.0 % (402/582), not part of core. helper: 93.7 % (1757/1875),
+unit tests only. gui: 94.3 % (8109/8597, plus the 6 hand-counted statements of
 `gui/cmd/archmaid-gui`) with the headless display tests (`make e2e-cover` with
-`COVER_GUI=1`: 22 parts, four at a time, about 10 minutes in all).
+`COVER_GUI=1`: 24 parts, four at a time, about 10 minutes in all).
 
 Two things the numbers hide:
 
-- **testenv's own checks never count.** `internal/testenv` is 49.0 %
-  covered (157 of 308 statements uncovered), but most of it runs in every package
+- **testenv's own checks never count.** `internal/testenv` is 50.3 %
+  covered (157 of 316 statements uncovered), but most of it runs in every package
   of every test run: the orphan reaper, the trap report and the state-guard
   compare run in `TestMain` after `m.Run`, and the testing package writes its
   counters when `m.Run` returns. A direct unit test of those functions (inside
   `m.Run`) counts them; that is work package 1.
 - **Test-only code is in the denominator.** `testenv`, `testtranscript`,
-  `enginetest`, `privtest` and `helpertest` (574 statements, 394 covered)
-  ship in no binary. Without them core is **97.5 %** (10023/10275). The gate
+  `enginetest`, `privtest` and `helpertest` (582 statements, 402 covered)
+  ship in no binary. Without them core is **97.4 %** (11592/11900). The gate
   could measure shipped code only (drop them from `COVERPKG`) and hold the
   test helpers to their own floor; that is a decision for the lead.
 
@@ -87,21 +87,21 @@ exempt list (`coverage-exempt.md`). Both come out of `scripts/covblocks
 <!-- gen:totals -->
 | Scope | Statements | Covered | Raw | Uncovered | A unit | B e2e | C vm | D owner | E exempt | Reachable (covered / (total - E)) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| core | 10275 | 10023 | 97.5 % | 252 | 151 | 6 | 1 | 0 | 94 | 98.4 % (10023/10181) |
-| helper | 1806 | 1691 | 93.6 % | 115 | 77 | 35 | 0 | 0 | 3 | 93.7 % (1691/1803) |
-| gui | 8405 | 7919 | 94.2 % | 486 | 390 | 38 | 29 | 0 | 29 | 94.5 % (7919/8376) |
-| testonly | 574 | 394 | 68.6 % | 180 | 111 | 0 | 0 | 0 | 69 | 78.0 % (394/505) |
-| all | 21060 | 20027 | 95.0 % | 1033 | 729 | 79 | 30 | 0 | 195 | 95.9 % (20027/20865) |
+| core | 11900 | 11592 | 97.4 % | 308 | 180 | 6 | 1 | 0 | 94 | 98.1 % (11592/11806) |
+| helper | 1875 | 1757 | 93.7 % | 118 | 80 | 35 | 0 | 0 | 3 | 93.8 % (1757/1872) |
+| gui | 8603 | 8109 | 94.2 % | 494 | 400 | 38 | 27 | 0 | 29 | 94.5 % (8109/8574) |
+| testonly | 582 | 402 | 69.0 % | 180 | 111 | 0 | 0 | 0 | 69 | 78.3 % (402/513) |
+| all | 22960 | 21860 | 95.2 % | 1100 | 771 | 79 | 28 | 0 | 195 | 96.0 % (21860/22765) |
 
 Raw / reachable, cumulative:
 
 | Scope | Now (unit + e2e + GUI) | after A | after A+B | after A+B+C | after A+B+C+D (= every reachable statement) |
 |---|---|---|---|---|---|
-| core | 97.5 % / 98.4 % | 99.0 % / 99.9 % | 99.0 % / 99.9 % | 99.0 % / 100.0 % | 99.0 % / 100.0 % |
-| helper | 93.6 % / 93.7 % | 97.8 % / 98.0 % | 99.8 % / 100.0 % | 99.8 % / 100.0 % | 99.8 % / 100.0 % |
-| gui | 94.2 % / 94.5 % | 98.8 % / 99.2 % | 99.3 % / 99.6 % | 99.6 % / 100.0 % | 99.6 % / 100.0 % |
-| testonly | 68.6 % / 78.0 % | 87.9 % / 100.0 % | 87.9 % / 100.0 % | 87.9 % / 100.0 % | 87.9 % / 100.0 % |
-| all | 95.0 % / 95.9 % | 98.5 % / 99.4 % | 98.9 % / 99.8 % | 99.0 % / 100.0 % | 99.0 % / 100.0 % |
+| core | 97.4 % / 98.1 % | 98.9 % / 99.7 % | 98.9 % / 99.7 % | 98.9 % / 99.7 % | 98.9 % / 99.7 % |
+| helper | 93.7 % / 93.8 % | 97.9 % / 98.1 % | 99.8 % / 100.0 % | 99.8 % / 100.0 % | 99.8 % / 100.0 % |
+| gui | 94.2 % / 94.5 % | 98.9 % / 99.2 % | 99.3 % / 99.6 % | 99.6 % / 100.0 % | 99.6 % / 100.0 % |
+| testonly | 69.0 % / 78.3 % | 88.1 % / 100.0 % | 88.1 % / 100.0 % | 88.1 % / 100.0 % | 88.1 % / 100.0 % |
+| all | 95.2 % / 96.0 % | 98.5 % / 99.4 % | 98.9 % / 99.7 % | 99.0 % / 99.8 % | 99.0 % / 99.8 % |
 <!-- /gen:totals -->
 
 D is 0 statements: every line the owner's checks exercise is reachable by
@@ -141,15 +141,15 @@ largest single gain.
 <!-- gen:workpackages -->
 | # | Package | Statements | Gain (all) | Role | Security code | Covers |
 |---|---|---|---|---|---|---|
-| 1 | **Test infrastructure** (A) | 111 | +0.5 pts | architecture | no | testenv's post-`m.Run` checks (orphan reaper, trap report, state-guard compare) called directly inside a test, the recorder's fake targets, the contract checker's own failure paths. By package: `testenv` 91, `engine/enginetest` 15, `testtranscript` 5 |
-| 2 | **Helper and privilege edge cases** (A) | 95 | +0.4 pts | security | 95 stmts: Dev 3 reviews | the helper's fake-runner/Stat/Exe error paths and lock edges, helperclient's malformed and failing helper output, privilege's askpass relays, faillock and kept-password failures. By package: `cmd/archmaid-helper/helper` 77, `helperclient` 14, `privilege` 4 |
-| 3 | **Core: TUI keys, driver, engine, actions, logstore** (A) | 85 | +0.4 pts | architecture (driver/keep.go and the askpass bits: security) | no | per-screen key handling and Finished/PromptClosed edges in the TUI, the driver's teardown, hang-up and agent paths, combined-queue edges, discovery outputs, the log store's error paths, the health checks' and the AUR build's fake-seam failures, pkgdb and report edges. By package: `health` 28, `aurbuild` 17, `report` 11, `pkgdb` 6, `driver` 5, `pkgdb/pkgdbtest` 5 |
-| 4 | **Leaf packages and the polkit agent** (A) | 89 | +0.4 pts | performance-QA (polkitagent, realdriver, downloads: security) | 45 stmts: Dev 3 reviews | audit/downloads write and scan error paths, proc argv forms, sanitize, sysstat and vt edges, polkitagent and realdriver against fake agents. By package: `gui/polkitagent` 27, `proc` 23, `gui/realdriver` 14, `audit` 13, `vt` 6, `downloads` 4 |
-| 5 | **GUI logs, timeline and signals pages** (A) | 36 | +0.1 pts | GUI | no | new headless scenarios: log page states (none, unreadable, empty), the timeline, signals mid-run, the failed-step view, logview and overview edges. By package: `gui/ui` 28, `gui/overview` 8 |
-| 6 | **GUI windows, dialogs, settings, run view** (A) | 313 | +1.4 pts | GUI | no | window/dialog/settings-page scenarios, the run view's SGR and ring edges, settings.Save error paths, shell and usercache cells, the Packages page (pkgview) and health sheet (healthview) states, nullbroadway's protocol errors. By package: `gui/ui` 166, `gui/pkgview` 70, `gui/scripts/nullbroadway` 43, `gui/healthview` 22, `gui/settings` 9, `gui/runview` 3 |
+| 1 | **Test infrastructure** (A) | 111 | +0.4 pts | architecture | no | testenv's post-`m.Run` checks (orphan reaper, trap report, state-guard compare) called directly inside a test, the recorder's fake targets, the contract checker's own failure paths. By package: `testenv` 91, `engine/enginetest` 15, `testtranscript` 5 |
+| 2 | **Helper and privilege edge cases** (A) | 97 | +0.4 pts | security | 97 stmts: Dev 3 reviews | the helper's fake-runner/Stat/Exe error paths and lock edges, helperclient's malformed and failing helper output, privilege's askpass relays, faillock and kept-password failures. By package: `cmd/archmaid-helper/helper` 80, `helperclient` 14, `privilege` 3 |
+| 3 | **Core: TUI keys, driver, engine, actions, logstore** (A) | 117 | +0.5 pts | architecture (driver/keep.go and the askpass bits: security) | no | per-screen key handling and Finished/PromptClosed edges in the TUI, the driver's teardown, hang-up and agent paths, combined-queue edges, discovery outputs, the log store's error paths, the health checks' and the AUR build's fake-seam failures, pkgdb and report edges. By package: `health` 38, `tui` 21, `aurbuild` 17, `report` 11, `pkgdb` 6, `actions` 5 |
+| 4 | **Leaf packages and the polkit agent** (A) | 89 | +0.3 pts | performance-QA (polkitagent, realdriver, downloads: security) | 47 stmts: Dev 3 reviews | audit/downloads write and scan error paths, proc argv forms, sanitize, sysstat and vt edges, polkitagent and realdriver against fake agents. By package: `gui/polkitagent` 27, `proc` 21, `gui/realdriver` 16, `audit` 13, `vt` 6, `downloads` 4 |
+| 5 | **GUI logs, timeline and signals pages** (A) | 32 | +0.1 pts | GUI | no | new headless scenarios: log page states (none, unreadable, empty), the timeline, signals mid-run, the failed-step view, logview and overview edges. By package: `gui/ui` 28, `gui/overview` 4 |
+| 6 | **GUI windows, dialogs, settings, run view** (A) | 325 | +1.4 pts | GUI | no | window/dialog/settings-page scenarios, the run view's SGR and ring edges, settings.Save error paths, shell and usercache cells, the Packages page (pkgview) and health sheet (healthview) states, nullbroadway's protocol errors. By package: `gui/ui` 175, `gui/pkgview` 72, `gui/scripts/nullbroadway` 43, `gui/healthview` 22, `gui/settings` 10, `gui/runview` 3 |
 | 7 | **E2E: the cover-helper check** (B) | 35 | +0.1 pts | performance-QA with Dev 3's review (helper) | 35 stmts: Dev 3 reviews | main and hardenProcess of the helper binary: the run.sh check of the cover helper as the user and as uid 0 in an unprivileged user namespace (both refused before anything runs). By package: `cmd/archmaid-helper` 34, `cmd/archmaid-helper/coverdir` 1 |
-| 8 | **E2E: binary entries** (B) | 44 | +0.2 pts | GUI (the TUI tape: architecture) | no | archmaid-gui's main, `--stub` with each script (headless), the TUI's error exit and the editor handover on a pty tape. By package: `gui/ui` 32, `cmd/archmaid` 6, `gui/cmd/archmaid-gui` 6 |
-| | **A and B together** | 808 | +3.8 pts | | | |
+| 8 | **E2E: binary entries** (B) | 44 | +0.1 pts | GUI (the TUI tape: architecture) | no | archmaid-gui's main, `--stub` with each script (headless), the TUI's error exit and the editor handover on a pty tape. By package: `gui/ui` 32, `cmd/archmaid` 6, `gui/cmd/archmaid-gui` 6 |
+| | **A and B together** | 850 | +3.7 pts | | | |
 <!-- /gen:workpackages -->
 
 ## The 10 most important VM (C) checks
@@ -317,44 +317,46 @@ Statements still uncovered after unit + e2e + GUI, by category.
 |---|---|---|---|---|---|
 | `cmd/archmaid-helper` |  | 34 |  |  | 1 |
 | `cmd/archmaid-helper/internal/coverdir` |  | 1 |  |  |  |
-| `cmd/archmaid-helper/internal/helper` | 77 |  |  |  | 2 |
+| `cmd/archmaid-helper/internal/helper` | 80 |  |  |  | 2 |
 | `cmd/archmaid` |  | 6 |  |  |  |
 | `gui/cmd/archmaid-gui` |  | 6 |  |  |  |
 | `gui/internal/healthview` | 22 |  |  |  |  |
-| `gui/internal/overview` | 8 |  |  |  |  |
-| `gui/internal/pkgview` | 70 |  |  |  |  |
+| `gui/internal/overview` | 4 |  |  |  |  |
+| `gui/internal/pkgview` | 72 |  |  |  |  |
 | `gui/internal/polkitagent` | 27 |  |  |  | 15 |
-| `gui/internal/realdriver` | 14 |  |  |  |  |
+| `gui/internal/realdriver` | 16 |  |  |  |  |
 | `gui/internal/runview` | 3 |  |  |  | 1 |
-| `gui/internal/settings` | 9 |  |  |  |  |
-| `gui/internal/ui` | 194 | 32 | 29 |  | 13 |
+| `gui/internal/settings` | 10 |  |  |  |  |
+| `gui/internal/ui` | 203 | 32 | 27 |  | 13 |
 | `gui/scripts/nullbroadway` | 43 |  |  |  |  |
-| `internal/actions` | 4 |  |  |  |  |
+| `internal/actions` | 5 |  |  |  |  |
 | `internal/audit` | 13 |  |  |  | 17 |
 | `internal/aurbuild` | 17 |  |  |  | 5 |
-| `internal/aurhelper` | 4 |  |  |  |  |
+| `internal/aurhelper` | 5 |  |  |  |  |
 | `internal/aursearch` | 1 |  |  |  |  |
 | `internal/downloads` | 4 |  |  |  | 15 |
 | `internal/driver` | 5 |  |  |  | 2 |
 | `internal/engine` | 1 |  |  |  | 1 |
 | `internal/engine/enginetest` | 15 |  |  |  |  |
 | `internal/engine/stub` |  |  |  |  | 1 |
-| `internal/frontend` | 1 |  |  |  |  |
-| `internal/health` | 28 |  |  |  | 18 |
+| `internal/health` | 38 |  |  |  | 18 |
+| `internal/held` |  |  |  |  |  |
 | `internal/helperclient/helpertest` |  |  |  |  | 2 |
 | `internal/helperclient` | 14 |  | 1 |  |  |
 | `internal/logstore` | 1 |  |  |  | 8 |
 | `internal/pkgdb` | 6 |  |  |  |  |
 | `internal/pkgdb/pkgdbtest` | 5 |  |  |  |  |
-| `internal/privilege` | 4 |  |  |  | 17 |
+| `internal/privilege` | 3 |  |  |  | 17 |
 | `internal/privilege/privtest` |  |  |  |  | 1 |
-| `internal/proc` | 23 |  |  |  | 1 |
+| `internal/proc` | 21 |  |  |  | 1 |
 | `internal/report` | 11 |  |  |  |  |
 | `internal/sysstat` | 2 |  |  |  |  |
+| `internal/termhost` |  |  |  |  | 4 |
 | `internal/testenv` | 91 |  |  |  | 66 |
 | `internal/testtranscript` | 5 |  |  |  |  |
 | `internal/ttyguard` |  |  |  |  | 4 |
-| `internal/tui` |  |  |  |  | 5 |
+| `internal/tui` | 21 |  |  |  | 1 |
+| `internal/updaters` |  |  |  |  |  |
 | `internal/version` | 1 |  |  |  |  |
 | `internal/vt` | 6 |  |  |  |  |
 <!-- /gen:packages -->
@@ -391,14 +393,14 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `leftovers.go:286-287` | `removeLeftover` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
 | `leftovers.go:337-338` | `plainPath` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
 | `leftovers.go:420-423` | `releasePacmanLock` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
-| `pkg.go:201-202, 214-215, 219-220, 222-223, 232-233` | `session.installPlan` | 5 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
-| `pkg.go:275-276, 282-282` | `session.checkNoUpdates` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
-| `pkg.go:293-294, 296-297, 302-303` | `session.installedVersions` | 3 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
-| `pkg.go:321-322, 324-325` | `session.syncDetails` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
-| `pkg.go:353-354, 357-358` | `parseSize` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
-| `pkg.go:387-387` | `parseSyncInfo` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
-| `pkg.go:459-460, 462-463, 485-486, 494-495, 521-522` | `session.removePlan` | 5 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
-| `pkg.go:603-604, 635-636` | `session.pkgRun` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `pkg.go:202-203, 215-216, 220-221, 223-224, 233-234` | `session.installPlan` | 5 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `pkg.go:283-284, 290-290` | `session.checkNoUpdates` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `pkg.go:301-302, 304-305, 310-311` | `session.installedVersions` | 3 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `pkg.go:329-330, 332-333` | `session.syncDetails` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `pkg.go:361-362, 365-366` | `parseSize` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `pkg.go:395-395` | `parseSyncInfo` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `pkg.go:467-468, 470-471, 493-494, 502-503, 529-530` | `session.removePlan` | 5 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `pkg.go:611-612, 643-644` | `session.pkgRun` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
 | `pkglocal.go:159-160, 164-165` | `homeFromPasswd` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
 | `pkglocal.go:195-195` | `session.checkWalkStat` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
 | `pkglocal.go:218-218` | `openStep` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
@@ -416,12 +418,15 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `protected.go:53-53` | `session.kernelPkgbases` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
 | `protected.go:77-78, 82-83, 92-93` | `session.protectedSet` | 3 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
 | `protected.go:196-197, 199-200` | `runPlanProtected` | 2 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `vercmp.go:24-25` | `vercmp` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `vercmp.go:36-37` | `vcSplitEVR` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
+| `vercmp.go:69-69` | `rpmVercmp` | 1 | A | fake Runner/Stat/Exe returning the error, a LockPath that is empty, unwritable or held, a PacmanDBLock under a 0000 dir, a > maxCapture output, a trailing \r | cmd/archmaid-helper/internal/helper/*_test.go (security: Dev 3) |
 
 #### `cmd/archmaid`
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
-| `main.go:34-35, 42-44, 65-68` | `main` | 6 | B | tui.Run's error exit: a new e2e run of the binary without a terminal (Bubble Tea can't open one), under the usual scratch HOME | cmd/archmaid/e2e/run.sh |
+| `main.go:36-37, 44-46, 67-70` | `main` | 6 | B | tui.Run's error exit: a new e2e run of the binary without a terminal (Bubble Tea can't open one), under the usual scratch HOME | cmd/archmaid/e2e/run.sh |
 
 #### `gui/internal/healthview`
 
@@ -437,10 +442,7 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
-| `held.go:114-114` | `ParseHeld` | 1 | A | a dry-run last-run record | gui/internal/overview/overview_test.go |
-| `held.go:134-135, 146-146` | `ReadHeld` | 2 | A | a dry-run last-run record | gui/internal/overview/overview_test.go |
-| `held.go:159-160` | `clip` | 1 | A | a dry-run last-run record | gui/internal/overview/overview_test.go |
-| `overview.go:88-89` | `Label` | 1 | A | a dry-run last-run record | gui/internal/overview/overview_test.go |
+| `overview.go:87-88` | `Label` | 1 | A | a dry-run last-run record | gui/internal/overview/overview_test.go |
 | `updates.go:74-75, 87-88` | `ReadUpdatesStamp` | 2 | A | a dry-run last-run record | gui/internal/overview/overview_test.go |
 | `updatescard.go:157-157` | `cut` | 1 | A | a dry-run last-run record | gui/internal/overview/overview_test.go |
 
@@ -450,7 +452,8 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 |---|---|---|---|---|---|
 | `clock.go:25-25` | `RealClock.AfterFunc` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
 | `clock.go:76-77` | `FakeClock.Pending` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
-| `controller.go:135-136` | `Controller.Review` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
+| `controller.go:137-138` | `Controller.Review` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
+| `controller.go:182-182` | `Controller.dropStale` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
 | `detail.go:60-62` | `Search.Select` | 2 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
 | `detail.go:81-82, 91-91, 96-97` | `Search.Select.func` | 3 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
 | `detail.go:112-114` | `Search.ClearDetail` | 2 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
@@ -483,10 +486,10 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `sheet.go:372-372` | `Sheet.fillReview` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
 | `sheet.go:415-416` | `Sheet.notes` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
 | `sheet.go:441-442` | `oneLine` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
-| `sheet.go:449-450, 461-461, 465-465, 467-467, 469-469` | `RefusalHeading` | 5 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
-| `sheet.go:475-476` | `joinAnd` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
-| `sheet.go:484-484` | `RefusalText` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
-| `sheet.go:491-492, 495-496, 540-540, 542-542` | `RefusalTextFor` | 4 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
+| `sheet.go:449-450, 461-461, 463-463, 467-467, 469-469, 471-471` | `RefusalHeading` | 6 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
+| `sheet.go:477-478` | `joinAnd` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
+| `sheet.go:486-486` | `RefusalText` | 1 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
+| `sheet.go:493-494, 497-498, 547-547, 549-549` | `RefusalTextFor` | 4 | A | a headless scenario of the Packages page: the key, click or state (search error, empty, held, a long list) it needs, or a plain model test | gui/internal/pkgview/*_test.go + gui/internal/ui scenarios |
 
 #### `gui/internal/polkitagent`
 
@@ -507,9 +510,10 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 |---|---|---|---|---|---|
 | `agent.go:59-60, 62-63, 72-73, 76-78` | `Wiring.helper.func` | 8 | A | a fake polkit agent that keeps ending or fails to start; no XDG_RUNTIME_DIR in Config | gui/internal/realdriver/agent_test.go (security: Dev 3) |
 | `agent.go:101-102, 105-106` | `Wiring.startAgent` | 2 | A | a fake polkit agent that keeps ending or fails to start; no XDG_RUNTIME_DIR in Config | gui/internal/realdriver/agent_test.go (security: Dev 3) |
-| `realdriver.go:170-171, 175-176` | `Start` | 2 | A | a fake polkit agent that keeps ending or fails to start; no XDG_RUNTIME_DIR in Config | gui/internal/realdriver/agent_test.go (security: Dev 3) |
-| `realdriver.go:246-247` | `Wiring.New` | 1 | A | a fake polkit agent that keeps ending or fails to start; no XDG_RUNTIME_DIR in Config | gui/internal/realdriver/agent_test.go (security: Dev 3) |
-| `realdriver.go:265-266` | `Wiring.env` | 1 | A | Options() with no fake PlanOrphans picks helperclient.PlanOrphans (assignment only; running it is C) | gui/internal/realdriver/realdriver_test.go (security: Dev 3) |
+| `realdriver.go:171-172, 181-182, 186-187` | `Start` | 3 | A | a fake polkit agent that keeps ending or fails to start; no XDG_RUNTIME_DIR in Config | gui/internal/realdriver/agent_test.go (security: Dev 3) |
+| `realdriver.go:259-260` | `Wiring.New` | 1 | A | a fake polkit agent that keeps ending or fails to start; no XDG_RUNTIME_DIR in Config | gui/internal/realdriver/agent_test.go (security: Dev 3) |
+| `realdriver.go:278-279` | `Wiring.env` | 1 | A | Options() with no fake PlanOrphans picks helperclient.PlanOrphans (assignment only; running it is C) | gui/internal/realdriver/realdriver_test.go (security: Dev 3) |
+| `realdriver.go:290-290` | `Wiring.env.func` | 1 | A | Options() with no fake PlanOrphans picks helperclient.PlanOrphans (assignment only; running it is C) | gui/internal/realdriver/realdriver_test.go (security: Dev 3) |
 
 #### `gui/internal/runview`
 
@@ -525,23 +529,25 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 |---|---|---|---|---|---|
 | `settings.go:132-133, 145-147, 149-151, 153-155, 157-158` | `Save` | 8 | A | no XDG_CONFIG_HOME nor HOME, an unreadable gui.json, a read-only config dir, a rename onto a directory, a bad downloads folder | gui/internal/settings/settings_test.go |
 | `settings.go:195-195` | `CheckDownloads` | 1 | A | no XDG_CONFIG_HOME nor HOME, an unreadable gui.json, a read-only config dir, a rename onto a directory, a bad downloads folder | gui/internal/settings/settings_test.go |
+| `updaters.go:113-114` | `RiskText` | 1 | A | no XDG_CONFIG_HOME nor HOME, an unreadable gui.json, a read-only config dir, a rename onto a directory, a bad downloads folder | gui/internal/settings/settings_test.go |
 
 #### `gui/internal/ui`
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
-| `app.go:137-138, 139-141, 142-142, 143-144, 145-145` | `Main` | 7 | B | the binary's entry: start the cover archmaid-gui under headless.sh with a scratch HOME (a GUI e2e; the harness calls Run, not Main) | gui/scripts/headless.sh + cover archmaid-gui (new) |
-| `app.go:205-211, 213-213, 214-216, 217-217` | `mainReal` | 10 | B | the binary's entry: start the cover archmaid-gui under headless.sh with a scratch HOME (a GUI e2e; the harness calls Run, not Main) | gui/scripts/headless.sh + cover archmaid-gui (new) |
-| `app.go:226-226` | `realConfig.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `app.go:244-244, 245-245, 245-245, 247-247, 248-248, 249-250, 260-260, 261-264` | `stubDriver.func` | 10 | B | archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself) | gui/scripts/headless.sh + cover archmaid-gui (new) |
-| `app.go:252-252, 254-254, 256-256, 258-258, 266-266` | `stubDriver` | 5 | B | archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself) | gui/scripts/headless.sh + cover archmaid-gui (new) |
+| `app.go:144-145, 146-148, 149-149, 150-151, 152-152` | `Main` | 7 | B | the binary's entry: start the cover archmaid-gui under headless.sh with a scratch HOME (a GUI e2e; the harness calls Run, not Main) | gui/scripts/headless.sh + cover archmaid-gui (new) |
+| `app.go:212-218, 220-220, 221-223, 224-224` | `mainReal` | 10 | B | the binary's entry: start the cover archmaid-gui under headless.sh with a scratch HOME (a GUI e2e; the harness calls Run, not Main) | gui/scripts/headless.sh + cover archmaid-gui (new) |
+| `app.go:232-232` | `realConfig.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `app.go:250-250, 251-251, 251-251, 253-253, 254-254, 255-256, 266-266, 267-270` | `stubDriver.func` | 10 | B | archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself) | gui/scripts/headless.sh + cover archmaid-gui (new) |
+| `app.go:258-258, 260-260, 262-262, 264-264, 272-272` | `stubDriver` | 5 | B | archmaid-gui --stub with each ARCHMAID_GUI_SCRIPT, headless (the harness builds its stub drivers itself) | gui/scripts/headless.sh + cover archmaid-gui (new) |
 | `compositor.go:46-47, 48-49, 50-54` | `<package>` | 8 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `dialogs.go:139-140, 149-150` | `Window.confirmDialog` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `dialogs.go:569-571` | `Window.selectionDialog` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `failed.go:119-119` | `Window.runAgain` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `failed.go:184-185` | `recordFolder` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `glass.go:106-107` | `Window.applyGlass` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `glass.go:143-144` | `Window.dialogOpened` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `glass.go:105-106` | `Window.applyGlass` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `glass.go:124-125` | `<package>` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `glass.go:141-142` | `Window.dialogOpened` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `health.go:68-69` | `Window.startHealth.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `health.go:105-106` | `Window.healthDone` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `health.go:130-131` | `Window.renderHealthCell` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
@@ -554,12 +560,12 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `health_ignore.go:28-28` | `ignoreItems` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `health_ignore.go:153-154` | `Window.ignoreKeys` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `health_ignore.go:171-172` | `Window.ignoreKeys.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `health_real.go:41-44` | `realHealthSource.Run` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `health_real.go:78-79` | `realHealthSource.Unignore` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `health_real.go:88-89, 90-91, 92-92` | `realHealthSource.UnreadNews` | 4 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `health_real.go:46-49` | `realHealthSource.Run` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `health_real.go:83-84` | `realHealthSource.Unignore` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `health_real.go:93-94, 95-96, 97-97` | `realHealthSource.UnreadNews` | 4 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `held.go:44-45` | `Window.openHeld` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `held.go:139-140, 142-143, 148-149, 151-151, 153-153, 155-155, 157-157` | `Window.reviewHeld` | 10 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `held.go:165-167` | `Window.openHeldAudit` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `held.go:142-143, 145-146, 151-152, 154-154, 156-156, 158-158, 160-160` | `Window.reviewHeld` | 10 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `held.go:168-170` | `Window.openHeldAudit` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `icons.go:47-48, 51-52` | `installIcons` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `icons.go:63-63` | `iconName` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `launcher.go:40-40, 41-42, 43-44, 49-49` | `gtkLauncher.launch` | 5 | C | GtkFileLauncher/GtkFileDialog need a desktop session with xdg-desktop-portal and a file manager; headless.sh runs without one on purpose (the VM's desktop has one) | VM desktop |
@@ -572,19 +578,20 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `launcher.go:73-73, 74-75, 76-78, 79-79` | `gtkLauncher.ChooseFolder.func` | 6 | C | GtkFileLauncher/GtkFileDialog need a desktop session with xdg-desktop-portal and a file manager; headless.sh runs without one on purpose (the VM's desktop has one) | VM desktop |
 | `logs.go:157-158` | `Window.newLogs.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `nothing.go:43-44` | `Window.showNothing` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `overview.go:197-198, 215-216` | `Window.fillHeroPlan` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `overview.go:304-305` | `Window.stackButtons` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `overview.go:608-609` | `Window.refreshLastRun` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `overview.go:215-216` | `Window.fillHeroPlan` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `overview.go:242-243` | `Window.refreshHeroPlan` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `overview.go:325-326` | `Window.stackButtons` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `overview.go:629-630` | `Window.refreshLastRun` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages.go:70-70` | `pkgBackend.Abort` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages.go:76-76, 76-76` | `pkgBackend.UpdateSystem.func` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages.go:78-78` | `pkgBackend.UpdateSystem` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages.go:148-149` | `Window.newPackages` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `packages.go:193-194, 205-206` | `Window.newPackages.func` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `packages.go:279-279, 280-281` | `pkgPage.build.func` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `packages.go:457-458, 462-463` | `pkgPage.setNarrow` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `packages.go:469-470` | `pkgPage.rowActivated` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `packages.go:500-501` | `pkgPage.refresh` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `packages.go:538-539, 566-567` | `pkgPage.refreshList` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `packages.go:194-195, 206-207` | `Window.newPackages.func` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `packages.go:280-280, 281-282` | `pkgPage.build.func` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `packages.go:458-459` | `pkgPage.setNarrow` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `packages.go:470-471` | `pkgPage.rowActivated` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `packages.go:501-502` | `pkgPage.refresh` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `packages.go:539-540, 567-568` | `pkgPage.refreshList` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages_demo.go:32-33` | `demoCatalog.Search` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages_demo.go:158-159` | `demoAUR.Info` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages_detail.go:68-69` | `pkgPage.refreshDetail` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
@@ -615,12 +622,13 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `packages_wiring.go:140-141` | `realPackages.wiring.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages_wiring.go:155-156, 157-158, 159-159` | `pacmanPaths` | 4 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `packages_wiring.go:181-182` | `clipText` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `settings.go:226-226, 227-228` | `Window.topgradeCard.func` | 2 | C | Open folder / Choose folder through the real launcher (VM desktop); a fake launcher in the harness would make these A | VM desktop |
-| `settings.go:271-272` | `Window.logFolderCard.func` | 1 | C | Open folder / Choose folder through the real launcher (VM desktop); a fake launcher in the harness would make these A | VM desktop |
-| `settings.go:288-288` | `blurIndex` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `settings.go:329-330` | `Window.appearanceCard.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `settings.go:347-348` | `Window.chooseDownloads` | 1 | C | Open folder / Choose folder through the real launcher (VM desktop); a fake launcher in the harness would make these A | VM desktop |
-| `shell.go:367-367` | `Window.updateStop` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `rootstop.go:35-36` | `Window.askRootStop` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `settings.go:240-241` | `Window.logFolderCard.func` | 1 | C | Open folder / Choose folder through the real launcher (VM desktop); a fake launcher in the harness would make these A | VM desktop |
+| `settings.go:257-257` | `blurIndex` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `settings.go:298-299` | `Window.appearanceCard.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `settings.go:316-317` | `Window.chooseDownloads` | 1 | C | Open folder / Choose folder through the real launcher (VM desktop); a fake launcher in the harness would make these A | VM desktop |
+| `shell.go:241-242` | `Window.buildShell.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `shell.go:374-374` | `Window.updateStop` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `shot.go:102-103` | `nodeText` | 1 | A | screenshot to an unwritable path (build tag shots) | gui/internal/ui/harness_test.go |
 | `summary.go:105-106` | `Window.updateSummary` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `summary.go:194-195, 199-200` | `Window.setSummaryNarrow` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
@@ -632,6 +640,11 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `timeline.go:880-880` | `timeline.neighbour` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `timeline.go:893-894, 897-898` | `Window.focusStep` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `timeline.go:904-905, 910-910, 911-912, 913-913, 914-914, 916-916, 918-919, 919-919` | `Window.focusStep.func` | 11 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `updaters_card.go:69-70` | `Window.scanUpdaters` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `updaters_card.go:79-80` | `Window.scanUpdaters.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `updaters_card.go:127-127` | `Window.renderUpdaters.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `updaters_card.go:239-240` | `Window.addRepo.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `updaters_card.go:257-258, 260-262` | `Window.changeRepos` | 3 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `updates_card.go:135-136` | `Window.renderUpdates` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `updates_card.go:216-217` | `Window.checkUpdates.func` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `updates_card.go:252-253` | `Window.refreshUpdates` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
@@ -641,8 +654,8 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `widedialog.go:403-403` | `amDialog.ResponseLabel` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `widedialog.go:415-416` | `amDialog.SetResponseAppearance` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 | `widedialog.go:431-432, 436-436` | `amDialog.ResponseAppearance` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `widedialog.go:456-457` | `amDialog.DefaultResponse` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
-| `window.go:213-213, 261-262` | `newWindow.func` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `window.go:219-219, 268-269` | `newWindow.func` | 2 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
+| `window.go:396-397` | `Window.stop` | 1 | A | a new headless scenario: the key, scroll and click it needs, a log page state (no logs, unreadable, empty), a settings error, a signal mid-run, a stale prompt | gui/internal/ui/harness_test.go |
 
 #### `gui/scripts/nullbroadway`
 
@@ -668,6 +681,7 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `clearcaches.go:73-74, 87-87` | `measureUserCache` | 2 | A | the cache measure/discovery with a fake FS that fails | internal/actions/*_test.go |
 | `clearcaches.go:137-137` | `discoverClearCaches` | 1 | A | the cache measure/discovery with a fake FS that fails | internal/actions/*_test.go |
 | `clearcaches.go:180-180` | `userSummary` | 1 | A | the cache measure/discovery with a fake FS that fails | internal/actions/*_test.go |
+| `queues.go:412-412` | `helperPins` | 1 | A | the cache measure/discovery with a fake FS that fails | internal/actions/*_test.go |
 
 #### `internal/audit`
 
@@ -706,9 +720,10 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
-| `aurhelper.go:157-158` | `Deps.TopgradeConfigPaths` | 1 | A | a topgrade config of an odd form, an AUR helper missing from PATH | internal/aurhelper/*_test.go |
-| `aurhelper.go:306-306` | `yayBuildDir` | 1 | A | a topgrade config of an odd form, an AUR helper missing from PATH | internal/aurhelper/*_test.go |
-| `aurhelper.go:349-349, 360-360` | `parseParuClone` | 2 | A | a topgrade config of an odd form, an AUR helper missing from PATH | internal/aurhelper/*_test.go |
+| `aurhelper.go:156-157` | `Deps.ConfigPath` | 1 | A | a topgrade config of an odd form, an AUR helper missing from PATH | internal/aurhelper/*_test.go |
+| `aurhelper.go:168-169` | `ConfiguredManager` | 1 | A | a topgrade config of an odd form, an AUR helper missing from PATH | internal/aurhelper/*_test.go |
+| `aurhelper.go:283-283` | `yayBuildDir` | 1 | A | a topgrade config of an odd form, an AUR helper missing from PATH | internal/aurhelper/*_test.go |
+| `aurhelper.go:326-326, 337-337` | `parseParuClone` | 2 | A | a topgrade config of an odd form, an AUR helper missing from PATH | internal/aurhelper/*_test.go |
 
 #### `internal/aursearch`
 
@@ -730,7 +745,7 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
 | `outbox.go:148-148` | `outbox.redrawAfter` | 1 | A | a hung-up agent, a closed Askpass/Agent channel, a Driver stopped with children, prefetches and asks open, a failing last-run write, an agent whose kept password fails or can't be handed on, a requester with no exe | internal/driver/*_test.go |
-| `pathguard.go:118-118` | `configTool` | 1 | A | a hung-up agent, a closed Askpass/Agent channel, a Driver stopped with children, prefetches and asks open, a failing last-run write, an agent whose kept password fails or can't be handed on, a requester with no exe | internal/driver/*_test.go |
+| `pathguard.go:116-116` | `configTool` | 1 | A | a hung-up agent, a closed Askpass/Agent channel, a Driver stopped with children, prefetches and asks open, a failing last-run write, an agent whose kept password fails or can't be handed on, a requester with no exe | internal/driver/*_test.go |
 | `refresh.go:61-62` | `RefreshUpdates` | 1 | A | a hung-up agent, a closed Askpass/Agent channel, a Driver stopped with children, prefetches and asks open, a failing last-run write, an agent whose kept password fails or can't be handed on, a requester with no exe | internal/driver/*_test.go |
 | `refresh.go:70-71` | `trimOut` | 1 | A | a hung-up agent, a closed Askpass/Agent channel, a Driver stopped with children, prefetches and asks open, a failing last-run write, an agent whose kept password fails or can't be handed on, a requester with no exe | internal/driver/*_test.go |
 | `runreport.go:78-79` | `Driver.reportFinish` | 1 | A | a hung-up agent, a closed Askpass/Agent channel, a Driver stopped with children, prefetches and asks open, a failing last-run write, an agent whose kept password fails or can't be handed on, a requester with no exe | internal/driver/*_test.go |
@@ -746,13 +761,7 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
-| `packages.go:145-146` | `packagesQuestion` | 1 | A | a combined queue whose parts are all declined, finish out of order, or exit without having run | internal/engine/combine_test.go |
-
-#### `internal/frontend`
-
-| Lines | Function | Stmts | Cat | Why | Test home |
-|---|---|---|---|---|---|
-| `topgrade.go:85-86` | `EnsureTopgradeConfigWith` | 1 | A | Lstat error other than not-exist (0000 parent), MkdirAll under a file, the file appearing between Lstat and OpenFile (O_EXCL), a 0500 dir | internal/frontend/topgrade_test.go |
+| `packages.go:146-147` | `packagesQuestion` | 1 | A | a combined queue whose parts are all declined, finish out of order, or exit without having run | internal/engine/combine_test.go |
 
 #### `internal/health`
 
@@ -765,16 +774,16 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `news.go:218-219` | `readNewsCache` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `news.go:237-238` | `writeNewsCache` | 1 | A | the cache dir a symlink, a file or someone else's (ownedPrivate); a read-only parent | internal/health/cachehard_test.go |
 | `news.go:395-396` | `httpGetLimited` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
-| `packages.go:51-52` | `localForeign` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
-| `packages.go:70-71` | `aurInfo` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `packages.go:265-266` | `readHeld` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `packages.go:281-281` | `heldIn` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
-| `packages.go:331-332` | `auditSeen` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
-| `packages.go:410-411` | `checkMirror` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
-| `packages.go:508-508` | `firstMirror` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
+| `packages.go:333-334` | `auditSeen` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
+| `packages.go:412-413` | `checkMirror` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
+| `packages.go:510-510` | `firstMirror` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `pacmanlog.go:34-36` | `openLogTail` | 2 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `pacmanlog.go:74-74` | `LastFullUpgrade` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `pacmanlog.go:107-108` | `pacFiles` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
+| `reportfile.go:48-49, 67-68` | `ReportJSON` | 2 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
+| `reportfile.go:89-90, 97-98, 100-101, 103-104, 107-108, 111-113, 115-117, 119-120` | `WriteReportFile` | 10 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `system.go:70-71, 78-79` | `listProcsAt` | 2 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `system.go:99-100` | `procHidden` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `system.go:134-135` | `inGroup` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
@@ -782,15 +791,21 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `system.go:288-288` | `parseCoredumps` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 | `units.go:113-114` | `journalFor` | 1 | A | a fake seam (Query, FS, HTTPGet, a temp dir) that fails, a file that is unreadable or hostile | internal/health/*_test.go |
 
+#### `internal/held`
+
+| Lines | Function | Stmts | Cat | Why | Test home |
+|---|---|---|---|---|---|
+| `held.go:176-177, 189-189` | `Read` | 2 | ? |  |  |
+
 #### `internal/helperclient`
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
 | `pkgplan.go:127-127, 131-131` | `CheckPkgPlan` | 2 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
-| `pkgplan.go:220-221` | `modeName` | 1 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
-| `pkgplan.go:232-233` | `PlanPackages` | 1 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
-| `pkgplan.go:254-255, 257-258` | `planPackages` | 2 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
-| `pkgplan.go:329-330, 361-362` | `decoder.readPkgPlan` | 2 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
+| `pkgplan.go:223-224` | `modeName` | 1 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
+| `pkgplan.go:235-236` | `PlanPackages` | 1 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
+| `pkgplan.go:257-258, 260-261` | `planPackages` | 2 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
+| `pkgplan.go:332-333, 364-365` | `decoder.readPkgPlan` | 2 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
 | `plan.go:132-133` | `PlanOrphans` | 1 | C | runs the installed /usr/lib/archmaid/archmaid-helper plan-orphans, which runs the real pacman -Qdtq/-Rs --print | VM (security: Dev 3) |
 | `protected.go:27-28` | `Protected` | 1 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
 | `protected.go:37-38, 40-41` | `protectedNames` | 2 | A | a fake pkexec/helper script (helpertest) emitting the malformed or failing JSON lines, or missing from PATH | internal/helperclient/*_test.go (security: Dev 3) |
@@ -800,7 +815,7 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
-| `logstore.go:247-248` | `freeRun` | 1 | A | a store with an error, a run dir under a regular file, a log path that is a directory | internal/logstore/logstore_test.go |
+| `logstore.go:303-304` | `freeRun` | 1 | A | a store with an error, a run dir under a regular file, a log path that is a directory | internal/logstore/logstore_test.go |
 
 #### `internal/pkgdb`
 
@@ -821,20 +836,21 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
-| `configguard.go:109-109, 116-117, 121-122` | `configRisk` | 3 | A | a sudoers/config line with an odd form (empty, comment-only, a quote that never closes): a table row each | internal/privilege/configguard_test.go (security: Dev 3) |
-| `configguard.go:144-145` | `cleanValue` | 1 | A | a sudoers/config line with an odd form (empty, comment-only, a quote that never closes): a table row each | internal/privilege/configguard_test.go (security: Dev 3) |
+| `configguard.go:174-174, 181-182, 186-187` | `configRisk` | 3 | A | a sudoers/config line with an odd form (empty, comment-only, a quote that never closes): a table row each | internal/privilege/configguard_test.go (security: Dev 3) |
+| `pins.go:51-52` | `HelperPinsFlag` | 1 | ? |  |  (security: Dev 3) |
+| `userenv.go:57-58, 61-63, 66-68` | `NewDenyDir` | 5 | ? |  |  (security: Dev 3) |
+| `userenv.go:155-156` | `Sudo.UserCommand` | 1 | ? |  |  (security: Dev 3) |
 
 #### `internal/proc`
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
 | `lines.go:114-114, 117-118` | `emitLines` | 3 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
-| `proc.go:85-86` | `checkSudo` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
-| `proc.go:149-149, 154-154, 158-158` | `envCommand` | 3 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
-| `proc.go:387-388` | `Runner.Start` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
-| `proc.go:475-476` | `Child.GroupStopped` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
-| `proc.go:498-498` | `Child.escalateGroup` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
-| `procfs.go:40-41, 44-45, 51-52, 57-58` | `readAt` | 4 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
+| `proc.go:87-88` | `checkSudo` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
+| `proc.go:151-151, 156-156, 160-160` | `envCommand` | 3 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
+| `proc.go:390-391` | `Runner.Start` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
+| `proc.go:478-479` | `Child.GroupStopped` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
+| `procfs.go:40-41, 44-45, 51-52` | `readAt` | 3 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
 | `pty.go:73-74, 90-92, 98-101` | `openPty` | 6 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
 | `pty.go:81-82` | `openPty.func` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
 | `pty.go:111-112` | `<package>` | 1 | A | sudo argv without -n/-A, env -S/--split-string/-- forms, a nil Child, a child that left its group, readAt on fake malformed/short stat files | internal/proc/*_test.go |
@@ -870,9 +886,9 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `orphans.go:114-114, 115-115, 116-117, 118-119, 120-120, 121-122, 123-123, 125-125, 136-136, 136-136` | `leftovers.func` | 11 | A | runs in every package, but after m.Run, when the testing package has already written its counters (measurement blind spot); TestRunReapsOrphans runs it in a child; a direct call inside a test counts | internal/testenv/orphan_test.go |
 | `orphans.go:173-174, 175-176, 177-178, 179-179, 180-181, 183-183` | `hasMarker` | 8 | A | runs in every package, but after m.Run, when the testing package has already written its counters (measurement blind spot); TestRunReapsOrphans runs it in a child; a direct call inside a test counts | internal/testenv/orphan_test.go |
 | `orphans.go:188-189, 190-191, 192-192` | `cmdline` | 4 | A | runs in every package, but after m.Run, when the testing package has already written its counters (measurement blind spot); TestRunReapsOrphans runs it in a child; a direct call inside a test counts | internal/testenv/orphan_test.go |
-| `testenv.go:289-290, 298-299` | `guardScript` | 2 | A | Run from a dir with no scripts/state-guard.sh above it; a guard script that fails | internal/testenv/trap_test.go |
-| `testenv.go:312-313` | `guardSnapshot` | 1 | A | Run from a dir with no scripts/state-guard.sh above it; a guard script that fails | internal/testenv/trap_test.go |
-| `testenv.go:321-323` | `guardCompare` | 2 | A | post-m.Run: counted only from a direct test | internal/testenv/trap_test.go |
+| `testenv.go:323-324, 332-333` | `guardScript` | 2 | A | Run from a dir with no scripts/state-guard.sh above it; a guard script that fails | internal/testenv/trap_test.go |
+| `testenv.go:346-347` | `guardSnapshot` | 1 | A | Run from a dir with no scripts/state-guard.sh above it; a guard script that fails | internal/testenv/trap_test.go |
+| `testenv.go:355-357` | `guardCompare` | 2 | A | post-m.Run: counted only from a direct test | internal/testenv/trap_test.go |
 | `watchdog.go:76-79` | `watchdog.stop` | 3 | A | post-m.Run in Run (counted never, after the counters are written); a direct call in a test counts | internal/testenv/trap_test.go |
 
 #### `internal/testtranscript`
@@ -884,11 +900,41 @@ belongs in. The E blocks are in [`coverage-exempt.md`](coverage-exempt.md).
 | `recorder.go:201-201` | `Recorder.event` | 1 | A | fake targets failing Start/Next/Reply and an odd replace list | internal/testtranscript/recorder_test.go |
 | `recorder.go:232-233` | `Recorder.reply` | 1 | A | fake targets failing Start/Next/Reply and an odd replace list | internal/testtranscript/recorder_test.go |
 
+#### `internal/tui`
+
+| Lines | Function | Stmts | Cat | Why | Test home |
+|---|---|---|---|---|---|
+| `health.go:102-103` | `model.startHealth` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `health.go:351-351` | `model.healthWidth` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `health.go:501-502` | `model.healthLayout` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `health.go:518-518` | `model.viewHealth` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `held.go:30-30` | `<package>` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `updaters_screen.go:136-137` | `updatersState.cur` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `updaters_screen.go:170-171` | `without` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `updaters_screen.go:212-214` | `updatersState.save` | 2 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `updaters_screen.go:221-222, 232-232, 233-234, 236-236, 248-248, 249-250` | `model.updatersKey` | 6 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `updaters_screen.go:350-351, 353-356` | `model.viewUpdaters` | 4 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `updaters_screen.go:374-375` | `tags` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+| `updaters_screen.go:383-383` | `riskStyle` | 1 | A | key handling per screen (menu quit, log picker, log, audit, notice, discovering, services, confirm), the editor name from VISUAL/EDITOR, overlay padding, a PromptClosed for the askpass, a Finished with an open askpass or a cancelled outcome | internal/tui/*_test.go |
+
+#### `internal/updaters`
+
+| Lines | Function | Stmts | Cat | Why | Test home |
+|---|---|---|---|---|---|
+| `config.go:220-221, 233-235, 237-239, 241-243, 245-246` | `Save` | 8 | ? |  |  |
+| `dmsplugins.go:91-92` | `DMSPlugins` | 2 | ? |  |  |
+| `dmsplugins.go:157-158` | `DetectEnv.readDir` | 1 | ? |  |  |
+| `dmsplugins.go:164-165` | `DetectEnv.evalSymlinks` | 1 | ? |  |  |
+| `dmsplugins.go:171-172` | `DetectEnv.readFile` | 1 | ? |  |  |
+| `registry_editors.go:212-213` | `<package>` | 1 | ? |  |  |
+| `registry_editors.go:256-257` | `globalDirCheck.func` | 1 | ? |  |  |
+| `registry_editors.go:289-290, 295-296, 299-299` | `nearestExisting` | 3 | ? |  |  |
+
 #### `internal/version`
 
 | Lines | Function | Stmts | Cat | Why | Test home |
 |---|---|---|---|---|---|
-| `version.go:27-28` | `String` | 1 | A | a build without module info | internal/version/*_test.go |
+| `version.go:39-40` | `String` | 1 | A | a build without module info | internal/version/*_test.go |
 
 #### `internal/vt`
 

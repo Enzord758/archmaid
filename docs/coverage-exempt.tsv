@@ -93,6 +93,10 @@ internal/privilege/sudowrap.go	129-130	writeSudoWrapper	1	keep-exempt	yes	write/
 internal/privilege/sudowrap.go	133-134	writeSudoWrapper	1	keep-exempt	yes	write/close of the wrapper into the 0700 dir just created can't fail short of ENOSPC/EIO
 internal/privilege/sudowrap.go	157-158	ctimeNs	1	keep-exempt	yes	Sys() of a Lstat on Linux is always a *syscall.Stat_t
 internal/proc/detach.go	63-64	groupAlive	1	keep-exempt	no	Getpgid errors other than ESRCH (EPERM across namespaces) don't happen for our own children
+internal/termhost/askpass.go	63-64	Host.StartAskpass	1	keep-exempt	yes	os.Executable fails only without /proc
+internal/termhost/exit.go	43-44	DisableCoreDumps	1	keep-exempt	yes	prctl(PR_SET_DUMPABLE) on our own process doesn't fail
+internal/termhost/terminal.go	25-26	Host.HoldTerminal	1	keep-exempt	yes	ttyguard.Hold reports an error only when TIOCGEXCL/TIOCEXCL fails on a terminal that just answered TCGETS; a closed or non-terminal stdin is a Guard that does nothing, no error
+internal/termhost/terminal.go	31-32	Host.HoldTerminal.func	1	keep-exempt	yes	Release of the guard fails only if the fd was closed concurrently
 internal/testenv/cover.go	24-25	coverChildren	1	keep-exempt	no	the early return is for runs without coverage, which count nothing
 internal/testenv/sysbin.go	54-55	UseSysbin	1	keep-exempt	no	MkdirAll and WriteFile into the test's own fresh t.TempDir fail only on ENOSPC/EIO
 internal/testenv/sysbin.go	57-58	UseSysbin	1	keep-exempt	no	MkdirAll and WriteFile into the test's own fresh t.TempDir fail only on ENOSPC/EIO
@@ -142,8 +146,4 @@ internal/ttyguard/ttyguard.go	63-64	Hold	1	keep-exempt	yes	TIOCGEXCL/TIOCEXCL on
 internal/ttyguard/ttyguard.go	122-123	Exclusive	1	keep-exempt	yes	TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently
 internal/ttyguard/ttyguard.go	130-131	ioctl	1	keep-exempt	yes	TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently
 internal/ttyguard/ttyguard.go	136-137	ioctl	1	keep-exempt	yes	TIOCGEXCL/TIOCEXCL on an fd IsTerminal just accepted fail only if it is closed concurrently
-internal/termhost/askpass.go	63-64	Host.StartAskpass	1	keep-exempt	yes	os.Executable fails only without /proc
-internal/termhost/terminal.go	25-26	Host.HoldTerminal	1	keep-exempt	no	Release of the guard fails only if the fd was closed concurrently
-internal/termhost/terminal.go	31-32	Host.HoldTerminal.func	1	keep-exempt	no	Release of the guard fails only if the fd was closed concurrently
-internal/termhost/exit.go	43-44	DisableCoreDumps	1	keep-exempt	no	prctl(PR_SET_DUMPABLE) on our own process doesn't fail
 internal/tui/view.go	96-96	model.viewOf	1	keep-exempt	no	safe fallback: renderScreen/baseScreen name every screen
