@@ -79,3 +79,16 @@ func TestRunCLIRunsToTheEndWithPause(t *testing.T) {
 		t.Errorf("code %d\n%s", code, out)
 	}
 }
+
+// TestRealDriverFactoryAndTerminalCheck: the defaults behind the seams build
+// a Driver (closed at once, nothing started) and say stdin is no terminal
+// under go test.
+func TestRealDriverFactoryAndTerminalCheck(t *testing.T) {
+	h := termhost.New(termhost.Options{})
+	h.Configure(true, "")
+	drv := newCLIDriver(h, h.Env(), nil)
+	drv.Close()
+	if stdinIsTerminal() {
+		t.Error("go test's stdin is a terminal")
+	}
+}

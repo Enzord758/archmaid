@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -118,5 +119,20 @@ func TestRunFolderOfAnEmptyOrMissingState(t *testing.T) {
 	}
 	if got := RunFolder(t.TempDir(), true); got != "" {
 		t.Errorf("no dry-run slot: %q", got)
+	}
+}
+
+func TestLogStateFolderIsAFile(t *testing.T) {
+	f := t.TempDir() + "/state"
+	mustWrite(t, f, "not a folder")
+	if code, _, errOut := runLog(f, false, ""); code != 1 || !strings.Contains(errOut, "no run logs yet") {
+		t.Errorf("exit %d %s", code, errOut)
+	}
+}
+
+func mustWrite(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
