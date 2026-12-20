@@ -80,7 +80,7 @@ charmbracelet, except `internal/tui`, and any that imports gotk4):
 | Package | Owns |
 |---|---|
 | `internal/privilege` | getting root without prompting on the tty. `Privileged` (`Probe`, `Authenticate`, `Refresh`, `Command`) and its one implementation `Sudo{Wrapper, SudoDir}`: `sudo -n -v` probe and keep-alive, two-stage `Authenticate` (`CheckPassword` = `su -s /usr/bin/true <user>`, then `sudo -S -v`; lockout notices; then the ticket's reuse check `sudo -n -v`: without a reusable ticket `NoTicketNote` and no error when the sudo wrapper is wired, else `ErrNoTicket`), `Command` (sudo gets `-A` or `-n`; `Env` strips `SUDO_ASKPASS` and gives the wrapper only to privileged steps, with `SudoDir` first on their `PATH`). Askpass: `Listen(runtimeDir, exe, ServerOptions)` → `*Server` (`Requests`, `Wrapper`, `SudoDir`, `Close`; private 0700 dir, shell-quoted wrapper, per-client read deadline and `MaxPrompt` cap, `SO_PEERCRED` + start time per client; with `ServerOptions.SudoWrapper`, the TUI's, a `sudo` of its own in a 0700 `bin/` inside it: `sudowrap.go`, see "Nothing may prompt on the raw tty"), `*Request` (`Prompt`, `Peer`, `Verify(stepPid, stepStart)` → `Requester`, `Answer(pw)` — refused unless Verify passed, su-checked before anything is written —, `AnswerThen(pw, accepted)` (accepted runs between su's yes and the write: where the GUI's Driver keeps the password) and `Cancel`; only a Server makes one; other packages' tests use `privtest`), `RunClient(sock, prompt)` (the `--askpass` helper). `FaillockStatus(user, now)` → `Status{Failures, Locked, Unlock, Deny}` (`LastAttempt()`): pam_faillock's state, read before any password or polkit prompt (see the faillock landmine). `userenv.go` (v1.1.0): `DenyDir`/`NewDenyDir` (a private dir of refusing `sudo`, `sudoedit`, `doas`, `pkexec`, `su`, `run0`, each exit 126), `Sudo.UserEnv`/`UserCommand` (a user-level step's env: no `SUDO_ASKPASS`, no wrapper, the deny dir first on `PATH`; `RootLauncher`/`ErrRootLauncher` refuse an argv that starts a root program, also behind `env`, `nice`, `timeout` or `sh -c`); `pins.go`: `HelperPins` (the update's `--sudo`/`--pacman`/`--makepkg`/`--git`/`--gpg` pins) |
-| `internal/proc` | child processes: `Runner.Start` (a `Spec` run with `Options{DryRun, WaitDelay, KillGrace, Detach, Pty, Cols, Redraw}`; `Spec.ExtraEnv` is added after its environment, without any `SUDO_ASKPASS`, its combined output streamed as `Msg`s on one ordered channel through `internal/vt` (`lines.go`: complete lines at once, a redraw — `Msg.Replace` — at most every `Redraw`, 50 ms), the dry-run echo, `ErrWaitDelay` → success on a clean exit; `Pty` (with `Detach`, the GUI's) gives the child a pty as stdout and stderr, never its controlling terminal: `pty.go`, see the `Setsid` landmine), `Next` (blocks for one message, drains up to `BatchMax` more into a `Batch`, folding `Replace` in), `Child.Stop` (SIGINT, SIGKILL after the grace), `Query` (run a read-only command, return stdout, keep the `*exec.ExitError` and stderr), `Read` (`/proc/<pid>`: parent, group, session, start time, euid, exe) |
+| `internal/proc` | child processes: `Runner.Start` (a `Spec` run with `Options{DryRun, WaitDelay, KillGrace, SudoGrace, Detach, Pty, Cols, Redraw}`; `Spec.ExtraEnv` is added after its environment, without any `SUDO_ASKPASS`, its combined output streamed as `Msg`s on one ordered channel through `internal/vt` (`lines.go`: complete lines at once, a redraw — `Msg.Replace` — at most every `Redraw`, 50 ms), the dry-run echo, `ErrWaitDelay` → success on a clean exit; `Pty` (with `Detach`, the GUI's) gives the child a pty as stdout and stderr, never its controlling terminal: `pty.go`, see the `Setsid` landmine), `Next` (blocks for one message, drains up to `BatchMax` more into a `Batch`, folding `Replace` in), `Child.Stop` (SIGINT to the sudos in the child's tree first, `stopsudo.go`; the child's SIGINT once they are gone or after `SudoGrace`, SIGKILL after `KillGrace`), `Query` (run a read-only command, return stdout, keep the `*exec.ExitError` and stderr), `Read` (`/proc/<pid>`: parent, group, session, start time, euid, exe) |
 | `internal/steps` | what a unit of work is: `Step` (stable `ID`, the root helper's `Verb` where one exists, `Argv` or an in-process `Run(ctx, Env) Result`, `Env` (variables for its child alone: the Driver passes it as `proc.Spec.ExtraEnv`), `Confirm`/`Optional`/`OnAccept`, `Items`/`Cascade` (what a confirm lists, as data), `NeedsPriv`, `AlwaysLog`, log `Category`, `Prefetch`), `Result` (`Output`, `Err`, `ConfirmNext`, `Commit`, `InsertNext`; `Check` forbids gating and inserting at once), `ErrResultTaken` (the cause a front end releases an in-process step's ctx with once its result is taken; any other cancel is an abort), `Status` (`Pending` … `AuthRefused` — privilege not granted, one status whatever the reason, since pkexec exits 127 for every refusal — and `Aborted`) |
 | `internal/actions` | the menu as data: `Menu []Action` (`ID`, `Label`, `Icon`, `Gate`, `Busy`, `Steps func(Env) []steps.Step` or `Discover func(ctx, Env) Discovery`, `Record` — the discovery's log category), `ByID`; the queues (Full Cleanup, Update system; both end in `finishQueue`'s drop-ticket and the updater steps of `updaters.go`), the Clear caches discovery and pick (`clearcaches.go`), the orphan probe, Repair's user scan and root recheck, the services discovery and `DisableUnits`, the downloads discovery. `Discovery` is a typed union: `Notice{Text, Err, Details, Log}` (ends the action: nothing found, or with `Err` the look failed), `Pending`, `NeedsSelection{Items, Rows, Steps}` (`Rows []PickRow{Label, Note, Disabled}`, optional: one per item, for a pick whose rows need a warning or can be disabled), `Report{Text, Accept}` (`Accept func() error` accepts the flagged findings, nil when there is nothing to accept), `NeedsRoot{Items, Busy, AuthFailed, Rescan}`; `Pending`, `NeedsSelection` and `NeedsRoot` carry `Checked{Summary, Details, Log}`, what the discovery looked at (see "The discovery record"). `Env` carries the run's flags and what still lives in the TUI, as func values: the AUR audit (`AuditStep`, `AuditReport`) and the downloads delete step (`Downloads`, `DeleteDownloads`). Those four are required (a nil one panics mid-action); `Env.Validate` names any left out, and the TUI's `main` calls it on `actionEnv()` at startup. `DryRun`, `LookPath` and `RepairWorkers` may stay zero |
 | `internal/engine` | the run logic as a state machine with no IO, shared by the TUI and the GUI. **API frozen at E0: changes after this are additive only** (new types, fields, constants; nothing renamed, removed or given a new meaning). The package doc is the contract: event ordering within a step, prompt IDs (stale ones ignored), that only `OutputChunk` may be coalesced or dropped (by a Driver, never the engine) and that no Event carries a password. `Session` (`New(Options{DryRun, Now, Env, Auth})`, checked by `Options.Validate`; `Start`, `Confirm`, `SubmitPassword`, `CancelPrompt`, `Select`, `Abort`, `Handle(Input)`, each returning `Output{Events, Effects}`) runs, as of E1–E5, an action's discovery (a notice, a queue, a pick list or a report) and the whole queue core: the sudo probe and the proceed-gate, step confirms, steps' output and results, the logging policy, steps a result inserts (`InsertNext`) or gates (`ConfirmNext`, failing closed on a refused result), hyprpm kept last, the last-run record; auth (`auth.go`: the up-front password with three attempts and the give-up that refuses the queue's `NeedsPriv` steps, the faillock read before the prompt and before each polkit helper step — a locked account refuses the helper step without a dialog —, Repair's `NeedsRoot` probe/password/rescan, `WaitPolkit` until `PrivilegeGranted` or a `NotGranted` exit); askpass (`askpass.go`: only for the running sudo step, peer-checked by the Driver, on the run's attempt count). E5: `Abort` (`abort.go`: from a running step — `Stop`, then `Aborted` —, a prompt — `PromptClosed` — or a wait; pending steps get no event and count in `Finished.NotRun`; last-run.json as the TUI's abortRunning), the pick list (`select.go`: `NeedsSelection`/`Select`, matched by what was shown; nothing picked ends cancelled), reports (`report.go`: `OutputReport{Audit}`, accepted through `RunHook` then `ReportAccepted`), Repair's polkit recheck decided from the helper's check event (`repaircheck.go`, the `HelperCheck` input), the gate's plan preview and each confirm's `YesLabel`, and the discovery record (`discovery.go`: `DiscoveryResult`, the record's `WriteLog` and the `nothing-found`/`failed` last-run record; see "The discovery record"). Nothing panics (`queue.go` holds the run, `session.go` the API). Both front ends run on it through a `Driver` (`Events`, `Send(Command) bool` — never blocks — `Close`): the TUI since E7b and the GUI, each on `internal/driver`. Events mirror `internal/testtranscript`'s vocabulary so a `sessionTarget` maps them 1:1; privilege is one outcome (`steps.AuthRefused`) — except a Cancel in the GUI's own polkit dialog, which the Session sees and ends as the user's no (`askpass.go`, `cancelledByUser`; see "pkexec: one exit code" below) —, with `AuthWaiting`/`AuthResolved`/`FaillockState` for the polkit flow; passwords travel only as `Secret` (prints `<redacted>`) in Commands and Effects |
@@ -256,6 +256,7 @@ comments and `git log`; this is the "read before you touch it" list.
   own with no controlling terminal, so a GUI started from a shell can't
   have sudo prompt on that shell's terminal (sudo prefers a tty to
   `SUDO_ASKPASS`); Stop/Close then signal the child's whole process group
+  (after the sudos in it, "A stop reaches pacman through sudo" below)
   and Close waits until it is gone. Its `Setsid` lives only in
   `internal/proc/detach.go`, which the guard exempts; `TestTUIDoesNotDetach`
   keeps the TUI off it. Under polkit the update is the only step that gets
@@ -311,6 +312,63 @@ comments and `git log`; this is the "read before you touch it" list.
   pipes. The TUI never gets it (`TestTUIDoesNotDetach`). A tool that asks
   for a key once stdout is a terminal (a tool's "Retry?" after a failed
   step) opens `/dev/tty`, fails and goes on with its default.
+- **A stop reaches pacman through sudo, never through yay (#352).** The
+  update's child is yay, which runs `sudo pacman …`. Read from the sources
+  (never run): yay 13.1.0 starts sudo with `exec.CommandContext` on a
+  context SIGINT cancels (`signal.NotifyContext` in its `main`), so **a
+  SIGINT to yay SIGKILLs sudo at once**. sudo 1.9.17 relays a SIGINT from
+  another process to its command (not one from the command's or sudo's
+  own process group; archmaid is in neither), and with a terminal
+  (`use_pty`, Arch's default, and the TUI's and CLI's sudo opens
+  `/dev/tty` as root despite the terminal hold) runs pacman on a pty of
+  its own under a root monitor; when sudo dies the monitor runs
+  `terminate_command`: SIGHUP and SIGTERM to pacman's group together,
+  SIGKILL 2 s later. Without a terminal (the GUI's detached children) there
+  is no monitor and pacman is simply orphaned. pacman 7.1 unlocks
+  `db.lck` only in its SIGINT/SIGHUP handler (outside a commit: unlock,
+  `_Exit(128+sig)`; in the commit: it finishes the package it is on and
+  ends the transaction, skipping the post-transaction hooks); it has no
+  SIGTERM handler.
+  *Before (16678c0 and older), TUI "y" and CLI "y"/second Ctrl+C:* Abort →
+  `proc.Child.Stop` → SIGINT to yay → yay SIGKILLs sudo (its PAM session
+  is never closed in the journal) → the monitor's SIGHUP+SIGTERM → pacman
+  died of SIGTERM before its SIGHUP handler had run, lock left (r351: 4 of
+  5 stops; the one that unlocked won the race); in a commit it was killed
+  mid-package. Then `drv.Close` sent yay a second SIGINT and the SIGKILL
+  after `KillGrace`. *Before, GUI "Stop anyway":* SIGINT to the step's
+  group reached yay and sudo at once (pacman, root, EPERM): if sudo
+  relayed first pacman unlocked; if yay's SIGKILL won, pacman ran on,
+  unsignalled, to its end (the 1.3.0 limitation: the lock goes when it
+  finishes).
+  *Now (`internal/proc/stopsudo.go`):* `Stop` runs once (a second call,
+  Close's, does nothing). It scans `/proc` for the topmost sudo or sudo-rs
+  (by `Comm`) in the child's tree, the child itself included, and sends
+  each SIGINT through a pidfd checked against the start time the scan saw.
+  sudo relays it; pacman unlocks and exits (download) or stops after the
+  current package (commit); sudo exits; yay fails by itself. Only when
+  those sudos are gone, or `SudoGrace` has passed (`proc.Options.SudoGrace`;
+  zero, the Driver's, = 3 × `KillGrace` = 15 s), does the child (or, detached, its group)
+  get SIGINT, then SIGKILL after `KillGrace`. With no sudo in the tree
+  (user-level steps, yay's AUR phase) the child gets SIGINT at once, as
+  before. So the wind-down is bounded at `SudoGrace` + `KillGrace`
+  (+ `WaitDelay`), 22 s at most with the defaults. **Don't signal yay (or
+  its group) before its sudo has ended**, and don't send its sudo
+  anything but SIGINT/SIGHUP: SIGTERM kills pacman with the lock held.
+  **Residuals:** a pacman that outlives `SudoGrace` (a long post-transaction
+  hook, a huge package) is still killed by sudo's monitor in the TUI and
+  CLI once yay gets its SIGINT, or orphaned in the GUI (where `KillNow`,
+  the second signal, SIGKILLs yay and sudo at once with no sudo phase); a
+  hook's root child keeps running either way. yay's `Pdeathsig` (SIGTERM
+  to sudo when yay dies) is relayed to pacman: never SIGKILL yay while
+  its sudo runs. paru was not read; the sudo-first order doesn't depend
+  on the helper. Tests: `TestStopDuringDownloadUnlocksPacman` (driver: a
+  shim yay → sudo → pacman chain that does what the real ones do with
+  these signals, in the TUI/CLI mode and the GUI's; it fails on 16678c0),
+  `TestStopInterruptsSudoBeforeTheChild`, `TestStopSudoGraceIsABound`,
+  `TestStopChildThatIsSudo`, `TestSudosInFindsTheTopmost`,
+  `TestKillGroupCutsTheSudoWait` (proc). What
+  only the VM can confirm (real sudo's relay, the monitor) is in #352's
+  hand-in.
 - **Auth is two-stage (`privilege.Sudo.Authenticate`).** One wrong `sudo -S -v` burns *two*
   `pam_faillock` failures (the wrong password plus sudo's retry hitting EOF), and
   `sudo -A` burns two as well — with Arch's `deny=3`, one typo from lockout. So
@@ -1856,7 +1914,8 @@ gone with topgrade, #324).
   yay 13.1.0 and paru 2.2.1 (read, not run); the e2e shim is strict on exactly
   them (`sysupgrade_check`). A new major of either should get a VM live run.
 - **"Stop and Quit" during a pacman transaction (live run item 6).** The step's
-  process group gets SIGINT, then SIGKILL; paru, pacman, sudo and the GUI end
+  process group gets SIGINT, then SIGKILL (since #352 its sudo gets the
+  SIGINT first, see "A stop reaches pacman through sudo"); paru, pacman, sudo and the GUI end
   within 4 s, but a root-owned child of a pacman hook (parent 1) keeps running:
   the user cannot signal root, and sudo forwards signals to its direct child
   only. 1.0.3 had the same with topgrade (same Driver and `sudo` child). Left

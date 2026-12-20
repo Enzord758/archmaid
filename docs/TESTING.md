@@ -1039,7 +1039,13 @@ real program's key handling.
 SIGINT), never a mock; shrink `sigkillGrace` (or pass a small
 `proc.Options.KillGrace`); assert on process liveness with a signal-0 probe or
 on the done's wait status (see `internal/proc/stop_test.go`,
-`internal/driver`'s `TestStopEscalates`).
+`internal/driver`'s `TestStopEscalates`). For the update's chain (yay →
+sudo → pacman holding a lock) use the shims in
+`internal/driver/stoplock_test.go`, which do what the real programs do
+with each signal; name a shim `sudo` (its `Comm`) for `Stop` to treat it
+as one, and give a background `sudo` in a script
+`env --default-signal=INT` (a non-interactive shell's `&` ignores SIGINT,
+and a shell can't trap a signal ignored on entry).
 
 ## Transcripts
 
