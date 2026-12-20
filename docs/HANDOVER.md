@@ -452,6 +452,16 @@ comments and `git log`; this is the "read before you touch it" list.
   happens when `Run` returns; a SIGKILLed TUI leaves the flag on until that
   terminal is closed (new opens of it fail). `TestStepCannotReadTheTerminal`
   runs the real TUI in a pty with a step that tries to read `/dev/tty`.
+- **The line CLI's terminal and password (`internal/cli`, #347, review
+  #350).** An action flag runs the menu action line by line in the user's
+  own, cooked terminal (`cli.Run`), with the TUI's wiring
+  (`internal/termhost`: not dumpable, the terminal hold, the ticket drop).
+  - *The password:* read by `lineReader` (`input.go`), not bufio: every
+    buffer it read into or outgrew is zeroed once the line is handed out,
+    and the line stays `[]byte` (`parseYesNo` takes bytes, `line` zeroes
+    it) until `engine.Secret`, the one copy the engine keeps, a Go string
+    as in the TUI (accepted there: not dumpable, no core).
+    `TestPasswordLeavesNoCopyInTheReader`.
 - **`SUDO_ASKPASS` goes only to steps that use sudo.** It is never set in
   archmaid's own environment: `privilege.Sudo.Command`/`Env` give it to `NeedsPriv` steps (sudo
   steps and the update) and strips it from every other child, including a value

@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -137,21 +137,20 @@ func Run(drv engine.Driver, action string, in io.Reader, out io.Writer, opts Opt
 	stop := make(chan struct{})
 	defer close(stop)
 	go func() {
-		br := bufio.NewReader(in)
+		lr := newLineReader(in)
 		for {
-			b, err := br.ReadBytes('\n')
-			if len(b) > 0 || err == nil {
-				select {
-				case lines <- lineMsg{b: trimEOL(b), ok: true}:
-				case <-stop:
-					return
-				}
-			}
+			b, err := lr.next()
 			if err != nil {
 				select {
 				case lines <- lineMsg{}:
 				case <-stop:
 				}
+				return
+			}
+			select {
+			case lines <- lineMsg{b: b, ok: true}:
+			case <-stop:
+				clear(b)
 				return
 			}
 		}
@@ -164,21 +163,13 @@ func Run(drv engine.Driver, action string, in io.Reader, out io.Writer, opts Opt
 	return code
 }
 
-func trimEOL(b []byte) []byte {
-	b = []byte(strings.TrimSuffix(string(b), "\n"))
-	if n := len(b); n > 0 && b[n-1] == '\r' {
-		b = b[:n-1]
-	}
-	return b
-}
-
 // pause is -p: wait for Enter, so a terminal opened just for the run stays
 // until it was read.
 func (r *runner) pause(lines <-chan lineMsg) {
 	r.echo.restore()
 	fmt.Fprintln(r.out, "Press Enter to close")
 	if !r.eof {
-		<-lines
+		clear((<-lines).b)
 	}
 }
 
@@ -205,7 +196,7 @@ func (r *runner) loop(lines <-chan lineMsg, sigs, term <-chan os.Signal) int {
 				r.inputGone()
 				continue
 			}
-			r.line(string(m.b), m.b)
+			r.line(m.b)
 		case <-sigs:
 			r.interrupt()
 		case <-term:
@@ -301,13 +292,13 @@ func (r *runner) syncEcho() {
 }
 
 // line handles one input line: the stop question first, else the prompt.
-func (r *runner) line(s string, raw []byte) {
+// raw is zeroed when it returns: it may be a password, and it stays []byte
+// (no string copy) until the engine.Secret it becomes.
+func (r *runner) line(raw []byte) {
+	defer clear(raw)
 	switch {
 	case r.asking:
-		for i := range raw {
-			raw[i] = 0
-		}
-		if yes, ok := parseYesNo(s, false); ok && yes {
+		if yes, ok := parseYesNo(raw, false); ok && yes {
 			fmt.Fprintln(r.out, "Stopping the run…")
 			r.abort()
 			r.syncEcho()
@@ -317,21 +308,20 @@ func (r *runner) line(s string, raw []byte) {
 		r.syncEcho()
 		r.show()
 	case r.pending != nil:
-		r.answer(s, raw)
-	default:
-		for i := range raw {
-			raw[i] = 0
-		}
+		r.answer(raw)
 	}
 }
 
-func parseYesNo(s string, def bool) (yes, ok bool) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "":
+// parseYesNo reads a [y/N] answer. It takes the line as typed, with no
+// string copy: a password typed at the gate by mistake leaves none.
+func parseYesNo(b []byte, def bool) (yes, ok bool) {
+	b = bytes.TrimSpace(b)
+	switch {
+	case len(b) == 0:
 		return def, true
-	case "y", "yes":
+	case bytes.EqualFold(b, []byte("y")), bytes.EqualFold(b, []byte("yes")):
 		return true, true
-	case "n", "no":
+	case bytes.EqualFold(b, []byte("n")), bytes.EqualFold(b, []byte("no")):
 		return false, true
 	}
 	return false, false
@@ -690,13 +680,13 @@ func (r *runner) showPassword(ev engine.NeedsPassword) {
 	r.printf(" (nothing is shown as you type; Enter alone cancels): ")
 }
 
-// answer handles the line typed to the open question.
-func (r *runner) answer(s string, raw []byte) {
+// answer handles the line typed to the open question (line zeroes raw).
+func (r *runner) answer(raw []byte) {
 	p := r.pending
 	switch ev := p.ev.(type) {
 	case engine.NeedsPassword:
 		if p.needGate {
-			yes, ok := parseYesNo(s, false)
+			yes, ok := parseYesNo(raw, false)
 			switch {
 			case !ok:
 				r.printf("Please answer y or n: ")
@@ -716,14 +706,13 @@ func (r *runner) answer(s string, raw []byte) {
 			r.drv.Send(engine.CancelPrompt{Prompt: ev.ID})
 			return
 		}
+		// The one copy the engine keeps (a Go string, as in the TUI: the
+		// process is not dumpable, termhost.DisableCoreDumps).
 		pw := engine.Secret(raw)
-		for i := range raw {
-			raw[i] = 0
-		}
 		r.pending = nil
 		r.drv.Send(engine.SubmitPassword{Prompt: ev.ID, Password: pw})
 	case engine.NeedsConfirm:
-		yes, ok := parseYesNo(s, confirmDefault(ev))
+		yes, ok := parseYesNo(raw, confirmDefault(ev))
 		if !ok {
 			r.printf("Please answer y or n: ")
 			return
@@ -731,7 +720,7 @@ func (r *runner) answer(s string, raw []byte) {
 		r.pending = nil
 		r.drv.Send(engine.Confirm{Prompt: ev.ID, Yes: yes})
 	case engine.NeedsSelection:
-		picked, msg := parsePick(s, p)
+		picked, msg := parsePick(string(raw), p)
 		if msg != "" {
 			r.printf("%s\n", r.red(msg))
 			r.show()
@@ -740,7 +729,7 @@ func (r *runner) answer(s string, raw []byte) {
 		r.pending = nil
 		r.drv.Send(engine.Select{Prompt: ev.ID, Picked: picked})
 	case engine.OutputReport:
-		yes, ok := parseYesNo(s, false)
+		yes, ok := parseYesNo(raw, false)
 		if !ok {
 			r.printf("Please answer y or n: ")
 			return

@@ -120,14 +120,6 @@ func TestRunDefaults(t *testing.T) {
 	}
 }
 
-func TestTrimEOL(t *testing.T) {
-	for in, want := range map[string]string{"a\n": "a", "a\r\n": "a", "a": "a", "\n": "", "": ""} {
-		if got := string(trimEOL([]byte(in))); got != want {
-			t.Errorf("trimEOL(%q) = %q", in, got)
-		}
-	}
-}
-
 func TestLastLine(t *testing.T) {
 	if got := lastLine("one\ntwo \n"); got != "two" {
 		t.Errorf("got %q", got)
