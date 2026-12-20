@@ -474,7 +474,12 @@ func (c *Child) Stop() {
 		return
 	}
 	c.stop.Do(func() {
-		sudos := interruptSudos(c.Pid)
+		var sudos []int
+		select {
+		case <-c.reaped: // its pid may be another process's by now
+		default:
+			sudos = interruptSudos(c.Pid, c.Start)
+		}
 		if len(sudos) == 0 {
 			c.interrupt()
 		}

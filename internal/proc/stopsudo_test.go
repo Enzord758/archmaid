@@ -2,6 +2,7 @@ package proc
 
 import (
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -197,14 +198,18 @@ while :; do sleep 0.02; done
 		_ = syscall.Kill(c.Pid, syscall.SIGKILL)
 	})
 	var got []int
-	for _, s := range sudosIn(c.Pid) {
+	for _, s := range sudosIn(c.Pid, c.Start) {
 		got = append(got, s.pid)
 	}
 	if want := []int{pids["outer"]}; !slices.Equal(got, want) {
 		t.Fatalf("sudosIn(child) = %v, want %v (outer %d, inner %d)", got, want, pids["outer"], pids["inner"])
 	}
 	got = got[:0]
-	for _, s := range sudosIn(pids["outer"]) {
+	outerInfo, err := Read(pids["outer"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range sudosIn(pids["outer"], outerInfo.Start) {
 		got = append(got, s.pid)
 	}
 	if want := []int{pids["outer"]}; !slices.Equal(got, want) {
@@ -253,7 +258,7 @@ func TestSudosInAReapedRoot(t *testing.T) {
 	if !gonePid(c.Pid, 5*time.Second) {
 		t.Fatalf("pid %d not reaped", c.Pid)
 	}
-	if s := sudosIn(c.Pid); s != nil {
+	if s := sudosIn(c.Pid, c.Start); s != nil {
 		t.Fatalf("sudosIn(a reaped pid) = %v, want nil", s)
 	}
 }
@@ -269,5 +274,82 @@ func gonePid(pid int, within time.Duration) bool {
 			return false
 		}
 		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// TestStopNeverSearchesAReusedPid: a Stop that comes once the child is
+// reaped must not search the tree of whatever process has its pid since.
+// The Driver can Stop a reaped child: it keeps it in its map until the
+// done is handled, and cmd.Wait reaps it up to WaitDelay before the done
+// (and before reaped is closed). A sudo in that stranger's tree (the
+// user's own, in another terminal) is not the step's, and must not get
+// its SIGINT. Here the stranger holds the child's pid with another start
+// time, as a reused pid does.
+func TestStopNeverSearchesAReusedPid(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		reaped bool // reaped closed already, or not yet (cmd.Wait's WaitDelay)
+	}{
+		{"reaped", true},
+		{"reaped, not yet known", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			got := filepath.Join(dir, "got")
+			sudo := sudoShim(t, `echo $$ >`+dir+`/sudo.pid
+trap 'echo int >>`+got+`; exit 130' INT
+echo ready
+while :; do sleep 0.02; done
+`)
+			stranger := exec.Command("bash", "-c", `env --default-signal=INT `+sudo+` -n & wait`)
+			out, err := stranger.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := stranger.Start(); err != nil {
+				t.Fatal(err)
+			}
+			// The sudo ends on its SIGINT once its sleep is done (a SIGKILL
+			// would leave that sleep behind), and the stranger with it.
+			t.Cleanup(func() {
+				if b, err := os.ReadFile(filepath.Join(dir, "sudo.pid")); err == nil {
+					if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
+						_ = syscall.Kill(pid, syscall.SIGINT)
+					}
+				}
+				done := make(chan struct{})
+				go func() { _ = stranger.Wait(); close(done) }()
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+					_ = stranger.Process.Kill()
+					<-done
+				}
+			})
+			line := make([]byte, len("ready\n"))
+			if _, err := io.ReadFull(out, line); err != nil || string(line) != "ready\n" {
+				t.Fatalf("stranger's sudo: %q, %v; want its ready line", line, err)
+			}
+			info, err := Read(stranger.Process.Pid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The step's child: ended and reaped, its pid now the stranger's.
+			gone := exec.Command("true")
+			if err := gone.Run(); err != nil {
+				t.Fatal(err)
+			}
+			reaped := make(chan struct{})
+			if tc.reaped {
+				close(reaped)
+			}
+			c := &Child{Pid: stranger.Process.Pid, Start: info.Start + 1, p: gone.Process,
+				grace: 50 * time.Millisecond, sudoGrace: 50 * time.Millisecond, reaped: reaped}
+			c.Stop()
+			time.Sleep(300 * time.Millisecond)
+			if b, _ := os.ReadFile(got); len(b) > 0 {
+				t.Fatalf("Stop of a reaped child SIGINTed a sudo in the tree of the process that has its pid now")
+			}
+		})
 	}
 }

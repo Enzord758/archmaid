@@ -344,6 +344,10 @@ comments and `git log`; this is the "read before you touch it" list.
   Close's, does nothing). It scans `/proc` for the topmost sudo or sudo-rs
   (by `Comm`) in the child's tree, the child itself included, and sends
   each SIGINT through a pidfd checked against the start time the scan saw.
+  The tree is searched only while the child is unreaped and has the start
+  time `Start` read (#354): the Driver can Stop a child cmd.Wait has
+  already reaped, and the tree under a reused pid (a sudo in another
+  terminal) is not the step's (`TestStopNeverSearchesAReusedPid`).
   sudo relays it; pacman unlocks and exits (download) or stops after the
   current package (commit); sudo exits; yay fails by itself. Only when
   those sudos are gone, or `SudoGrace` has passed (`proc.Options.SudoGrace`;

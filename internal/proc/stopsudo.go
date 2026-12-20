@@ -47,7 +47,15 @@ type sudoProc struct {
 // down from root that has no sudo above it below root. A sudo's own
 // descendants (its pty monitor, the command) are not returned: they are
 // root's, and sudo relays to them.
-func sudosIn(root int) []sudoProc {
+//
+// rootStart is root's start time as its Child read it at Start: a root
+// with another start time (or none known, 0) is not the child but a
+// process that got its pid after the child was reaped, and its tree (a
+// sudo the user runs in another terminal) is never searched.
+func sudosIn(root int, rootStart uint64) []sudoProc {
+	if rootStart == 0 {
+		return nil
+	}
 	ents, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil
@@ -66,8 +74,8 @@ func sudosIn(root int) []sudoProc {
 		infos[pid] = in
 		kids[in.PPid] = append(kids[in.PPid], pid)
 	}
-	if _, ok := infos[root]; !ok {
-		return nil // root has been reaped: nothing below it is ours to find
+	if in, ok := infos[root]; !ok || in.Start != rootStart {
+		return nil // root has been reaped (and its pid perhaps reused): nothing below it is ours to find
 	}
 	var found []sudoProc
 	// Parent links form a tree, but a pid reused while /proc was read
@@ -85,14 +93,15 @@ func sudosIn(root int) []sudoProc {
 	return found
 }
 
-// interruptSudos sends SIGINT to the topmost sudos in root's tree and
-// returns a pidfd for each one it reached, to wait on (awaitExit closes
-// them). It signals through a pidfd that it checked still names the
-// process the scan saw (same start time), so a pid reused in between is
-// never signalled. A sudo it may not signal (EPERM) is left out.
-func interruptSudos(root int) []int {
+// interruptSudos sends SIGINT to the topmost sudos in root's tree (root
+// started at rootStart, see sudosIn) and returns a pidfd for each one it
+// reached, to wait on (awaitExit closes them). It signals through a pidfd
+// that it checked still names the process the scan saw (same start time),
+// so a pid reused in between is never signalled. A sudo it may not signal
+// (EPERM) is left out.
+func interruptSudos(root int, rootStart uint64) []int {
 	var fds []int
-	for _, s := range sudosIn(root) {
+	for _, s := range sudosIn(root, rootStart) {
 		pid := s.pid
 		fd, err := unix.PidfdOpen(pid, 0)
 		if err != nil {
