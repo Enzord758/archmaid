@@ -481,6 +481,13 @@ comments and `git log`; this is the "read before you touch it" list.
     with echo on, was sent. Flush first, then the bump: a line read in
     between is dropped, never kept. `TestTypeAheadNeverAnswersAQuestion`
     (queued and held lines; destructive confirm, gate, askpass prompt).
+  - *The wind-down always runs:* `runCLI` holds SIGINT, SIGTERM and SIGHUP
+    from the terminal hold until after `DropSudoTicket` (`cli.Run`'s own
+    handlers are gone once it returns, and the default action used to kill
+    archmaid with the terminal still exclusive and the ticket primed), and
+    runs `drv.Close`, the release, `StopAskpass`, `Finish` and the drop in a
+    defer, so a panic in the run skips none of them. Each is bounded.
+    `TestRunCLICleanupSurvivesLateSignals`, `TestRunCLICleanupRunsOnAPanic`.
 - **`SUDO_ASKPASS` goes only to steps that use sudo.** It is never set in
   archmaid's own environment: `privilege.Sudo.Command`/`Env` give it to `NeedsPriv` steps (sudo
   steps and the update) and strips it from every other child, including a value

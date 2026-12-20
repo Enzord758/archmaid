@@ -16,7 +16,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/cli"
@@ -99,19 +101,32 @@ func runCLI(f flags, in *os.File, out, errw io.Writer) int {
 		reqs = srv.Requests()
 	}
 	drv := newCLIDriver(h, env, reqs)
+	// From the terminal hold to the ticket drop, a late Ctrl+C, a closed
+	// terminal or a kill can't end archmaid half way: cli.Run handles them
+	// while it runs, and its handlers are gone once it returns. Without this
+	// the default action killed the process with the terminal still
+	// exclusive (the shell's next sudo or ssh can't open /dev/tty) and the
+	// sudo ticket primed. Every step of the wind-down is bounded (the
+	// Driver's kill grace, sudo -k's 3 s).
+	held := make(chan os.Signal, 3)
+	signal.Notify(held, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	defer signal.Stop(held)
 	// Step commands may not open the terminal the prompts are read from.
 	release := h.HoldTerminal(in)
-	code := cli.Run(drv, f.action, in, out, cli.Options{
+	// Deferred: a panic in the run still releases the terminal and drops
+	// the ticket before it goes on.
+	defer func() {
+		drv.Close() // stops what runs and waits for its workers
+		release()
+		h.StopAskpass(srv)
+		h.Finish(errw)
+		h.DropSudoTicket(errw)
+	}()
+	return cli.Run(drv, f.action, in, out, cli.Options{
 		DryRun: f.dryRun,
 		Pause:  f.pause,
 		LogDir: func() string { return h.Logs().RunDir() },
 	})
-	drv.Close() // stops what runs and waits for its workers
-	release()
-	h.StopAskpass(srv)
-	h.Finish(errw)
-	h.DropSudoTicket(errw)
-	return code
 }
 
 // newCLIDriver builds the Driver an action runs on; a test swaps in the
