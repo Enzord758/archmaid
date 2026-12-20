@@ -145,6 +145,14 @@ func TestEveryFlagIsInTheHelp(t *testing.T) {
 			t.Errorf("--help lacks %q", want)
 		}
 	}
+	for i, l := range strings.Split(help, "\n") {
+		if len(l) > 80 {
+			t.Errorf("--help line %d is %d columns: %q", i+1, len(l), l)
+		}
+	}
+	if !strings.Contains(help, "topgrade (old runs, before 1.1),") {
+		t.Errorf("--help does not mark the old topgrade category:\n%s", help)
+	}
 	if strings.Contains(help, "%s") || strings.Contains(help, "%!") {
 		t.Errorf("--help has a bad format verb:\n%s", help)
 	}

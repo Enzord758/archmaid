@@ -41,7 +41,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "archmaid: warning: can't turn core dumps off:", err)
 	}
 	if f.action != "" {
-		os.Exit(runCLI(f))
+		os.Exit(runCLI(f, os.Stdin, os.Stdout, os.Stderr))
 	}
 	os.Exit(runTUI(f))
 }
@@ -85,12 +85,12 @@ func runTUI(f flags) int {
 // runCLI runs one action in the terminal (internal/cli) on a Driver built
 // by the shared wiring (internal/termhost). The gate is asked before the
 // password (GateAfterAuth false), so "no" costs nothing.
-func runCLI(f flags) int {
+func runCLI(f flags, in *os.File, out, errw io.Writer) int {
 	h := termhost.New(termhost.Options{GateAfterAuth: false})
 	h.Configure(f.dryRun, f.downloads)
 	env := h.Env()
 	if err := env.Validate(); err != nil {
-		fmt.Fprintln(os.Stderr, "archmaid:", err)
+		fmt.Fprintln(errw, "archmaid:", err)
 		return 1
 	}
 	srv := h.StartAskpass() // nil: askpass isn't wired, sudo steps run -n
@@ -98,10 +98,10 @@ func runCLI(f flags) int {
 	if srv != nil {
 		reqs = srv.Requests()
 	}
-	drv := h.NewDriver(engine.New(h.EngineOptions(env)), reqs)
+	drv := newCLIDriver(h, env, reqs)
 	// Step commands may not open the terminal the prompts are read from.
-	release := h.HoldTerminal(os.Stdin)
-	code := cli.Run(drv, f.action, os.Stdin, os.Stdout, cli.Options{
+	release := h.HoldTerminal(in)
+	code := cli.Run(drv, f.action, in, out, cli.Options{
 		DryRun: f.dryRun,
 		Pause:  f.pause,
 		LogDir: func() string { return h.Logs().RunDir() },
@@ -109,9 +109,15 @@ func runCLI(f flags) int {
 	drv.Close() // stops what runs and waits for its workers
 	release()
 	h.StopAskpass(srv)
-	h.Finish(os.Stderr)
-	h.DropSudoTicket(os.Stderr)
+	h.Finish(errw)
+	h.DropSudoTicket(errw)
 	return code
+}
+
+// newCLIDriver builds the Driver an action runs on; a test swaps in the
+// stub.
+var newCLIDriver = func(h *termhost.Host, env actions.Env, reqs <-chan *privilege.Request) engine.Driver {
+	return h.NewDriver(engine.New(h.EngineOptions(env)), reqs)
 }
 
 // usage is what --help prints. TestUsageMatchesTheFlags keeps it in step with
@@ -147,8 +153,7 @@ Actions (each one is the menu entry of the same name):
   -l,  --log [<category>]   print the newest run's logs, every category with a
                             header, or only <category>; only reads, may be
                             piped (also --log=<category>). Categories:
-                            ` + "%s" + `
-
+%s
 Options:
   --dryrun                  log what each step would run instead of running
                             it; goes with every action, with the TUI too
@@ -172,7 +177,31 @@ line or no terminal, 130 stopped by you.
 `
 
 // usageText is usage with the log categories filled in.
-func usageText() string { return fmt.Sprintf(usage, strings.Join(cli.CategoryIDs(), ", ")) }
+func usageText() string { return fmt.Sprintf(usage, categoryHelp()) }
+
+// categoryHelp is the --log category ids, wrapped under the flag's text. The
+// old topgrade category is marked so it doesn't look current.
+func categoryHelp() string {
+	const indent, width = "                            ", 80
+	var b strings.Builder
+	line := indent
+	ids := cli.CategoryIDs()
+	for i, id := range ids {
+		if id == string(logstore.Topgrade) {
+			id += " (old runs, before 1.1)"
+		}
+		if i < len(ids)-1 {
+			id += ","
+		}
+		if len(line)+len(id)+1 > width && line != indent {
+			b.WriteString(strings.TrimRight(line, " ") + "\n")
+			line = indent
+		}
+		line += id + " "
+	}
+	b.WriteString(strings.TrimRight(line, " ") + "\n")
+	return b.String()
+}
 
 // errHelp is parseArgs' answer to --help or -h: print usage, exit 0.
 var errHelp = errors.New("help requested")
