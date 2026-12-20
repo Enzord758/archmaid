@@ -194,3 +194,23 @@ func TestFailedStepNamedInTheTally(t *testing.T) {
 		t.Errorf("tally:\n%s", out)
 	}
 }
+
+func TestTitleOfFindsTheStepByIDOrFallsBack(t *testing.T) {
+	r := &runner{plan: []engine.PlanStep{userStep, rootStep}}
+	if got := r.titleOf(engine.StepDone{ID: rootStep.ID, Index: 0}); got != "Updating system" {
+		t.Errorf("by ID: %q", got)
+	}
+	if got := r.titleOf(engine.StepDone{ID: "gone", Index: 9}); got != "gone" {
+		t.Errorf("unknown: %q", got)
+	}
+}
+
+func TestBodyWithoutItemsDropsCutNamesAndTheMoreLine(t *testing.T) {
+	body := "Older.\n\n  averyl…\n  b.iso\n\n…and 4 more"
+	if got := bodyWithoutItems(body, []string{"averylongname.iso", "b.iso"}); got != "Older." {
+		t.Errorf("got %q", got)
+	}
+	if shortened("zzz…", []string{"averylongname.iso"}) {
+		t.Error("a cut that is no item's start counted")
+	}
+}
