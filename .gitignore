@@ -6,3 +6,9 @@
 # requirements into the root build's version selection.
 go.work
 go.work.sum
+
+# Binaries from `go build ./cmd/...` in the repo root (one was committed by
+# mistake during #347).
+/archmaid
+/archmaid-gui
+/archmaid-helper
