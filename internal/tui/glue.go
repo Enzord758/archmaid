@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/Enzord758/archmaid/internal/audit"
-	"github.com/Enzord758/archmaid/internal/downloads"
 	"github.com/Enzord758/archmaid/internal/driver"
 	"github.com/Enzord758/archmaid/internal/frontend"
 	"github.com/Enzord758/archmaid/internal/termhost"
@@ -78,10 +77,6 @@ var downloadsNow = time.Now
 // downloadsEntryHook, if set, runs before each entry is handled (before the
 // abort check): a seam for tests to abort mid-deletion.
 var downloadsEntryHook func(name string)
-
-// downloadsOptions gathers the process state the downloads package takes as
-// values; read when a discovery or step runs.
-func downloadsOptions() downloads.Options { return host.DownloadsOptions() }
 
 // downloadsRunning counts deletions (and their pending abort records) still
 // in flight, so main can let them finish before the process exits.

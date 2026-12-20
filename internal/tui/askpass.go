@@ -17,10 +17,6 @@ import (
 // main's goroutine.
 func privileged() privilege.Privileged { return host.Privileged() }
 
-// userEnv is the environment of a user-level program the TUI starts itself
-// (an updater's gate probe): privilege.UserEnv with the session's deny dir.
-func userEnv() []string { return host.UserEnv() }
-
 // startAskpassServer starts the session's askpass server and wires it up
 // (termhost.Host.StartAskpass); stopAskpassServer closes it and unwires it.
 func startAskpassServer() *privilege.Server { return host.StartAskpass() }
