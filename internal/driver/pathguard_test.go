@@ -75,8 +75,8 @@ func startGuardRig(t *testing.T, deps Deps) *guardRig {
 	end := filepath.Join(t.TempDir(), "end")
 	g := &guardRig{reqs: make(chan *privilege.Request)}
 	deps.Askpass, deps.KeepPassword, deps.Detach = g.reqs, true, true
-	st := shStep(steps.IDTopgrade, "echo pid=$$; p=$PPID; while [ ! -f "+end+" ] && kill -0 $p 2>/dev/null; do sleep 0.02; done")
-	st.NeedsPriv, st.Category = true, logstore.Topgrade
+	st := shStep(steps.IDUpdate, "echo pid=$$; p=$PPID; while [ ! -f "+end+" ] && kill -0 $p 2>/dev/null; do sleep 0.02; done")
+	st.NeedsPriv, st.Category = true, logstore.Update
 	g.rig = newRig(t, engine.Options{}, deps, action("a", st))
 	g.d.Send(engine.Start{Action: "a"})
 	for g.pid == 0 {
@@ -195,9 +195,9 @@ func (g *guardRig) second() (kept bool) {
 	}
 }
 
-// topgradeLog is the run's topgrade log so far.
-func (g *guardRig) topgradeLog() string {
-	s, _ := g.log.Read(logstore.Topgrade)
+// updateLog is the run's update log so far.
+func (g *guardRig) updateLog() string {
+	s, _ := g.log.Read(logstore.Update)
 	return s
 }
 
@@ -227,7 +227,7 @@ func requireOff(t *testing.T, g *guardRig, names ...string) {
 	if !strings.HasPrefix(g.lines[0], guardLine) {
 		t.Errorf("the guard's line is not the step's first: %q", g.lines)
 	}
-	log := g.topgradeLog()
+	log := g.updateLog()
 	if n := strings.Count(log, "WARN: Kept password off for this run: "); n != 1 {
 		t.Errorf("topgrade log has %d guard WARN lines, want 1:\n%s", n, log)
 	}
@@ -251,7 +251,7 @@ func requireOn(t *testing.T, g *guardRig) {
 			t.Errorf("guard line in the output: %q", l)
 		}
 	}
-	if log := g.topgradeLog(); strings.Contains(log, "Kept password off") {
+	if log := g.updateLog(); strings.Contains(log, "Kept password off") {
 		t.Errorf("guard line in the log:\n%s", log)
 	}
 }
@@ -289,8 +289,8 @@ func TestPathGuardSudoLikeAfter(t *testing.T) {
 	t.Setenv("PATH", strings.Join([]string{real, su, doas, "relbin", os.Getenv("PATH")}, string(os.PathListSeparator)))
 	g := startGuardRig(t, Deps{})
 	requireOff(t, g, filepath.Join(doas, "doas"), `the relative PATH entry "relbin"`)
-	if strings.Contains(g.topgradeLog(), filepath.Join(su, "su")) {
-		t.Errorf("an su after the real dir, which holds one, was named:\n%s", g.topgradeLog())
+	if strings.Contains(g.updateLog(), filepath.Join(su, "su")) {
+		t.Errorf("an su after the real dir, which holds one, was named:\n%s", g.updateLog())
 	}
 }
 
@@ -357,17 +357,17 @@ func TestPathGuardBareSudo(t *testing.T) {
 
 // guardOff runs action a on a fresh Driver (KeepPassword per keep) with a
 // shadowing sudo first on PATH and reports whether the guard went off:
-// a WARN line in the topgrade log.
+// a WARN line in the update log.
 func guardOff(t *testing.T, keep bool, opts engine.Options, st steps.Step) bool {
 	t.Helper()
 	real := realSudoDir(t)
 	t.Setenv("PATH", dirWith(t, "sudo", 0o755)+":"+real+":"+os.Getenv("PATH"))
-	st.Category = logstore.Topgrade
+	st.Category = logstore.Update
 	r := newRig(t, opts, Deps{KeepPassword: keep}, action("q", st))
 	evs := r.run("q", yes)
 	r.d.Close()
 	out, _ := lines(evs)
-	s, _ := r.log.Read(logstore.Topgrade)
+	s, _ := r.log.Read(logstore.Update)
 	off := strings.Contains(s, "Kept password off")
 	if on := strings.Contains(strings.Join(out, "\n"), guardLine); on != off {
 		t.Errorf("log says off=%v, output says %v", off, on)
@@ -379,9 +379,9 @@ func guardOff(t *testing.T, keep bool, opts engine.Options, st steps.Step) bool 
 // NeedsPriv child step, for real, under a Driver that keeps the password.
 // Not for a step that doesn't get the askpass, a dry run, or the TUI.
 func TestPathGuardOnlyWhereItMatters(t *testing.T) {
-	priv := shStep(steps.IDTopgrade, "true")
+	priv := shStep(steps.IDUpdate, "true")
 	priv.NeedsPriv = true
-	plain := shStep(steps.IDTopgrade, "true")
+	plain := shStep(steps.IDUpdate, "true")
 	if !guardOff(t, true, engine.Options{}, priv) {
 		t.Error("a NeedsPriv step under KeepPassword: the guard didn't run")
 	}
@@ -396,12 +396,31 @@ func TestPathGuardOnlyWhereItMatters(t *testing.T) {
 	}
 }
 
+// A step without a valid category logs the guard's WARN line in the
+// Cleanup log, the catch-all; never in the old topgrade log, which archmaid
+// only reads since the system update stopped being topgrade.
+func TestPathGuardUncategorisedLogsToCleanup(t *testing.T) {
+	real := realSudoDir(t)
+	t.Setenv("PATH", dirWith(t, "sudo", 0o755)+":"+real+":"+os.Getenv("PATH"))
+	st := shStep(steps.IDUpdate, "true")
+	st.NeedsPriv = true // no Category: shStep leaves it empty
+	r := newRig(t, engine.Options{}, Deps{KeepPassword: true}, action("q", st))
+	r.run("q", yes)
+	r.d.Close()
+	if s, _ := r.log.Read(logstore.Cleanup); !strings.Contains(s, "Kept password off") {
+		t.Errorf("cleanup log %q, want the guard's WARN line", s)
+	}
+	if s, _ := r.log.Read(logstore.Topgrade); s != "" {
+		t.Errorf("the old topgrade log was written: %q", s)
+	}
+}
+
 // The guard's WARN line that can't be written is reported; the kept
 // password is off all the same.
 func TestPathGuardUnloggable(t *testing.T) {
 	real := realSudoDir(t)
 	t.Setenv("PATH", dirWith(t, "sudo", 0o755)+":"+real+":"+os.Getenv("PATH"))
-	st := shStep(steps.IDTopgrade, "true")
+	st := shStep(steps.IDUpdate, "true")
 	st.NeedsPriv = true
 	r := newRig(t, engine.Options{}, Deps{KeepPassword: true, Log: logstore.New(logstore.Options{Dir: "relative"})}, action("q", st))
 	evs := r.run("q", yes)
@@ -448,7 +467,7 @@ func TestPathGuardNamesOf(t *testing.T) {
 func TestUpdateHelperRunsSysbin(t *testing.T) {
 	testenv.UseSysbin(t, &sysbin.Yay, `printf '%s\n' "sysbin yay $*"`)
 	decoys := testenv.Decoys(t, "yay", "sudo", "su")
-	st := steps.Step{ID: steps.IDTopgrade, Title: "t", LogLabel: "t", Argv: []string{"yay", "-Syu", "--noconfirm"}, AlwaysLog: true}
+	st := steps.Step{ID: steps.IDUpdate, Title: "t", LogLabel: "t", Argv: []string{"yay", "-Syu", "--noconfirm"}, AlwaysLog: true}
 	r := newRig(t, engine.Options{}, Deps{Priv: privilege.Sudo{}}, action("q", st))
 	evs := r.run("q", yes)
 	if out, _ := lines(evs); strings.Join(out, "\n") != "sysbin yay -Syu --noconfirm" {
@@ -470,7 +489,7 @@ func TestPathGuardNamesOneFileOnce(t *testing.T) {
 	}
 	g := newGuardRig(t, []string{shadow, shadow, alias}, []string{shadow})
 	requireOff(t, g, filepath.Join(shadow, "doas"))
-	if log := g.topgradeLog(); strings.Contains(log, " and ") || strings.Count(log, "doas") != 1 {
+	if log := g.updateLog(); strings.Contains(log, " and ") || strings.Count(log, "doas") != 1 {
 		t.Errorf("the file is named more than once in the log:\n%s", log)
 	}
 	if line := g.lines[0]; strings.Count(line, "doas") != 1 {

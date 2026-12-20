@@ -63,7 +63,7 @@ func (d *Driver) guardPath(e engine.StartStep, spec proc.Spec) {
 	}
 	cat := e.Step.Category
 	if !cat.Valid() {
-		cat = logstore.Topgrade
+		cat = logstore.Cleanup // the catch-all; the old topgrade log is read-only
 	}
 	if err := d.cfg.Log.Append(cat, "WARN", "Kept password off for this run: "+what, ""); err != nil {
 		d.report(fmt.Errorf("driver: writing the %s log: %w (the kept password is off: %s)", cat, err, what))

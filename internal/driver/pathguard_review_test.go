@@ -78,13 +78,13 @@ func TestPathGuardStepEnvPATH(t *testing.T) {
 	off := func(own, child string) bool {
 		t.Helper()
 		t.Setenv("PATH", own)
-		st := shStep(steps.IDTopgrade, "true")
-		st.NeedsPriv, st.Category = true, logstore.Topgrade
+		st := shStep(steps.IDUpdate, "true")
+		st.NeedsPriv, st.Category = true, logstore.Update
 		st.Env = []string{"PATH=" + child}
 		r := newRig(t, engine.Options{}, Deps{KeepPassword: true}, action("q", st))
 		r.run("q", yes)
 		r.d.Close()
-		s, _ := r.log.Read(logstore.Topgrade)
+		s, _ := r.log.Read(logstore.Update)
 		return strings.Contains(s, "Kept password off")
 	}
 	if !off(clean, dirty) {
