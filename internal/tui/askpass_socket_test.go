@@ -556,6 +556,12 @@ func TestAskpassSocketOpenAtCloseKillsItsSudo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The askpass relay is the sudo shim's child, connected by the time the
+	// prompt shows: Close must end it with its sudo.
+	relays := childrenOf(t, pid)
+	if len(relays) == 0 {
+		t.Fatalf("the sudo (pid %d) has no askpass relay child while it asks", pid)
+	}
 	r.d.Close()
 	deadline := time.Now().Add(sockWait)
 	for syscall.Kill(pid, 0) == nil {
@@ -564,6 +570,14 @@ func TestAskpassSocketOpenAtCloseKillsItsSudo(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	for _, rp := range relays {
+		for !goneAfter(rp) {
+			if time.Now().After(deadline) {
+				t.Fatalf("the askpass relay (pid %d) of the sudo asking at Close is still there", rp)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
 	if st, err := os.ReadFile(filepath.Join(r.dir, "status.step")); err == nil {
 		t.Fatalf("the sudo asking at Close saw its askpass end (exit %s): it was hung up on, not killed", strings.TrimSpace(string(st)))
 	}
@@ -571,4 +585,43 @@ func TestAskpassSocketOpenAtCloseKillsItsSudo(t *testing.T) {
 		t.Fatalf("the sudo asking at Close got %q", a)
 	}
 	r.noLeaks()
+}
+
+// childrenOf lists the pids whose parent is pid, read from /proc.
+func childrenOf(t *testing.T, pid int) []int {
+	t.Helper()
+	ents, err := os.ReadDir("/proc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []int
+	for _, e := range ents {
+		n, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		b, err := os.ReadFile("/proc/" + e.Name() + "/stat")
+		if err != nil {
+			continue
+		}
+		// pid (comm) state ppid …: comm may hold spaces and parens.
+		s := string(b)
+		f := strings.Fields(s[strings.LastIndexByte(s, ')')+1:])
+		if len(f) > 1 && f[1] == strconv.Itoa(pid) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// goneAfter reports whether pid no longer exists as a live process: a
+// zombie awaiting its reaper counts as gone.
+func goneAfter(pid int) bool {
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return true
+	}
+	s := string(b)
+	f := strings.Fields(s[strings.LastIndexByte(s, ')')+1:])
+	return len(f) > 0 && (f[0] == "Z" || f[0] == "X")
 }

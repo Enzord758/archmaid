@@ -441,8 +441,10 @@ comments and `git log`; this is the "read before you touch it" list.
   `Close`. Safe to kill there (sudo 1.9.17p2's source): auth runs under
   `PERM_INITIAL` (`sudoers_check_cmnd`; no `set_perms` on the auth path),
   so sudo's real uid is the user's and the user may signal it; nothing runs
-  as root under it and no lock is held; the time stamp record
-  `timestamp_lock` appends before auth is `TS_DISABLED` until
+  as root under it. A lock is held, though: `timestamp_lock` (`check.c`,
+  line 170) holds the time stamp record's lock through `verify_user`, and
+  the kernel drops it when the sudo dies of SIGKILL, so killing it stays
+  safe. The record `timestamp_lock` appends before auth is `TS_DISABLED` until
   `timestamp_update` after a good password (`check.c`), so a killed sudo
   leaves no ticket; `pam_faillock preauth` only reads, and the row is
   written only after `pam_unix` failed. **The race with an answer:** one
@@ -460,7 +462,9 @@ comments and `git log`; this is the "read before you touch it" list.
   request was answered. **Still a row, by decision:** the user's own
   Cancel of the sudo prompt and the third wrong password's give-up
   (both `HangUpAskpass` from the Session, not a stop; the same
-  `StopSudo` would cover them, if the owner wants that), a request that is
+  `StopSudo` would cover them, if the owner wanted that; **the owner
+  decided on 2026-12-21 to keep it: Cancel at sudo's prompt should cost a
+  faillock row**), a request that is
   still queued when `Close` tears down (`m.hangUp`), and polkit's agent
   (see "That cancel still costs one faillock row"). No asking step has a
   `Step.Timeout`, whose stop bypasses the `Stop` effect. Tests:

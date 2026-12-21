@@ -283,9 +283,6 @@ type Request struct {
 	beforeSend func()
 }
 
-// newRequest wraps a connection that carries one request, as a Server
-// delivers it. Unexported: pairing a connection with a peer is the Server's
-// job (SO_PEERCRED), not a caller's.
 // The states of a Request (Request.state).
 const (
 	reqOpen      int32 = iota // unanswered: its sudo is inside pam_authenticate, waiting
@@ -303,6 +300,9 @@ var ErrEnded = errors.New("askpass: the request has ended (hung up on, or its su
 // left alone.
 var ErrAnswered = errors.New("askpass: the request is answered; its sudo is left alone")
 
+// newRequest wraps a connection that carries one request, as a Server
+// delivers it. Unexported: pairing a connection with a peer is the Server's
+// job (SO_PEERCRED), not a caller's.
 func newRequest(conn net.Conn, prompt string, peer Peer) *Request {
 	return &Request{Prompt: prompt, Peer: peer, conn: conn}
 }
