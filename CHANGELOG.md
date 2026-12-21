@@ -73,7 +73,7 @@ If you have an old number, this is its new name:
 
 ### Known limitations
 
-- **After the GUI's "Stop anyway" during a download, pacman's download helper runs on.** pacman itself unlocks and exits, but its download helper (it runs as the `alpm` user, which archmaid can't signal) keeps fetching the rest of the batch in the background and leaves its `download-*` folders in the package cache. It holds no lock: the next update works. The command line and the TUI don't have this.
+- **After the GUI's "Stop anyway" during a download, pacman's download helper runs on.** pacman itself unlocks and exits, but its download helper (it runs as the `alpm` user, which archmaid can't signal) finishes the file it is on in the background, then quits without starting the rest. It leaves a `download-*` folder with partial files in the package cache, which the next update doesn't reuse. It holds no lock: the next update works. The command line and the TUI don't have this.
 - **Cancel (or Ctrl+C) at sudo's password prompt still costs one faillock failure**, as before. Stopping the run while that prompt is open no longer does (#355).
 
 ## [1.3.0] - 2026-12-18
