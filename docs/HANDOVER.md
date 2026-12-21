@@ -464,15 +464,38 @@ comments and `git log`; this is the "read before you touch it" list.
   (both `HangUpAskpass` from the Session, not a stop; the same
   `StopSudo` would cover them, if the owner wanted that; **the owner
   decided on 2026-12-21 to keep it: Cancel at sudo's prompt should cost a
-  faillock row**), a request that is
-  still queued when `Close` tears down (`m.hangUp`), and polkit's agent
-  (see "That cancel still costs one faillock row"). No asking step has a
+  faillock row**) and polkit's agent
+  (see "That cancel still costs one faillock row"). *A request the loop
+  never took (#362; Dev 3's review of #357):* the askpass reader may have
+  taken it from the Server and queued it in `d.inputs` when `Close`
+  begins, or post it only once `d.stop` is closed. Before, it was hung up
+  on (the drain at the end of the teardown, or `post`), and with sudo
+  under makepkg (yay's AUR phase), whose stop orphans that sudo at its
+  prompt, that was a row. Now `teardown`, right after it closes
+  `d.stop` and **before it stops the children**, sets `ended` (under
+  `postMu`) and drains `d.inputs`, ending each request with `d.end`:
+  `Verify` against `endKid` (`d.lastChild`'s child when the teardown
+  began, set before `d.stop` is closed, never changed), then `stopSudo`
+  (the switch `stopAsk` uses: killed, then hung up; an answer going out
+  is left alone; unverified: hung up). Once `ended`, `post` never sends
+  to `d.inputs` but calls `d.end` itself (on the poster's goroutine:
+  `end` touches only the request's atomics, `endKid` and `Report`), so
+  nothing can be queued behind the drain; there is no drain at the end
+  any more. **Don't** move the drain after the children's stop (the
+  chain `Verify` walks is gone once yay is), don't let `post` send once
+  `ended` is set (a `select` with `d.inputs` and `d.stop` both ready
+  picks either), and don't make `end` touch loop-owned state (`d.asks`,
+  `d.children`). No asking step has a
   `Step.Timeout`, whose stop bypasses the `Stop` effect. Tests:
   `TestStopAtSudoPromptCostsNoFaillockRow` (a sudo shim that keeps SIGINT
-  pending in auth, writes a faillock row on a hang-up and nothing when
+  pending in auth, writes a faillock row on a hang-up, before its
+  message as PAM does, and nothing when
   killed; fails on 70fba24), `TestStopDuringSuCheckCostsNoFaillockRow`,
   `TestSudoAskingAfterTheStopIsKilled`,
-  `TestStopAfterSudoAnsweredStaysSudoFirst` (driver);
+  `TestStopAfterSudoAnsweredStaysSudoFirst`,
+  `TestCloseKillsTheSudoOfARequestNotYetTaken` (#362: a makepkg between
+  yay and sudo, the request queued or posted late, through the test seam
+  `beforeStop`; fails on 84f2734) (driver);
   `TestAskpassSocketOpenAtCloseKillsItsSudo` (tui, the real askpass
   Server: a request open at `Close`); `TestStopSudo*` (privilege);
   `TestKillStarted` (proc).
