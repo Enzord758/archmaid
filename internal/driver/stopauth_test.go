@@ -102,17 +102,29 @@ func authRig(t *testing.T, detach bool, deps Deps) (*rig, string, chan *privileg
 // goes into the shim's answer file, once.
 func sudoRelay(t *testing.T, dir string, sudoPid int) *askpassClient {
 	t.Helper()
+	return sudoRelayFrom(t, dir, sudoPid, "")
+}
+
+// sudoRelayFrom is sudoRelay with sudo's caller (the chain's yay, the
+// step's child) shown as callerExe, when not empty: "/usr/bin/yay" makes
+// the request one the kept password may answer (KeptMayAnswer).
+func sudoRelayFrom(t *testing.T, dir string, sudoPid int, callerExe string) *askpassClient {
+	t.Helper()
 	sudo, err := proc.Read(sudoPid)
 	if err != nil {
 		t.Fatal(err)
 	}
 	privtest.FakeSystem(t, func() int { return ourUID }, "/fake/archmaid", func(p int) (proc.Info, error) {
-		switch p {
-		case helperPid:
+		switch {
+		case p == helperPid:
 			return proc.Info{PPid: sudoPid, Start: sudo.Start + 10, Exe: "/fake/archmaid"}, nil
-		case sudoPid:
+		case p == sudoPid:
 			in, err := proc.Read(p)
 			in.Exe = "/usr/bin/sudo"
+			return in, err
+		case p == sudo.PPid && callerExe != "":
+			in, err := proc.Read(p)
+			in.Exe = callerExe
 			return in, err
 		}
 		return proc.Read(p)
@@ -324,4 +336,77 @@ func TestSudoAskingAfterTheStopIsKilled(t *testing.T) {
 	}
 	r.d.Close()
 	noFaillockRow(t, dir)
+}
+
+// slowSu puts an su first on PATH that takes "good" only, and only once
+// the file it returns (go) exists; its own file running exists while it
+// waits. The go file is written when the test ends, before the rig's
+// Close (which waits for su), whatever happened.
+func slowSu(t *testing.T) (running, goFile string) {
+	t.Helper()
+	su := t.TempDir()
+	running, goFile = filepath.Join(su, "su.running"), filepath.Join(su, "su.go")
+	script := "#!/bin/sh\n: > \"" + running + "\"\nwhile [ ! -e \"" + goFile + "\" ]; do sleep 0.01; done\nread pw\n[ \"$pw\" = good ]\n"
+	if err := os.WriteFile(filepath.Join(su, "su"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", su+":"+os.Getenv("PATH"))
+	return running, goFile
+}
+
+// awaitFile waits until path exists, or fails as stuck on what.
+func awaitFile(t *testing.T, path, what string) {
+	t.Helper()
+	deadline := time.Now().Add(eventWait)
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			stuck(t, what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// TestStopDuringKeptSuCheckKillsTheSudo: the GUI keeps the run's password
+// and answers a later sudo prompt from it on a worker (askpassRequest),
+// su's check first, without the Session. A stop during that check wins as
+// it does over the user's answer (TestStopDuringSuCheckCostsNoFaillockRow):
+// the sudo is killed and nothing is written. On 2d33fb4 the kept answer's
+// request had left d.asks, so the Stop never reached it: once su accepted
+// the kept password, the stopped step's sudo got it and authenticated,
+// after the stop.
+func TestStopDuringKeptSuCheckKillsTheSudo(t *testing.T) {
+	running, goFile := slowSu(t)
+	// The kill grace is long, so the sudo-first wait (3 × KillGrace) can't
+	// run out and have yay's own SIGKILL end the sudo first.
+	r, dir, reqs, sudoPid := authRig(t, false, Deps{KeepPassword: true, KillGrace: 10 * time.Second})
+	t.Cleanup(func() { _ = os.WriteFile(goFile, nil, 0o600) }) // before Close, which waits for su
+	// As if an earlier prompt of the run kept it.
+	if !r.d.keep.Keep([]byte("good")) {
+		t.Fatal("the kept password was not kept")
+	}
+	relay := sudoRelayFrom(t, dir, sudoPid, "/usr/bin/yay")
+	sendReq(t, reqs, relay.req)
+	awaitFile(t, running, "su never checked the kept password")
+	r.d.Send(engine.Abort{})
+	awaitEv[engine.Aborted](t, r, "the step's Aborted")
+	if !gone(sudoPid, 5*time.Second) {
+		t.Error("the sudo is still there with the kept password's su check in flight")
+	}
+	if err := os.WriteFile(goFile, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if line := got(t, relay); line != "" {
+		t.Fatalf("the stopped sudo got %q", line)
+	}
+	finish(t, r)
+	noFaillockRow(t, dir)
+	if s := sudoLog(t, dir); s != "" {
+		t.Fatalf("sudo log %q: the stopped sudo authenticated", s)
+	}
+	if rep := r.reports.text(); rep != "" {
+		t.Fatalf("reports: %s", rep)
+	}
 }

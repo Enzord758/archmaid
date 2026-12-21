@@ -28,6 +28,7 @@ package driver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -158,16 +159,25 @@ func (d *Driver) askpassRequest(m msg) (engine.Input, bool) {
 	if d.cfg.Detach && from.Session != c.Pid {
 		return in, false // not in the step's own session
 	}
-	delete(d.asks, in.(engine.AskpassRequest).Req) // the Session never hears of it
+	// The Session never hears of it, but it stays in d.asks while su
+	// checks the kept password: a Stop of its step (or Close) then ends it
+	// with StopSudo, as it would the user's answer in su's check (stopAsk,
+	// #357), and the answer ends with ErrEnded, nothing written.
+	id := in.(engine.AskpassRequest).Req
 	d.work(func() engine.Input {
 		pw, err := d.keep.Copy()
 		if err == nil {
 			_, err = r.AnswerBytes(d.root, pw)
 			clear(pw)
 		}
-		if err != nil {
+		switch {
+		case err == nil, errors.Is(err, privilege.ErrEnded), d.root.Err() != nil:
+			// Answered; or stopped (stopAsk has ended it); or closing,
+			// where Close's stopAsk ends it: never a hang-up from here.
+			d.post(msg{drop: id})
+		default:
 			d.keep.Fail()
-			d.post(msg{ask: r, noKeep: true}) // the user, then
+			d.post(msg{ask: r, noKeep: true, drop: id}) // the user, then
 		}
 		return nil
 	})

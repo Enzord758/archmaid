@@ -404,7 +404,9 @@ comments and `git log`; this is the "read before you touch it" list.
   has accepted claims it (`claim`, before `accepted` and the write);
   `StopSudo` and `Cancel` claim it from open. Whoever claims first acts:
   a stop during su's check wins (the sudo dies, the answer ends
-  `ErrEnded`, nothing written, nothing kept), an answer going out wins
+  `ErrEnded`, nothing written, nothing kept; the same for the GUI's kept
+  password answering on its own, whose request stays in `d.asks` while su
+  checks it, #357), an answer going out wins
   (`ErrAnswered`: that sudo has its password and may run pacman as root,
   so it is left to the sudo-first stop and never killed; `Cancel` doesn't
   cut it off either). **Don't** add a path that hangs up on a verified

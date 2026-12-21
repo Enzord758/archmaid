@@ -254,6 +254,9 @@ type msg struct {
 	// noKeep: the kept password was tried for this request and failed:
 	// it goes to the Session.
 	noKeep bool
+	// drop: the kept password's answer to request drop (askpassRequest)
+	// is over; its d.asks entry goes.
+	drop uint64
 }
 
 // hangUp ends what m carries unanswered, for a Driver that has stopped.
@@ -592,6 +595,12 @@ func (d *Driver) newRun(start func() engine.Output) engine.Output {
 // carries out what it answers, and does the Driver's own bookkeeping for
 // it; false when the Session panicked.
 func (d *Driver) handle(m msg) bool {
+	if m.drop != 0 {
+		delete(d.asks, m.drop)
+		if m.in == nil && m.ask == nil && m.agent == nil {
+			return true
+		}
+	}
 	in := m.in
 	var done bool
 	switch {
