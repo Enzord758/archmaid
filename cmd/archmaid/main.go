@@ -19,6 +19,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/Enzord758/archmaid/internal/actions"
 	"github.com/Enzord758/archmaid/internal/cli"
@@ -70,7 +71,7 @@ func runTUI(f flags) int {
 	}
 	drv := tui.NewDriver(engine.New(tui.EngineOptions(f.dryRun, env)), reqs)
 	err := tui.Run(drv)
-	drv.Close() // stops what runs and waits for its workers
+	closeDriver(drv, os.Stderr, closeNotice) // stops what runs and waits for its workers
 	// What the Driver reported, then an aborted downloads deletion finishing
 	// its current entry and logging what it deleted: don't cut that short.
 	tui.Finish(os.Stderr)
@@ -116,7 +117,7 @@ func runCLI(f flags, in *os.File, out, errw io.Writer) int {
 	// Deferred: a panic in the run still releases the terminal and drops
 	// the ticket before it goes on.
 	defer func() {
-		drv.Close() // stops what runs and waits for its workers
+		closeDriver(drv, errw, closeNotice) // stops what runs and waits for its workers
 		release()
 		h.StopAskpass(srv)
 		h.Finish(errw)
@@ -127,6 +128,33 @@ func runCLI(f flags, in *os.File, out, errw io.Writer) int {
 		Pause:  f.pause,
 		LogDir: func() string { return h.Logs().RunDir() },
 	})
+}
+
+// closeNotice is how long closing the Driver may take before closeDriver
+// says why archmaid hasn't exited yet.
+const closeNotice = time.Second
+
+// closeDriver closes drv. When that takes longer than after, it says so on
+// w, once: a stopped step is still winding down. Since #352 a stop gives
+// the step's sudo (pacman unlocking, or finishing the package it is on) up
+// to SudoGrace before the step's own SIGINT and SIGKILL, about 22 s in all,
+// and archmaid used to sit silent through it after the TUI or the run had
+// ended (#354).
+func closeDriver(drv interface{ Close() }, w io.Writer, after time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		drv.Close()
+	}()
+	t := time.NewTimer(after)
+	defer t.Stop()
+	select {
+	case <-done:
+		return
+	case <-t.C:
+	}
+	fmt.Fprintln(w, "archmaid: waiting for the stopped step to end (pacman may be unlocking its database or finishing a package)…")
+	<-done
 }
 
 // newCLIDriver builds the Driver an action runs on; a test swaps in the
