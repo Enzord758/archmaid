@@ -388,16 +388,33 @@ comments and `git log`; this is the "read before you touch it" list.
   its `download-XXXXXX` folder in the cache. The child runs as `alpm`
   (or root without a `DownloadUser`), so archmaid can't signal it (the
   group SIGKILL gets EPERM for it). It has no `PR_SET_PDEATHSIG`. The
-  source read in #358 expected it to die of SIGPIPE after the file it is
-  on; **the VM (#360) showed otherwise:** it is one curl-multi process
-  for the whole batch and kept downloading every parallel file (10
-  connections, 32 `download-*` folders, still running after 10 min),
-  and each GUI stop leaves another one. Nothing of it holds the lock
-  (`pacman -Sy` works, no `db.lck`), and the next pacman uses folders of
-  its own, but it keeps downloading as `alpm` until the batch ends and
-  leaves its `download-*` folders in the cache. Known limitation of
-  1.4.0, GUI only (the TUI's and CLI's pty relay reaches the child's
-  group); an open item. So the wind-down is bounded at `SudoGrace` + `KillGrace`
+  VM (#360) saw it as one curl-multi process for the whole batch, still
+  downloading every parallel file (10 connections) after 10 min, and each
+  GUI stop leaves another one. Nothing of it holds the lock (`pacman -Sy`
+  works, no `db.lck`). *How long it runs (#362, source read: pacman 7.1
+  `dload.c`/`sandbox.c`, curl 8.24 `multi.c`; VM check pending):* not to
+  the end of the batch, but to the end of the first file it has in
+  flight. Its callbacks to pacman go through a pipe whose reader died
+  with pacman, and `write_to_pipe`'s errors are ignored. The progress
+  callback runs inside `curl_multi_perform`, which sets SIGPIPE to
+  `SIG_IGN` around the transfers (no `CURLOPT_NOSIGNAL`): those writes
+  just fail. The first write outside it, `ALPM_DOWNLOAD_COMPLETED` (and
+  the debug logs) in `curl_check_finished_download` once a transfer ends
+  (done, failed, or curl's 10 s low-speed abort), gets SIGPIPE with its
+  default action, and the child dies before it starts a new file
+  (`ALPM_DOWNLOAD_INIT` comes after). pacman starts the largest files
+  first, so that can be minutes on a slow line; the VM's proxy was
+  throttled (`proxy.py 150000`), so none of its ten finished in 10 min.
+  The 32 folders were not one stop's: pacman leaves an empty
+  `download-*` for every transaction that downloaded nothing (#116), and
+  each stop adds one (32, then 35 after three more). A stop's folder
+  keeps the in-flight `.part` files (and a file that finished): pacman
+  never reuses or removes it (resume looks only for
+  `<cache>/<name>.part`; `-Sc` and `-Scc` leave it, each with a red
+  error line), and the
+  helper's tidy (`leftovers.go`) removes only empty ones. Known
+  limitation of 1.4.0, GUI only (the TUI's and CLI's pty relay reaches
+  the child's group); an open item, options in #362's hand-in. So the wind-down is bounded at `SudoGrace` + `KillGrace`
   (+ `WaitDelay`), 22 s at most with the defaults. **Don't signal yay (or
   its group) before its sudo has ended**, and don't send its sudo
   anything but SIGINT/SIGHUP: SIGTERM kills pacman with the lock held.
