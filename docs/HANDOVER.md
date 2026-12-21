@@ -1902,6 +1902,24 @@ What is open at v1.1.0 (14cce05). Anything not listed here is settled, or in
 "Settled" below. Closed since 1.0.3: topgrade's moving interface (#315, #317:
 gone with topgrade, #324).
 
+- **A stop while sudo's askpass prompt is open costs a faillock row (#354,
+  read from sudo 1.9.17p2, not measured).** The SIGINT #352 sends the sudo
+  ends nothing while it authenticates: sudo blocks SIGINT through auth
+  except inside the conversation (`verify_user`, `auth_getpass`), and there,
+  in askpass mode, its handler only marks it pending (`init_signals`:
+  `sudo_handler`, `SA_RESTART`; `sudo_askpass` installs none of its own),
+  so the read from the askpass helper just restarts. What ends the
+  conversation is the abort's `HangUpAskpass`: the helper exits with
+  nothing, `converse` returns `PAM_CONV_ERR`, `pam_unix` fails and
+  `system-auth` runs `pam_faillock authfail`, as for the polkit cancel
+  above. Before #352 yay's SIGKILL to sudo raced the hang-up and mostly
+  won (no row); now the hang-up always wins. Proposed, not built: on a
+  Stop with an unanswered sudo askpass request, the Driver SIGKILLs that
+  request's sudo (`Requester.Sudo`, pidfd and start time checked) before it
+  hangs up: sudo is still inside `pam_authenticate`, nothing runs as root
+  yet and no lock is held. It needs a `Request` state that an answer in
+  flight and the kill agree on (the write after su's yes must not race the
+  kill), so the kill never hits a sudo that already has its password.
 - **Does a pkexec killed while its dialog is up cost a faillock row?** The
   source says yes (see "That cancel still costs one faillock row"), but no live
   run has measured it: `docs/polkit-keep-session-check.md`, Part C. Until then
