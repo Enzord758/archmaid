@@ -502,7 +502,11 @@ comments and `git log`; this is the "read before you touch it" list.
   chain `Verify` walks is gone once yay is), don't let `post` send once
   `ended` is set (a `select` with `d.inputs` and `d.stop` both ready
   picks either), and don't make `end` touch loop-owned state (`d.asks`,
-  `d.children`). No asking step has a
+  `d.children`). Why the chain is still there at the drain (#364, Dev 3): for a Close
+  mid-step the Abort's `Stop` has already stopped the step's child, but
+  `Child.Stop` holds the child's own SIGINT while its sudo lives
+  (`awaitSudos`, up to `SudoGrace`). **Don't** shorten `SudoGrace` or let a
+  stop SIGINT yay before its sudos are gone without rechecking this drain. No asking step has a
   `Step.Timeout`, whose stop bypasses the `Stop` effect. Tests:
   `TestStopAtSudoPromptCostsNoFaillockRow` (a sudo shim that keeps SIGINT
   pending in auth, writes a faillock row on a hang-up, before its
@@ -2044,6 +2048,23 @@ to:
 What is open at v1.1.0 (14cce05). Anything not listed here is settled, or in
 "Settled" below. Closed since 1.0.3: topgrade's moving interface (#315, #317:
 gone with topgrade, #324).
+
+- **Two narrow faillock windows at Close (#364, after 1.4.0).** (1) A
+  request that reaches the askpass Server after `close(d.stop)` never
+  reaches the Driver (`readAskpass` returns on `stop`), waits in `serve`
+  until the front end's `Server.Close` and is hung up on: one row if its
+  sudo (under makepkg) is still at its prompt. Fix idea: keep the reader
+  alive until the children are reaped and end late requests via `post` →
+  `end`, or at least drain what is already waiting before returning. (2) A
+  sudo orphaned *before* it asks (the stop found no sudo, yay got SIGINT at
+  once, makepkg died) fails `Verify` when it does ask and is hung up on:
+  one row; needs a VM look at real yay's SIGINT handling.
+- **GUI stop leaves pacman's download helper (#358, #360, #362).** It runs
+  as `alpm` and can't be signalled by archmaid; per the source it ends
+  after its first in-flight file and starts no new one (VM check with an
+  unthrottled mirror pending), leaving a `download-*` folder with partial
+  files. Accepted for 1.4.0; later: Full Cleanup tidies stop leftovers
+  (option (e) in #362's study).
 
 - **Does a pkexec killed while its dialog is up cost a faillock row?** The
   source says yes (see "That cancel still costs one faillock row"), but no live
