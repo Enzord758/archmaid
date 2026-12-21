@@ -356,8 +356,8 @@ func TestAskpassAndPolkitPromptsNameWhoAsks(t *testing.T) {
 		ev   engine.NeedsPassword
 		want string
 	}{
-		{engine.NeedsPassword{ID: 1, Kind: engine.PasswordAskpass, Requester: "helper (pid 42)", Prompt: "[sudo] password for me:"}, "helper (pid 42) asks: [sudo] password for me:"},
-		{engine.NeedsPassword{ID: 1, Kind: engine.PasswordAskpass}, "a program asks: password"},
+		{engine.NeedsPassword{ID: 1, Kind: engine.PasswordAskpass, Requester: "helper (pid 42)", Prompt: "[sudo] password for me:"}, "helper (pid 42) asks:\n[sudo] password for me: (typing is hidden; Enter alone cancels)"},
+		{engine.NeedsPassword{ID: 1, Kind: engine.PasswordAskpass}, "a program asks:\npassword (typing is hidden; Enter alone cancels)"},
 		{engine.NeedsPassword{ID: 1, Polkit: true, Action: "org.archmaid.helper.clean"}, "polkit action org.archmaid.helper.clean"},
 	} {
 		f := newFake(func(c engine.Command) []engine.Event {

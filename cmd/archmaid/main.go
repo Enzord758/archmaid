@@ -137,8 +137,9 @@ const closeNotice = time.Second
 // closeDriver closes drv. When that takes longer than after, it says so on
 // w, once: a stopped step is still winding down. Since #352 a stop gives
 // the step's sudo (pacman unlocking, or finishing the package it is on) up
-// to SudoGrace before the step's own SIGINT and SIGKILL, about 22 s in all,
-// and archmaid used to sit silent through it after the TUI or the run had
+// to SudoGrace before the step's own SIGINT and SIGKILL, about 22 s in all
+// (pacman unlocking, or finishing a package; the notice stays neutral, the
+// step may only have been at a password prompt), and archmaid used to sit silent through it after the TUI or the run had
 // ended (#354).
 func closeDriver(drv interface{ Close() }, w io.Writer, after time.Duration) {
 	done := make(chan struct{})
@@ -153,7 +154,7 @@ func closeDriver(drv interface{ Close() }, w io.Writer, after time.Duration) {
 		return
 	case <-t.C:
 	}
-	fmt.Fprintln(w, "archmaid: waiting for the stopped step to end (pacman may be unlocking its database or finishing a package)…")
+	fmt.Fprintln(w, "archmaid: waiting for the stopped step to end…")
 	<-done
 }
 

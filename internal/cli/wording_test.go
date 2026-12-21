@@ -214,3 +214,43 @@ func TestBodyWithoutItemsDropsCutNamesAndTheMoreLine(t *testing.T) {
 		t.Error("a cut that is no item's start counted")
 	}
 }
+
+// #361: a discovery that ends the action says its summary once; the Notice
+// that repeats it (-dd with nothing old said "Checked N items in …" twice)
+// is not printed again, while a Notice with other text still is.
+func TestNoticeRepeatingTheDiscoverySummaryIsPrintedOnce(t *testing.T) {
+	const sum = "Checked 3 items in ~/Downloads: none older than 30 days (newest 3 h, oldest 3 h)."
+	f := newFake(func(engine.Command) []engine.Event {
+		return []engine.Event{
+			engine.DiscoveryResult{Outcome: engine.DiscoveryNothing, Summary: sum},
+			engine.Notice{Text: sum},
+			engine.Finished{Outcome: engine.OutcomeNotice},
+		}
+	})
+	s := start(t, f, "x", nil)
+	s.wait()
+	if n := strings.Count(s.out.String(), "Checked 3 items"); n != 1 {
+		t.Errorf("the summary was printed %d times:\n%s", n, s.out.String())
+	}
+}
+
+// #361: a step skipped before it started has no "==> title" line above its
+// skip line, so the line names the step; one that started keeps the
+// indented line under its header.
+func TestSkippedStepNamesItself(t *testing.T) {
+	f := newFake(func(engine.Command) []engine.Event {
+		return []engine.Event{
+			engine.QueueStarted{Steps: []engine.PlanStep{rootStep, userStep}},
+			engine.StepStarted{ID: rootStep.ID, Index: 0},
+			engine.StepDone{ID: rootStep.ID, Index: 0, Status: steps.Failed, Err: "exit status 1"},
+			engine.StepDone{ID: userStep.ID, Index: 1, Status: steps.Skipped, Err: "the update step did not finish OK"},
+			engine.Finished{Outcome: engine.OutcomeCompleted, Errs: 1, Skipped: 1},
+		}
+	})
+	s := start(t, f, "x", nil)
+	s.wait()
+	want := stepTitle(userStep) + ": skipped (the update step did not finish OK)"
+	if !strings.Contains(s.out.String(), want) {
+		t.Errorf("no %q:\n%s", want, s.out.String())
+	}
+}

@@ -20,6 +20,9 @@ func TestCloseDriverSaysWhyItWaits(t *testing.T) {
 	if got := slow.String(); strings.Count(got, "waiting for the stopped step to end") != 1 {
 		t.Fatalf("a slow Close printed %q, want the one waiting line", got)
 	}
+	if strings.Contains(slow.String(), "pacman") {
+		t.Fatalf("the notice %q names pacman: a stop at a password prompt has none involved", slow.String())
+	}
 	var quick safeBuf
 	closeDriver(slowClose{0}, &quick, time.Minute)
 	if got := quick.String(); got != "" {

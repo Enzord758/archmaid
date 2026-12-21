@@ -83,14 +83,16 @@ type runner struct {
 	colour bool
 	echo   echo
 
-	plan      []engine.PlanStep
-	planShown bool
-	running   int // plan index of the running step, -1 none
-	pending   *prompt
-	asking    bool // the "Stop the run?" question is open
-	aborting  bool // an Abort was sent
-	aborted   bool // an Aborted event, or aborting
-	eof       bool
+	plan          []engine.PlanStep
+	planShown     bool
+	running       int             // plan index of the running step, -1 none
+	headed        map[string]bool // steps whose "==> title" line was printed
+	discoverySaid string          // the last discovery summary printed, so a Notice repeating it is not
+	pending       *prompt
+	asking        bool // the "Stop the run?" question is open
+	aborting      bool // an Abort was sent
+	aborted       bool // an Aborted event, or aborting
+	eof           bool
 	// epoch counts the questions shown; a line read before the current one
 	// was shown is not its answer (typeAhead).
 	epoch    atomic.Uint64
@@ -498,6 +500,10 @@ func (r *runner) event(ev engine.Event) bool {
 		r.printf("%s\n", r.dim("Plan: "+stepTitle(ev.Step)+" changed"+extra))
 	case engine.StepStarted:
 		r.running, r.ran = ev.Index, true
+		if r.headed == nil {
+			r.headed = map[string]bool{}
+		}
+		r.headed[ev.ID] = true
 		r.probing = ev.ID == steps.IDOrphansProbe
 		title := ev.ID
 		if ev.Index >= 0 && ev.Index < len(r.plan) {
@@ -582,7 +588,13 @@ func (r *runner) event(ev engine.Event) bool {
 			r.printf("%s\n", r.yellow("One more wrong password locks the account."))
 		}
 	case engine.Notice:
-		r.printf("%s\n", ev.Text)
+		// The discovery that ended the action already printed its summary,
+		// which is the notice's text (-dd with nothing old said "Checked N
+		// items in …" twice): say it once.
+		if ev.Text != r.discoverySaid {
+			r.printf("%s\n", ev.Text)
+		}
+		r.discoverySaid = ""
 	case engine.RunReport:
 		rep := ev
 		r.report = &rep
@@ -604,6 +616,7 @@ func untilText(ev engine.FaillockState) string {
 }
 
 func (r *runner) discovery(ev engine.DiscoveryResult) {
+	r.discoverySaid = ev.Summary
 	if ev.Outcome == engine.DiscoveryFound {
 		if ev.Summary != "" {
 			r.printf("%s\n", r.dim(ev.Summary))
@@ -621,6 +634,15 @@ func (r *runner) discovery(ev engine.DiscoveryResult) {
 	}
 }
 
+// skipHead is what starts a skipped step's line: its title when no "==>
+// title" line came before it, else the indent under that line.
+func (r *runner) skipHead(ev engine.StepDone) string {
+	if r.headed[ev.ID] {
+		return "    "
+	}
+	return r.titleOf(ev) + ": "
+}
+
 func (r *runner) stepDone(ev engine.StepDone) {
 	msg := ""
 	if ev.Err != "" {
@@ -635,9 +657,16 @@ func (r *runner) stepDone(ev engine.StepDone) {
 		r.printf("    %s%s\n", r.red("FAILED"), msg)
 	case steps.AuthRefused:
 		r.stepRefused++
-		r.printf("    %s%s\n", r.yellow("skipped, not authorised"), msg)
+		r.printf("%s%s\n", r.skipHead(ev), r.yellow("skipped, not authorised")+msg)
 	default:
-		r.printf("    %s%s\n", r.yellow("skipped"), msg)
+		if !r.headed[ev.ID] && ev.Err != "" {
+			// A step that never started has no "==> title" line above it:
+			// the line names it, "Cleaning caches: skipped (the update step
+			// did not finish OK)".
+			r.printf("%s%s\n", r.skipHead(ev), r.yellow("skipped")+" ("+ev.Err+")")
+			return
+		}
+		r.printf("%s%s\n", r.skipHead(ev), r.yellow("skipped")+msg)
 	}
 }
 
@@ -847,7 +876,10 @@ func (r *runner) showPassword(ev engine.NeedsPassword) {
 		if prompt == "" {
 			prompt = "password"
 		}
-		r.printf("%s asks: %s", who, prompt)
+		// Who asks on its own line, then the prompt with a short hint: one
+		// line held a path, a pid, the prompt and the hint (#361).
+		r.printf("%s asks:\n%s (typing is hidden; Enter alone cancels) ", who, prompt)
+		return
 	default:
 		r.printf("Password for sudo")
 	}
