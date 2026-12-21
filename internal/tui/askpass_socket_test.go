@@ -82,6 +82,7 @@ func newSockRig(t *testing.T, withSudo bool) *sockRig {
 		"case \"$1\" in -n) exit 0 ;; -A) ;; *) exit 90 ;; esac\n" +
 		"shift\nprompt=\nif [ \"$1\" = -p ]; then prompt=$2; shift 2; fi\n" +
 		"for tag; do :; done\n" +
+		"echo $$ > " + shQuote(r.dir) + "/pid.$tag\n" +
 		"\"$SUDO_ASKPASS\" \"$prompt\" > " + shQuote(r.dir) + "/answer.$tag\n" +
 		"st=$?\n" +
 		"echo $st > " + shQuote(r.dir) + "/status.$tag.tmp\n" +
@@ -536,17 +537,38 @@ func TestAskpassSocketIdleHungUp(t *testing.T) {
 	r.noLeaks()
 }
 
-// A request still open when the Driver closes is hung up on by Close.
-func TestAskpassSocketOpenAtCloseHungUp(t *testing.T) {
+// A request still open when the Driver closes ends with its sudo killed
+// before the hang-up (#355): a hang-up fails a real sudo's PAM
+// conversation, which costs a faillock row. So the shim's sudo never sees
+// its askpass end: it is gone without a status, and got nothing.
+func TestAskpassSocketOpenAtCloseKillsItsSudo(t *testing.T) {
 	r := newSockRig(t, true)
 	r.start()
 	r.await("the askpass prompt", func(ev engine.Event) bool {
 		_, ok := ev.(engine.NeedsPassword)
 		return ok
 	})
+	b, err := os.ReadFile(filepath.Join(r.dir, "pid.step"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
 	r.d.Close()
-	if answer, status := r.sudoResult("step"); answer != "" || status == 0 {
-		t.Fatalf("a request open at Close got %q (askpass exit %d), want a hang-up", answer, status)
+	deadline := time.Now().Add(sockWait)
+	for syscall.Kill(pid, 0) == nil {
+		if time.Now().After(deadline) {
+			t.Fatalf("the sudo (pid %d) asking at Close is still there", pid)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if st, err := os.ReadFile(filepath.Join(r.dir, "status.step")); err == nil {
+		t.Fatalf("the sudo asking at Close saw its askpass end (exit %s): it was hung up on, not killed", strings.TrimSpace(string(st)))
+	}
+	if a, _ := os.ReadFile(filepath.Join(r.dir, "answer.step")); len(a) != 0 {
+		t.Fatalf("the sudo asking at Close got %q", a)
 	}
 	r.noLeaks()
 }

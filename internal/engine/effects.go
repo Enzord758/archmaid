@@ -65,7 +65,11 @@ type StartStep struct {
 // Stop ends whatever the Effect with Seq started: a child gets SIGINT, then
 // SIGKILL after the grace; an in-process step's or discovery's ctx is
 // cancelled, with plain context.Canceled (an abort, see StartStep). Its late
-// Inputs are ignored. No Input.
+// Inputs are ignored. No Input. A Driver ends the child's sudo askpass
+// requests itself, before the child's SIGINT and before the HangUpAskpass
+// that follows (which then finds nothing): a sudo still at its password
+// prompt is killed, never hung up on, since a hang-up costs a pam_faillock
+// row (driver's stopAsk, #355).
 type Stop struct{ Seq uint64 }
 
 // RunHook calls Fn (a step's OnAccept, a result's Commit: the audit's
@@ -114,7 +118,10 @@ type AnswerAskpass struct {
 }
 
 // HangUpAskpass closes askpass request Req unanswered (Request.Cancel). No
-// Input.
+// Input. For sudo's request that costs a pam_faillock row (the helper's
+// empty answer fails sudo's PAM conversation): it is the user's Cancel's
+// and the third wrong password's accepted cost; a Stop does not pay it
+// (see Stop).
 type HangUpAskpass struct{ Req uint64 }
 
 func (Probe) isEffect()          {}

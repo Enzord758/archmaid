@@ -12,7 +12,8 @@ import "github.com/Enzord758/archmaid/internal/steps"
 //   - a running step is stopped (Stop: the Driver sends SIGINT and, after
 //     its grace, SIGKILL, or cancels an in-process step's ctx with plain
 //     context.Canceled, which the downloads delete logs as its own ABORT),
-//     its askpass request hung up on, its polkit wait resolved, and it ends
+//     its askpass request hung up on (the Driver has already killed a sudo
+//     still at its prompt on the Stop: see Stop), its polkit wait resolved, and it ends
 //     with Aborted. The engine writes no log entry for it, as the TUI.
 //
 // Steps still pending get no event: Finished counts them in NotRun. The

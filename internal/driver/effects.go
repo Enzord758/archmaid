@@ -52,6 +52,15 @@ func (d *Driver) effect(e engine.Effect) {
 		d.startStep(e)
 	case engine.Stop:
 		if c := d.children[e.Seq]; c != nil {
+			// A sudo of this step that waits at its password prompt is
+			// killed first, never hung up on (stopAsk, #355); then the
+			// sudo-first stop (#352).
+			d.stopping[e.Seq] = true
+			for id, a := range d.asks {
+				if s, ok := a.(sudoAsk); ok && s.seq == e.Seq {
+					d.stopAsk(id)
+				}
+			}
 			d.stopChild(c) // SIGINT (its sudos first), SIGKILL after the graces; its pump reaps it
 		}
 		d.release(e.Seq, nil) // plain context.Canceled: an abort
@@ -97,6 +106,42 @@ func (d *Driver) effect(e engine.Effect) {
 			a.cancel()
 			delete(d.asks, e.Req)
 		}
+	}
+}
+
+// stopAsk ends open request id because its step is being stopped. A
+// sudo request verified against the step's child is ended by
+// privilege.Request.StopSudo: that sudo is still inside pam_authenticate,
+// waiting for this request, so it is SIGKILLed and only then hung up on.
+// A hang-up alone (the Session's HangUpAskpass, which comes after the
+// Stop and then finds nothing) fails sudo's PAM conversation, and Arch's
+// system-auth counts that as a pam_faillock failure: before #352 yay's
+// SIGKILL to sudo mostly beat the hang-up, since #352 it never did (#354,
+// #355). The SIGINT the sudo-first stop sends does nothing there: sudo
+// blocks it while it authenticates.
+//
+// An answer su has accepted and that is going out wins over the stop
+// (privilege.ErrAnswered): that sudo has its password and may be running
+// pacman as root, so it is left to the sudo-first stop, never killed. An
+// answer still in su's check loses: it ends with ErrEnded, nothing
+// written. Anything else (an unverified request, polkit's agent, whose
+// cancel cost is decided in HANDOVER) is hung up on as before.
+func (d *Driver) stopAsk(id uint64) {
+	a := d.asks[id]
+	delete(d.asks, id)
+	s, ok := a.(sudoAsk)
+	if !ok || s.seq == 0 {
+		if a != nil {
+			a.cancel()
+		}
+		return
+	}
+	switch err := s.r.StopSudo(); {
+	case err == nil, errors.Is(err, privilege.ErrAnswered):
+	case errors.Is(err, privilege.ErrUnverified):
+		s.r.Cancel()
+	default:
+		d.report(fmt.Errorf("driver: a stopped step's sudo was waiting for its password: %w", err))
 	}
 }
 

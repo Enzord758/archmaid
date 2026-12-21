@@ -231,6 +231,7 @@ type Driver struct {
 	asks       map[uint64]asker                   // open askpass and agent requests
 	lastAsk    uint64
 	childPriv  map[uint64]bool         // running children whose step is NeedsPriv
+	stopping   map[uint64]bool         // children a Stop has reached, until reaped: their sudos' requests are stopped (stopAsk)
 	rootRan    bool                    // this run started a step that asks for root: its end drops the ticket
 	dropped    bool                    // this run's drop-ticket step started: the ticket is already gone
 	helpers    map[uint64]bool         // running helper steps (polkit)
@@ -319,6 +320,7 @@ func New(s *engine.Session, cfg Deps) *Driver {
 		prefetch:   map[string]Prefetch{},
 		asks:       map[uint64]asker{},
 		childPriv:  map[uint64]bool{},
+		stopping:   map[uint64]bool{},
 		helpers:    map[uint64]bool{},
 		askedBy:    map[sudoKey]bool{},
 	}
@@ -605,6 +607,7 @@ func (d *Driver) handle(m msg) bool {
 	case engine.StepExited:
 		delete(d.children, in.Seq) // reaped
 		delete(d.childPriv, in.Seq)
+		delete(d.stopping, in.Seq)
 		delete(d.helpers, in.Seq)
 		d.release(in.Seq, steps.ErrResultTaken)
 	case engine.Discovered:
@@ -643,7 +646,7 @@ func (d *Driver) release(seq uint64, cause error) {
 // saying why when it fails (ok false). from is who asked, when verified.
 func (d *Driver) verify(r *privilege.Request) (in engine.Input, from privilege.Requester, ok bool) {
 	d.lastAsk++
-	d.asks[d.lastAsk] = sudoAsk{r}
+	d.asks[d.lastAsk] = sudoAsk{r: r}
 	req := engine.AskpassRequest{Req: d.lastAsk, Prompt: r.Prompt}
 	c := d.children[d.lastChild]
 	if c == nil {
@@ -656,6 +659,7 @@ func (d *Driver) verify(r *privilege.Request) (in engine.Input, from privilege.R
 		return req, from, false
 	}
 	req.Requester = requesterOf(from)
+	d.asks[d.lastAsk] = sudoAsk{r: r, seq: d.lastChild}
 	return req, from, true
 }
 
@@ -760,9 +764,8 @@ func (d *Driver) teardown(asked bool) {
 	for name := range d.prefetch {
 		d.cancelPrefetch(name)
 	}
-	for id, a := range d.asks {
-		a.cancel()
-		delete(d.asks, id)
+	for id := range d.asks {
+		d.stopAsk(id) // every child is being stopped: a sudo asking is stopped first
 	}
 	d.keep.Wipe() // the run is over
 	d.setKeepAlive(false)

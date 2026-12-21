@@ -71,7 +71,12 @@ type asker interface {
 	cancel()
 }
 
-type sudoAsk struct{ r *privilege.Request }
+// sudoAsk is sudo's askpass request; seq is the step whose child it was
+// verified against (Request.Verify), 0 when it was not.
+type sudoAsk struct {
+	r   *privilege.Request
+	seq uint64
+}
 
 func (a sudoAsk) answer(_ context.Context, pw string, accepted func()) (string, error) {
 	return a.r.AnswerThen(pw, accepted)
@@ -121,6 +126,14 @@ func (d *Driver) readAgent() {
 func (d *Driver) askpassRequest(m msg) (engine.Input, bool) {
 	r := m.ask
 	in, from, ok := d.verify(r)
+	if ok && d.stopping[d.lastChild] {
+		// A sudo of a step that is being stopped asks only now (it was
+		// starting when the Stop came): stopped, not handed to the
+		// Session, which would hang up on it at the cost of a faillock
+		// row (stopAsk).
+		d.stopAsk(in.(engine.AskpassRequest).Req)
+		return nil, true
+	}
 	if !ok || m.noKeep {
 		return in, false
 	}
