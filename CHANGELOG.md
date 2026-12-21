@@ -59,7 +59,7 @@ If you have an old number, this is its new name:
 ### Fixed
 
 - A step without a log category wrote the kept-password warning into the old topgrade log; it now goes to the Cleanup log (b47b104).
-- **Stopping the update while pacman downloads no longer leaves `/var/lib/pacman/db.lck` behind** (#352). A stop used to reach yay, which killed its sudo at once; sudo then ended pacman with SIGTERM, which pacman can't clean up after. A stop now goes to sudo first, which hands the interrupt to pacman: it unlocks its database during the download, and finishes the package it is on during the install. The same fix makes the GUI's "Stop anyway" stop pacman instead of leaving it to run on. A stop can now take up to about 20 s while pacman winds down.
+- **Stopping the update while pacman downloads no longer leaves `/var/lib/pacman/db.lck` behind** (#352). A stop used to reach yay, which killed its sudo at once; sudo then ended pacman with SIGTERM, which pacman can't clean up after. A stop now goes to sudo first, which hands the interrupt to pacman: it unlocks its database during the download, and finishes the package it is on during the install. The same fix makes the GUI's "Stop anyway" stop pacman instead of leaving it to run on: there sudo also gets a hang-up a second after the interrupt, because without a terminal sudo hands signals to pacman alone, and pacman ignores the interrupt while its download helper runs (#358). The download helper itself, which runs as pacman's download user, finishes the file it is on before it notices and exits. A stop can now take up to about 20 s while pacman winds down.
 
 ### Security
 

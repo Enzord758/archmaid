@@ -354,7 +354,47 @@ comments and `git log`; this is the "read before you touch it" list.
   zero, the Driver's, = 3 × `KillGrace` = 15 s), does the child (or, detached, its group)
   get SIGINT, then SIGKILL after `KillGrace`. With no sudo in the tree
   (user-level steps, yay's AUR phase) the child gets SIGINT at once, as
-  before. So the wind-down is bounded at `SudoGrace` + `KillGrace`
+  before.
+  *The GUI needs a hang-up as well (#358; VM r356 failed 2 of 2 on
+  70fba24, the TUI and CLI passed 9 of 9).* sudo's relay differs by mode
+  (sudo 1.9.17p2): on a pty its monitor relays with
+  `killpg(cmnd_pid, sig)` to pacman's whole group (`exec_monitor.c`
+  `deliver_signal`); without one (every detached child: no controlling
+  terminal) it relays with `kill(cmnd_pid, sig)` to pacman's pid alone
+  (`exec_nopty.c` `signal_cb_nopty`). pacman 7.1 downloads in a forked
+  child (as `DownloadUser`, `alpm` by default) and **ignores SIGINT and
+  SIGQUIT in its own process while that child runs**
+  (`curl_download_internal_sandboxed`, libalpm `dload.c`; the VM saw
+  `SigIgn …1006`): it counts on the terminal's SIGINT killing the child
+  and re-raises the child's signal to itself afterwards. So on a pty the
+  relayed SIGINT kills the download child, pacman re-raises it, unlocks
+  and exits (~0.6 s); in the GUI it reached only pacman, which ignored
+  it, and `SudoGrace` later yay's SIGKILL orphaned pacman with the lock
+  (sudo's PAM session never closed). *Now:* a detached child's sudos
+  still there a quarter of `SudoGrace` (at most `hangUpAfter`, 1 s) after
+  their SIGINT also get SIGHUP (`awaitSudos`), which sudo relays the
+  same way; the rest of `SudoGrace` is waited as before. pacman installs
+  one handler for both (`soft_interrupt_handler`, `sighandler.c`):
+  outside a commit it unlocks and `_Exit(128+sig)`s, in the commit
+  `alpm_trans_interrupt` only marks the transaction interrupted (a
+  second signal, the SIGHUP after the SIGINT, finds `STATE_INTERRUPTED`
+  and does the same), so the hang-up is as safe as the SIGINT. Before
+  the exec, sudo's front end marks SIGHUP pending like SIGINT
+  (`sudo_handler`, `SA_RESTART`); in askpass mode `tgetpass` returns
+  `sudo_askpass` before it installs its own handlers, so a hang-up during
+  the askpass read restarts it and costs no faillock row. The TUI's and
+  CLI's sudos (not detached) never get the SIGHUP. **The download child
+  is left behind:** pacman's `_Exit` skips its wait and the removal of
+  its `download-XXXXXX` folder in the cache. The child runs as `alpm`
+  (or root without a `DownloadUser`), so archmaid can't signal it (the
+  group SIGKILL gets EPERM for it). It has no `PR_SET_PDEATHSIG`; it ends
+  by itself once the file it is on is done (or fails): its next write to
+  the callback pipe whose read end died with pacman (a completed event,
+  a log line, outside libcurl's SIGPIPE-ignoring calls) gets SIGPIPE.
+  Progress writes inside libcurl only get EPIPE, so a big file on a slow
+  mirror keeps it downloading until that file ends (read from the
+  source; the VM run that confirms the exit is #358's hand-in). Nothing
+  of it holds the lock, and the next pacman uses a folder of its own. So the wind-down is bounded at `SudoGrace` + `KillGrace`
   (+ `WaitDelay`), 22 s at most with the defaults. **Don't signal yay (or
   its group) before its sudo has ended**, and don't send its sudo
   anything but SIGINT/SIGHUP: SIGTERM kills pacman with the lock held.
@@ -369,6 +409,9 @@ comments and `git log`; this is the "read before you touch it" list.
   shim yay → sudo → pacman chain that does what the real ones do with
   these signals, in the TUI/CLI mode and the GUI's; it fails on 16678c0),
   `TestStopInterruptsSudoBeforeTheChild`, `TestStopSudoGraceIsABound`,
+  `TestStopHangsUpADetachedSudo` (#358; the driver test's
+  `PACMAN_SANDBOX` cases model the download child and the monitor's
+  `killpg`, its GUI case fails on 2d33fb4),
   `TestStopChildThatIsSudo`, `TestSudosInFindsTheTopmost`,
   `TestKillGroupCutsTheSudoWait` (proc). What
   only the VM can confirm (real sudo's relay, the monitor) is in #352's
@@ -1972,7 +2015,8 @@ gone with topgrade, #324).
   them (`sysupgrade_check`). A new major of either should get a VM live run.
 - **"Stop and Quit" during a pacman transaction (live run item 6).** The step's
   process group gets SIGINT, then SIGKILL (since #352 its sudo gets the
-  SIGINT first, see "A stop reaches pacman through sudo"); paru, pacman, sudo and the GUI end
+  SIGINT first, in the GUI a SIGHUP a second later (#358), see "A stop
+  reaches pacman through sudo"); paru, pacman, sudo and the GUI end
   within 4 s, but a root-owned child of a pacman hook (parent 1) keeps running:
   the user cannot signal root, and sudo forwards signals to its direct child
   only. 1.0.3 had the same with topgrade (same Driver and `sudo` child). Left
