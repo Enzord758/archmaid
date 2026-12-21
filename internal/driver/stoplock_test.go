@@ -21,17 +21,26 @@ import (
 //   - yay 13 starts sudo with exec.CommandContext on a context SIGINT
 //     cancels (signal.NotifyContext): a SIGINT to yay SIGKILLs sudo at
 //     once. When sudo fails, yay fails.
-//   - sudo relays a SIGINT another process sends it to the command. With
-//     a terminal (pty mode: the TUI's and the CLI's) its root monitor
-//     process runs the command; when sudo itself dies, the monitor sends
-//     the command SIGHUP and SIGTERM at once and SIGKILL 2 s later
-//     (terminate_command). Without one (nopty: the GUI's detached
-//     children) the command is just orphaned. The command runs as root,
+//   - sudo relays a SIGINT or SIGHUP another process sends it to the
+//     command. With a terminal (pty mode: the TUI's and the CLI's) its
+//     root monitor process runs the command and relays to the command's
+//     whole process group (killpg, exec_monitor.c deliver_signal); when
+//     sudo itself dies, the monitor sends the command SIGHUP and SIGTERM
+//     at once and SIGKILL 2 s later (terminate_command). Without one
+//     (nopty: the GUI's detached children) sudo relays to the command's
+//     pid alone (kill, exec_nopty.c), and when sudo dies the command is
+//     just orphaned. The command runs as root,
 //     out of reach of a signal to archmaid's or the step's process group:
 //     the shim's pacman is in a session of its own (setsid) for that.
-//   - pacman 7 traps SIGINT and SIGHUP: during a download it unlocks the
-//     database and exits. SIGTERM it does not trap: it dies with the lock
-//     left behind, as it does with SIGKILL.
+//   - pacman 7 traps SIGINT and SIGHUP (one handler): during a download
+//     it unlocks the database and exits. SIGTERM it does not trap: it
+//     dies with the lock left behind, as it does with SIGKILL. With
+//     PACMAN_SANDBOX=1 it downloads as pacman 7.1 does with a DownloadUser
+//     (libalpm dload.c): in a forked child, while pacman itself ignores
+//     SIGINT and SIGQUIT (VM r356: SigIgn ...1006); a child killed by a
+//     signal has pacman re-raise it to itself. The shim's child ends when
+//     pacman is gone (the real one only once the file it is on is done:
+//     its next callback write gets SIGPIPE).
 //
 // RELAY_DELAY makes the shim's sudo slow to relay, so yay's SIGKILL wins
 // the race when both get the SIGINT at once (the GUI's group SIGINT
@@ -60,7 +69,16 @@ dir=$(dirname "$0")
 echo $$ >>"$dir/pids"
 env --default-signal=INT setsid "$@" &
 cmd=$!
-trap 'sleep ${RELAY_DELAY:-0}; kill -INT $cmd 2>/dev/null' INT
+relay() {
+	sleep ${RELAY_DELAY:-0}
+	if [ "$SUDO_MODE" = pty ]; then
+		kill -$1 -- -$cmd 2>/dev/null # the monitor's killpg
+	else
+		kill -$1 $cmd 2>/dev/null
+	fi
+}
+trap 'relay INT' INT
+trap 'relay HUP' HUP
 if [ "$SUDO_MODE" = pty ]; then
 	sudo=$$
 	(
@@ -93,6 +111,17 @@ fi
 trap 'echo "Interrupt signal received"; rm -f "$dir/db.lck"; exit 130' INT
 trap 'echo "Hangup signal received"; rm -f "$dir/db.lck"; exit 129' HUP
 echo "pacman locked"
+if [ "$PACMAN_SANDBOX" = 1 ]; then
+	trap '' INT QUIT
+	env --default-signal=INT bash -c 'echo $$ >>"$1/pids"; while kill -0 $PPID 2>/dev/null; do sleep 0.02; done' _ "$dir" &
+	dl=$!
+	wait $dl
+	rc=$?
+	trap 'echo "Interrupt signal received"; rm -f "$dir/db.lck"; exit 130' INT
+	if [ $rc -gt 128 ]; then
+		kill -$((rc - 128)) $$
+	fi
+fi
 while :; do sleep 0.02; done
 `
 
@@ -129,20 +158,28 @@ func stopChain(t *testing.T) string {
 // pty of its own) and in the GUI's (Detach: sudo without one). Before
 // #352 the Driver's SIGINT went to yay, whose SIGKILL to sudo had the
 // monitor SIGTERM pacman (pty) or left it running unsignalled (nopty):
-// the lock stayed either way.
+// the lock stayed either way. With the download in pacman 7.1's sandbox
+// child (pacman ignores SIGINT meanwhile) the GUI's sudo, which relays to
+// pacman's pid alone, must also get SIGHUP (#358): before that, its SIGINT
+// did nothing, and SudoGrace later yay's SIGKILL orphaned pacman with the
+// lock held (VM r356; the case fails on 2d33fb4).
 func TestStopDuringDownloadUnlocksPacman(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		detach bool
 		mode   string
 		delay  string
+		box    string
 	}{
-		{"tui and cli: sudo on a pty", false, "pty", "0"},
-		{"gui: detached, sudo without a pty", true, "nopty", "0.3"},
+		{"tui and cli: sudo on a pty", false, "pty", "0", "0"},
+		{"gui: detached, sudo without a pty", true, "nopty", "0.3", "0"},
+		{"tui and cli: sandboxed download", false, "pty", "0", "1"},
+		{"gui: sandboxed download, pacman ignores SIGINT", true, "nopty", "0", "1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("SUDO_MODE", tc.mode)
 			t.Setenv("RELAY_DELAY", tc.delay)
+			t.Setenv("PACMAN_SANDBOX", tc.box)
 			dir := stopChain(t)
 			update := steps.Step{ID: "update", Title: "Updating system", LogLabel: "Update",
 				Argv: []string{filepath.Join(dir, "yay")}, NeedsPriv: true, AlwaysLog: true}

@@ -151,6 +151,72 @@ while :; do sleep 0.02; done
 	}
 }
 
+// TestStopHangsUpADetachedSudo (#358): a detached child's (the GUI's) sudo
+// that is still there after its SIGINT gets SIGHUP, and only then is the
+// child stopped. Without a pty sudo relays to pacman's pid alone, and
+// pacman ignores SIGINT while its sandboxed download child runs; its
+// SIGHUP handler (the SIGINT one) unlocks and exits. A sudo on a pty (the
+// TUI's and CLI's, not detached) never gets the SIGHUP: there the
+// monitor's relay reaches pacman's whole group, and the SIGINT is enough.
+func TestStopHangsUpADetachedSudo(t *testing.T) {
+	const sudoGrace = 2 * time.Second
+	for _, tc := range []struct {
+		name   string
+		detach bool
+		want   []string
+	}{
+		{"detached", true, []string{"int", "hup", "child"}},
+		{"not detached", false, []string{"int", "child"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			order := filepath.Join(dir, "order")
+			sudo := sudoShim(t, `echo $$ >`+dir+`/sudo.pid
+trap 'echo int >>`+order+`' INT
+trap 'echo hup >>`+order+`; exit 129' HUP
+echo ready
+while :; do sleep 0.02; done
+`)
+			killPidFile(t, filepath.Join(dir, "sudo.pid"))
+			script := `env --default-signal=INT ` + sudo + ` -n &
+trap 'echo child >>` + order + `; exit 130' INT
+while :; do sleep 0.02; done
+`
+			ch := make(chan Msg, 8)
+			c := New(Options{Detach: tc.detach, KillGrace: 10 * time.Second, SudoGrace: sudoGrace, WaitDelay: 100 * time.Millisecond}).
+				Start(bash(script), ch, nil)
+			if c == nil {
+				t.Fatal("did not start")
+			}
+			if msg := <-ch; msg.Line != "ready" {
+				t.Fatalf("got %#v, want the sudo's ready line", msg)
+			}
+			began := time.Now()
+			c.Stop()
+			drain(t, ch)
+			took := time.Since(began)
+			select {
+			case <-c.GroupStopped():
+			case <-time.After(15 * time.Second):
+				t.Fatal("GroupStopped still open 15 s after the stop")
+			}
+			if got := readOrder(t, order); !slices.Equal(got, tc.want) {
+				t.Fatalf("order %q, want %q", got, tc.want)
+			}
+			// Detached, the hang-up comes a quarter of SudoGrace (at most
+			// hangUpAfter) after the SIGINT, and the child's SIGINT as soon
+			// as the sudo has gone; on a pty the sudo holds it SudoGrace.
+			lo, hi := sudoGrace, sudoGrace+5*time.Second
+			if tc.detach {
+				lo, hi = sudoGrace/4, sudoGrace-100*time.Millisecond
+			}
+			if took < lo || took > hi {
+				t.Fatalf("child stopped after %v, want between %v and %v", took, lo, hi)
+			}
+		})
+	}
+}
+
 // TestStopChildThatIsSudo: a step whose child is sudo itself (archmaid's
 // own `sudo -A …` steps) gets one SIGINT, and is SIGKILLed if it outlives
 // SudoGrace and KillGrace.
@@ -235,7 +301,7 @@ while :; do sleep 0.02; done
 func TestKillGroupCutsTheSudoWait(t *testing.T) {
 	dir := t.TempDir()
 	sudo := sudoShim(t, `echo $$ >`+dir+`/sudo.pid
-trap '' INT
+trap '' INT HUP
 echo ready
 while :; do sleep 0.02; done
 `)

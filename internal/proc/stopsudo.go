@@ -26,7 +26,9 @@ package proc
 // the commit. So Stop first sends SIGINT to every sudo in the child's tree
 // and leaves the child alone until those sudos are gone (or SudoGrace has
 // passed): yay then sees its sudo fail and ends by itself, and its own
-// SIGINT, sent after, has no sudo left to kill.
+// SIGINT, sent after, has no sudo left to kill. In the GUI, where sudo
+// relays to pacman's pid alone and pacman ignores SIGINT during its
+// download, the sudo also gets SIGHUP a second later (awaitSudos, #358).
 
 import (
 	"errors"
@@ -96,7 +98,7 @@ func sudosIn(root int, rootStart uint64) []sudoProc {
 
 // interruptSudos sends SIGINT to the topmost sudos in root's tree (root
 // started at rootStart, see sudosIn) and returns a pidfd for each one it
-// reached, to wait on (awaitExit closes them). It signals through a pidfd
+// reached, to wait on (awaitSudos closes them). It signals through a pidfd
 // that it checked still names the process the scan saw (same start time),
 // so a pid reused in between is never signalled. A sudo it may not signal
 // (EPERM) is left out.
@@ -153,30 +155,87 @@ func KillStarted(pid int, start uint64) error {
 }
 
 // awaitExit waits until every process behind fds (pidfds) has exited, at
-// most grace, or until cut is closed (nil never is). It closes the fds.
-func awaitExit(fds []int, grace time.Duration, cut <-chan struct{}) {
-	defer func() {
-		for _, fd := range fds {
-			unix.Close(fd)
-		}
-	}()
+// most grace, or until cut is closed (nil never is), and reports whether
+// they all have. The caller closes the fds (closeFds).
+func awaitExit(fds []int, grace time.Duration, cut <-chan struct{}) bool {
 	t := time.NewTimer(grace)
 	defer t.Stop()
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	for {
 		if allExited(fds) {
-			return
+			return true
 		}
 		select {
 		case <-t.C:
-			return
+			return false
 		case <-cut:
-			return
+			return false
 		case <-tick.C:
 		}
 	}
 }
+
+// closeFds closes the pidfds interruptSudos returned.
+func closeFds(fds []int) {
+	for _, fd := range fds {
+		unix.Close(fd)
+	}
+}
+
+// hangUpSudos sends SIGHUP to the sudos behind fds that have not exited
+// yet (a pidfd never names another process; one that has exited just
+// returns ESRCH). See awaitSudos for why.
+func hangUpSudos(fds []int) {
+	for _, fd := range fds {
+		_ = unix.PidfdSendSignal(fd, unix.SIGHUP, nil, 0)
+	}
+}
+
+// awaitSudos waits for the sudos interruptSudos reached (fds) to end, at
+// most grace, or until cut is closed, and closes the fds.
+//
+// A detached child's sudo (the GUI's; detached = true) also gets SIGHUP
+// if it is still there hangUp after its SIGINT (#358). Without a terminal
+// sudo runs its command without a pty and relays a signal with
+// kill(cmnd_pid) to pacman's pid alone (sudo 1.9.17p2 exec_nopty.c
+// signal_cb_nopty); with one, its monitor relays it with killpg to
+// pacman's whole process group (exec_monitor.c deliver_signal). pacman
+// 7.1 ignores SIGINT and SIGQUIT in its own process while its sandboxed
+// download child runs (libalpm dload.c curl_download_internal_sandboxed),
+// and relies on the child dying of the terminal's SIGINT and re-raises
+// that signal to itself afterwards. So in the GUI the SIGINT never reached
+// anything that acts on it during the download (VM r356: 2 stops of 2
+// left the lock). pacman's SIGHUP handler is the SIGINT one
+// (soft_interrupt_handler; sighandler.c installs it for both): outside a
+// commit it unlocks and exits, in the commit it only marks the
+// transaction interrupted, again on a second signal
+// (alpm_trans_interrupt accepts STATE_INTERRUPTED), and pacman finishes
+// the package it is on. sudo relays SIGHUP like SIGINT. The TUI's and
+// CLI's sudos (on a pty) get SIGINT alone, as before.
+func awaitSudos(fds []int, grace time.Duration, cut <-chan struct{}, detached bool) {
+	defer closeFds(fds)
+	if detached {
+		first := min(hangUpAfter, grace/4)
+		if awaitExit(fds, first, cut) {
+			return
+		}
+		select {
+		case <-cut:
+			return
+		default:
+		}
+		hangUpSudos(fds)
+		grace -= first
+	}
+	awaitExit(fds, grace, cut)
+}
+
+// hangUpAfter is how long a detached child's sudos get to end on their
+// SIGINT before they get SIGHUP (awaitSudos); at most a quarter of the
+// SudoGrace. A pacman that exits on SIGINT does so in well under a second
+// (VM r356: about 0.6 s on a pty).
+const hangUpAfter = time.Second
 
 // allExited reports whether every pidfd in fds is readable: its process
 // has exited (a zombie counts).

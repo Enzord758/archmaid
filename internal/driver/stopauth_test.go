@@ -52,10 +52,10 @@ func authChain(t *testing.T) string {
 	t.Helper()
 	dir := stopChain(t)
 	sudo := strings.Replace(stopChainSudo, "env --default-signal=INT setsid", authSudoPrelude+"env --default-signal=INT setsid", 1)
-	relay := "trap 'sleep ${RELAY_DELAY:-0}; kill -INT $cmd 2>/dev/null' INT\n"
+	relay := "trap 'relay INT' INT\n"
 	sudo = strings.Replace(sudo, relay,
-		"trap 'echo relayed >>\"$dir/sudo.log\"; kill -INT $cmd 2>/dev/null' INT\n"+
-			"[ -n \"$pending\" ] && { echo relayed >>\"$dir/sudo.log\"; kill -INT $cmd; }\n", 1)
+		"trap 'echo relayed >>\"$dir/sudo.log\"; relay INT' INT\n"+
+			"[ -n \"$pending\" ] && { echo relayed >>\"$dir/sudo.log\"; relay INT; }\n", 1)
 	if !strings.Contains(sudo, authSudoPrelude) || !strings.Contains(sudo, "relayed") {
 		t.Fatal("authChain: stopChainSudo changed; update the shim")
 	}

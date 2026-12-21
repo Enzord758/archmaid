@@ -462,8 +462,11 @@ func (r Runner) Start(spec Spec, ch chan<- Msg, quit <-chan struct{}) *Child {
 // pacman under) gets the SIGINT first, and the child only once those sudos
 // are gone, or SudoGrace later: sudo relays the SIGINT to pacman, which
 // unlocks its database, while a SIGINT to yay would have SIGKILLed sudo
-// and left the lock behind (stopsudo.go, #352). With no sudo in the tree
-// the child gets its SIGINT at once.
+// and left the lock behind (stopsudo.go, #352). A detached child's sudos
+// that are still there a second later also get SIGHUP: without a pty sudo
+// relays to pacman's pid alone, which ignores SIGINT during its download
+// (awaitSudos, #358). With no sudo in the tree the child gets its SIGINT
+// at once.
 //
 // A detached child (Options.Detach) is stopped with its whole process
 // group, as a terminal's ctrl+c stops its foreground job: SIGINT to the
@@ -488,7 +491,7 @@ func (c *Child) Stop() {
 				defer close(c.groupGone)
 			}
 			if len(sudos) > 0 {
-				awaitExit(sudos, c.sudoGrace, c.killed)
+				awaitSudos(sudos, c.sudoGrace, c.killed, c.group)
 				c.interrupt()
 			}
 			if c.group {
