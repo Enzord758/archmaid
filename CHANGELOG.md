@@ -35,7 +35,7 @@ If you have an old number, this is its new name:
 | 0.8.0-beta | 2.7.1 |
 | 0.8.1-beta | 2.8.0 |
 
-## [1.4.0] - UNRELEASED
+## [1.4.0] - 2026-12-21
 
 **archmaid works from the command line: every menu action has its own flag and runs line by line in the terminal, with no TUI.**
 
