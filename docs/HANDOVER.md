@@ -387,14 +387,17 @@ comments and `git log`; this is the "read before you touch it" list.
   is left behind:** pacman's `_Exit` skips its wait and the removal of
   its `download-XXXXXX` folder in the cache. The child runs as `alpm`
   (or root without a `DownloadUser`), so archmaid can't signal it (the
-  group SIGKILL gets EPERM for it). It has no `PR_SET_PDEATHSIG`; it ends
-  by itself once the file it is on is done (or fails): its next write to
-  the callback pipe whose read end died with pacman (a completed event,
-  a log line, outside libcurl's SIGPIPE-ignoring calls) gets SIGPIPE.
-  Progress writes inside libcurl only get EPIPE, so a big file on a slow
-  mirror keeps it downloading until that file ends (read from the
-  source; the VM run that confirms the exit is #358's hand-in). Nothing
-  of it holds the lock, and the next pacman uses a folder of its own. So the wind-down is bounded at `SudoGrace` + `KillGrace`
+  group SIGKILL gets EPERM for it). It has no `PR_SET_PDEATHSIG`. The
+  source read in #358 expected it to die of SIGPIPE after the file it is
+  on; **the VM (#360) showed otherwise:** it is one curl-multi process
+  for the whole batch and kept downloading every parallel file (10
+  connections, 32 `download-*` folders, still running after 10 min),
+  and each GUI stop leaves another one. Nothing of it holds the lock
+  (`pacman -Sy` works, no `db.lck`), and the next pacman uses folders of
+  its own, but it keeps downloading as `alpm` until the batch ends and
+  leaves its `download-*` folders in the cache. Known limitation of
+  1.4.0, GUI only (the TUI's and CLI's pty relay reaches the child's
+  group); an open item. So the wind-down is bounded at `SudoGrace` + `KillGrace`
   (+ `WaitDelay`), 22 s at most with the defaults. **Don't signal yay (or
   its group) before its sudo has ended**, and don't send its sudo
   anything but SIGINT/SIGHUP: SIGTERM kills pacman with the lock held.

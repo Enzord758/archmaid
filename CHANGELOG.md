@@ -70,6 +70,11 @@ If you have an old number, this is its new name:
 - **Stopping while sudo's password prompt is open no longer counts as a failed login** (#355). The stop used to hang up on sudo's prompt, which pam_faillock counts as a failed attempt (three lock the account); since #352 every such stop cost one. Now sudo is ended before the prompt is hung up on, so nothing is counted; once sudo has its password, a stop still goes through sudo to pacman. Cancelling the prompt yourself still counts, as before. In the GUI, a stop while the kept password is still being checked for sudo ends that sudo too, instead of handing it the password after the stop (#357). `TestStopAtSudoPromptCostsNoFaillockRow`, `TestStopDuringKeptSuCheckKillsTheSudo`.
 - The terminal front ends' privilege wiring (askpass, the sudo wrapper, the terminal hold, the ticket drop) moved into one package shared by the TUI and the CLI, with a security review (#346, #348).
 
+### Known limitations
+
+- **After the GUI's "Stop anyway" during a download, pacman's download helper runs on.** pacman itself unlocks and exits, but its download helper (it runs as the `alpm` user, which archmaid can't signal) keeps fetching the rest of the batch in the background and leaves its `download-*` folders in the package cache. It holds no lock: the next update works. The command line and the TUI don't have this.
+- **Cancel (or Ctrl+C) at sudo's password prompt still costs one faillock failure**, as before. Stopping the run while that prompt is open no longer does (#355).
+
 ## [1.3.0] - 2026-12-18
 
 **Each run keeps its own log, archmaid warns before you stop pacman, and the Lensfun lens database is kept up to date.**
