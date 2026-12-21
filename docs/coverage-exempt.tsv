@@ -84,7 +84,7 @@ internal/privilege/askpass.go	133-136	Listen	3	keep-exempt	yes	WriteFile of the 
 internal/privilege/askpass.go	229-230	Server.peerOf	1	keep-exempt	yes	SyscallConn/Control/SO_PEERCRED on an accepted unix conn don't fail
 internal/privilege/askpass.go	236-237	Server.peerOf	1	keep-exempt	yes	SyscallConn/Control/SO_PEERCRED on an accepted unix conn don't fail
 internal/privilege/askpass.go	239-240	Server.peerOf	1	keep-exempt	yes	SyscallConn/Control/SO_PEERCRED on an accepted unix conn don't fail
-internal/privilege/askpass.go	546-547	verifyPeer	1	keep-exempt	yes	os.Executable fails only without /proc
+internal/privilege/askpass.go	645-646	verifyPeer	1	keep-exempt	yes	os.Executable fails only without /proc
 internal/privilege/kept.go	150-151	KeptPassword.wipeLocked	1	keep-exempt	yes	the wipe check can't see non-zero bytes after the wipe
 internal/privilege/privtest/privtest.go	18-18	testOnly	1	keep-exempt	yes	panics outside a test binary
 internal/privilege/sudowrap.go	122-123	writeSudoWrapper	1	keep-exempt	yes	write/close of the wrapper into the 0700 dir just created can't fail short of ENOSPC/EIO

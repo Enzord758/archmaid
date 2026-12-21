@@ -200,8 +200,14 @@ func (r *Request) AnswerBytes(ctx context.Context, pw []byte) (detail string, er
 	if bytes.ContainsAny(pw, "\r\n") {
 		return "", ErrLineBreak
 	}
+	if r.state.Load() != reqOpen {
+		return "", ErrEnded
+	}
 	if detail, err := CheckPasswordBytes(ctx, pw); err != nil {
 		return detail, err
+	}
+	if !r.claim() {
+		return "", ErrEnded // stopped or hung up on while su checked
 	}
 	line := make([]byte, len(pw)+1)
 	copy(line, pw)

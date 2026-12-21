@@ -257,9 +257,11 @@ type Peer struct {
 }
 
 // Request is one client's request for the password. Exactly one of Answer
-// (once it succeeds) or Cancel ends it. It never holds the password. Only a
-// Server makes one (outside tests): its Peer is what the kernel said about
-// the connection, never a caller's claim.
+// (once su has accepted the password), Cancel or StopSudo ends it: they
+// agree through one state, so an answer in flight and a stop never both
+// act (StopSudo). It never holds the password. Only a Server makes one
+// (outside tests): its Peer is what the kernel said about the connection,
+// never a caller's claim.
 type Request struct {
 	// Prompt is sudo's prompt as the client sent it, line ending trimmed.
 	// Untrusted: whoever runs sudo sets it with -p.
@@ -269,6 +271,13 @@ type Request struct {
 	conn net.Conn
 	// verified is set by a Verify that passed; Answer requires it.
 	verified atomic.Bool
+	// sudo is the sudo that asked, as the Verify that passed found it:
+	// what StopSudo kills.
+	sudo atomic.Pointer[Peer]
+	// state: reqOpen until an answer su accepted claims it (reqAnswering,
+	// then reqAnswered once written) or Cancel or StopSudo ends it
+	// (reqEnded). Only one claim from reqOpen wins.
+	state atomic.Int32
 	// beforeSend, for tests, runs after the relay acknowledged the
 	// handshake and before the password is written.
 	beforeSend func()
@@ -277,6 +286,23 @@ type Request struct {
 // newRequest wraps a connection that carries one request, as a Server
 // delivers it. Unexported: pairing a connection with a peer is the Server's
 // job (SO_PEERCRED), not a caller's.
+// The states of a Request (Request.state).
+const (
+	reqOpen      int32 = iota // unanswered: its sudo is inside pam_authenticate, waiting
+	reqAnswering              // su accepted an answer, which is being written
+	reqAnswered               // the answer is written: sudo has its password
+	reqEnded                  // hung up on (Cancel) or its sudo stopped (StopSudo)
+)
+
+// ErrEnded: an answer came too late, the request was already hung up on
+// or its sudo stopped; nothing was written.
+var ErrEnded = errors.New("askpass: the request has ended (hung up on, or its sudo stopped)")
+
+// ErrAnswered: StopSudo found an answer already going out, or out: that
+// sudo has its password (it may be running its command as root), so it is
+// left alone.
+var ErrAnswered = errors.New("askpass: the request is answered; its sudo is left alone")
+
 func newRequest(conn net.Conn, prompt string, peer Peer) *Request {
 	return &Request{Prompt: prompt, Peer: peer, conn: conn}
 }
@@ -303,6 +329,8 @@ func (r *Request) Verify(stepPid int, stepStart uint64) (Requester, error) {
 	if err != nil {
 		return Requester{}, err
 	}
+	sudo := from.Sudo
+	r.sudo.Store(&sudo)
 	r.verified.Store(true)
 	return from, nil
 }
@@ -333,8 +361,14 @@ func (r *Request) AnswerThen(pw string, accepted func()) (detail string, err err
 	if strings.ContainsAny(pw, "\r\n") {
 		return "", ErrLineBreak
 	}
+	if r.state.Load() != reqOpen {
+		return "", ErrEnded // no su for a request that is over
+	}
 	if detail, err := CheckPassword(context.Background(), pw); err != nil {
 		return detail, err
+	}
+	if !r.claim() {
+		return "", ErrEnded // stopped or hung up on while su checked
 	}
 	if accepted != nil {
 		accepted()
@@ -348,6 +382,12 @@ func (r *Request) AnswerThen(pw string, accepted func()) (detail string, err err
 	clear(line)
 	return "", nil
 }
+
+// claim takes an open request for an answer su has accepted, before
+// anything is written: false when Cancel or StopSudo ended it first.
+// Once it has won, neither of them touches the request: the answer goes
+// out whole (deliver then hangs up itself).
+func (r *Request) claim() bool { return r.state.CompareAndSwap(reqOpen, reqAnswering) }
 
 // The handshake before a password goes to the askpass relay (RunClient):
 // the server says the request is verified; the relay, which had to stay
@@ -367,6 +407,7 @@ const handshakeTimeout = 5 * time.Second
 // newline) to the relay, then hangs up. Without the acknowledgement
 // nothing is written.
 func (r *Request) deliver(line []byte) {
+	defer r.state.Store(reqAnswered)
 	defer r.conn.Close()
 	if _, err := io.WriteString(r.conn, verifiedLine); err != nil {
 		return
@@ -416,9 +457,64 @@ func ReadAnswer(conn io.ReadWriter, harden func() error) (string, error) {
 // tests of RunClient don't turn their own test binary non-dumpable.
 var hardenRelay = func() error { return unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0) }
 
-// Cancel hangs up without answering; sudo counts that as a failed attempt
-// (the helper exits 1), but no PAM failure is burnt.
-func (r *Request) Cancel() { r.conn.Close() }
+// Cancel hangs up without answering: the helper exits with nothing, so
+// sudo's PAM conversation fails, pam_unix fails, and Arch's system-auth
+// counts one pam_faillock failure (#354; StopSudo ends a request without
+// it). An answer that su has accepted and that is being written is not cut
+// off: it goes out whole (the answer won), and deliver hangs up after it.
+func (r *Request) Cancel() {
+	if r.state.CompareAndSwap(reqOpen, reqEnded) || r.state.Load() != reqAnswering {
+		r.conn.Close()
+	}
+}
+
+// StopSudo ends an unanswered request without a failed PAM conversation,
+// for a step that is being stopped (#355). The sudo that asked is still
+// inside pam_authenticate, blocked reading this request's helper: nothing
+// runs as root under it yet, it holds no lock, and its time stamp record
+// is still disabled (sudo enables it only after a good password). A
+// hang-up would fail its conversation and cost a pam_faillock row
+// (Cancel); a SIGINT does nothing there (sudo blocks it during auth, and
+// in askpass mode only marks it pending). So StopSudo SIGKILLs that sudo
+// first (the pid and start time Verify found, through a pidfd: the user
+// may signal it, its real uid is the user's during auth), and only then
+// hangs up. A SIGKILLed process runs none of its own code again, so it
+// never sees the hang-up, and pam_faillock never counts anything.
+//
+// It acts only on an open, verified request, and it claims the request in
+// the same state an answer claims it in (claim): an answer su has
+// accepted and that is going out, or out, wins, and StopSudo returns
+// ErrAnswered with nothing done; that sudo has its password and must be
+// stopped the sudo-first way (proc.Child.Stop), never killed. A StopSudo
+// that wins makes an answer still in su's check end with ErrEnded,
+// nothing written.
+//
+// A request Verify has not passed gets ErrUnverified and nothing is done
+// (its peer is not known to be our step's sudo: Cancel it). One already
+// ended returns nil. When the kill fails, the request is hung up on all
+// the same (the error says so): the step is being stopped, and a sudo left
+// waiting would hold it up.
+func (r *Request) StopSudo() error {
+	s := r.sudo.Load()
+	if !r.verified.Load() || s == nil {
+		return ErrUnverified
+	}
+	if !r.state.CompareAndSwap(reqOpen, reqEnded) {
+		if r.state.Load() == reqEnded {
+			return nil
+		}
+		return ErrAnswered
+	}
+	defer r.conn.Close() // after the kill: the killed sudo never reads the hang-up
+	kill := sys.kill
+	if kill == nil {
+		kill = proc.KillStarted
+	}
+	if err := kill(s.Pid, s.Start); err != nil {
+		return fmt.Errorf("askpass: could not stop sudo (pid %d), hung up on it instead: %w", s.Pid, err)
+	}
+	return nil
+}
 
 // RunClient is the SUDO_ASKPASS helper (archmaid --askpass <sock> [prompt]):
 // it sends prompt to the UI over sock and prints the answer, newline
@@ -459,6 +555,9 @@ type system struct {
 	exe string
 	// readProc looks a process up; nil means proc.Read.
 	readProc func(pid int) (proc.Info, error)
+	// kill SIGKILLs a process if it still started at start (StopSudo);
+	// nil means proc.KillStarted. Only this package's tests set it.
+	kill func(pid int, start uint64) error
 }
 
 // sys is the system Verify and Listen use: the real one, outside tests.

@@ -29,6 +29,7 @@ package proc
 // SIGINT, sent after, has no sudo left to kill.
 
 import (
+	"errors"
 	"os"
 	"strconv"
 	"time"
@@ -119,6 +120,36 @@ func interruptSudos(root int, rootStart uint64) []int {
 		fds = append(fds, fd)
 	}
 	return fds
+}
+
+// ErrNotThatProcess: the pid no longer names the process KillStarted was
+// asked to kill (it has exited and its pid may be another process's).
+var ErrNotThatProcess = errors.New("proc: the pid names another process now")
+
+// KillStarted SIGKILLs pid through a pidfd, but only while pid is still
+// the process that started at start (Info.Start): a pid reused since is
+// never signalled. A zombie of that process takes the signal harmlessly.
+// The kernel queues the SIGKILL before this returns, so from then on the
+// process runs none of its own code again: whatever it was blocked in
+// (sudo reading its askpass helper inside pam_authenticate) never
+// returns to it. The askpass Request's StopSudo uses it (#355).
+func KillStarted(pid int, start uint64) error {
+	if pid <= 0 || start == 0 {
+		return ErrNotThatProcess
+	}
+	fd, err := unix.PidfdOpen(pid, 0)
+	if err != nil {
+		if errors.Is(err, unix.ESRCH) {
+			return ErrNotThatProcess
+		}
+		return err
+	}
+	defer unix.Close(fd)
+	now, err := readStat("/proc/"+strconv.Itoa(pid), pid)
+	if err != nil || now.Start != start {
+		return ErrNotThatProcess // the pidfd names whatever has the pid now
+	}
+	return unix.PidfdSendSignal(fd, unix.SIGKILL, nil, 0)
 }
 
 // awaitExit waits until every process behind fds (pidfds) has exited, at
