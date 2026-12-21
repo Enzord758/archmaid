@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,7 +29,9 @@ import (
 //   - its askpass helper exiting with nothing (archmaid hung up on the
 //     request) is a failed PAM conversation: pam_unix fails and Arch's
 //     system-auth runs `pam_faillock authfail`, one row. The shim writes
-//     that row into its dir's `faillock`;
+//     that row into its dir's `faillock`, before its message (PAM counts
+//     it before sudo prints a word: a sudo whose output pipe is gone, the
+//     step's child reaped, still costs the row);
 //   - SIGKILLed while it waits, it writes nothing.
 //
 // The test is the askpass relay: what the Driver writes to the request
@@ -39,8 +42,8 @@ pending=
 trap 'pending=1' INT
 while [ ! -e "$dir/answer" ]; do sleep 0.02; done
 if [ ! -s "$dir/answer" ]; then
-	echo "sudo: a password is required"
 	echo row >>"$dir/faillock"
+	echo "sudo: a password is required"
 	exit 1
 fi
 echo "$$ authenticated" >>"$dir/sudo.log"
@@ -71,8 +74,13 @@ func authChain(t *testing.T) string {
 // pid.
 func authRig(t *testing.T, detach bool, deps Deps) (*rig, string, chan *privilege.Request, int) {
 	t.Helper()
+	return authRigOn(t, detach, deps, authChain(t))
+}
+
+// authRigOn is authRig on the chain in dir.
+func authRigOn(t *testing.T, detach bool, deps Deps, dir string) (*rig, string, chan *privilege.Request, int) {
+	t.Helper()
 	t.Setenv("SUDO_MODE", map[bool]string{false: "pty", true: "nopty"}[detach])
-	dir := authChain(t)
 	reqs := make(chan *privilege.Request)
 	update := steps.Step{ID: "update", Title: "Updating system", LogLabel: "Update",
 		Argv: []string{filepath.Join(dir, "yay")}, NeedsPriv: true, AlwaysLog: true}
@@ -408,5 +416,107 @@ func TestStopDuringKeptSuCheckKillsTheSudo(t *testing.T) {
 	}
 	if rep := r.reports.text(); rep != "" {
 		t.Fatalf("reports: %s", rep)
+	}
+}
+
+// makepkgChain is authChain with a makepkg between yay and sudo, as in
+// yay's AUR phase (makepkg runs sudo pacman -U): a SIGINT to yay SIGKILLs
+// its own child, makepkg, and the sudo below it is orphaned, still at its
+// prompt, out of reach of the step's stop. Only a kill through its
+// request (StopSudo) ends it without a failed conversation.
+func makepkgChain(t *testing.T) string {
+	t.Helper()
+	dir := authChain(t)
+	mk := "#!/bin/bash\ndir=$(dirname \"$0\")\necho $$ >>\"$dir/pids\"\n\"$dir/sudo\" \"$dir/pacman\"\n"
+	yay := strings.Replace(stopChainYay, `env --default-signal=INT "$dir/sudo" "$dir/pacman" &`, `env --default-signal=INT "$dir/makepkg" &`, 1)
+	if yay == stopChainYay {
+		t.Fatal("makepkgChain: stopChainYay changed; update the shim")
+	}
+	for name, body := range map[string]string{"makepkg": mk, "yay": yay} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// TestCloseKillsTheSudoOfARequestNotYetTaken: an askpass request the
+// Driver's reader has taken from the Server but the loop has not (still
+// queued when Close begins its teardown, or posted only once the teardown
+// has stopped the Driver) is ended the way a stopped step's request is:
+// verified against the step's child, its sudo killed, then hung up on.
+// No faillock row. Before #362 it was hung up on (the drain at the end of
+// the teardown, or post once stopped): with sudo under makepkg (yay's AUR
+// phase) yay's stop orphans that sudo at its prompt, the hang-up failed
+// its PAM conversation, and the Close cost a row (Dev 3's review of #357).
+func TestCloseKillsTheSudoOfARequestNotYetTaken(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		for _, detach := range []bool{false, true} {
+			name := map[bool]string{false: "queued", true: "posted after the stop"}[late] + ", " +
+				map[bool]string{false: "tui and cli", true: "gui: detached"}[detach]
+			t.Run(name, func(t *testing.T) {
+				r, dir, reqs, sudoPid := authRigOn(t, detach, Deps{}, makepkgChain(t))
+				relay := sudoRelay(t, dir, sudoPid)
+				entered, release := make(chan struct{}), make(chan struct{})
+				var once sync.Once
+				open := func() { once.Do(func() { close(release) }) }
+				t.Cleanup(open) // before the rig's Close: the teardown never stays held
+				r.d.beforeStop = func() { close(entered); <-release }
+				closed := make(chan struct{})
+				go func() { r.d.Close(); close(closed) }()
+				select {
+				case <-entered:
+				case <-time.After(eventWait):
+					stuck(t, "Close never began its teardown")
+				}
+				if late {
+					// As the askpass reader or a kept-password worker
+					// posting just after the teardown closed stop.
+					posted := make(chan struct{})
+					go func() { <-r.d.stop; r.d.post(msg{ask: relay.req}); close(posted) }()
+					open()
+					select {
+					case <-posted:
+					case <-time.After(eventWait):
+						stuck(t, "the late post never returned")
+					}
+				} else {
+					// The loop is in its teardown: the reader takes the
+					// request and queues it, and nothing takes it from there.
+					sendReq(t, reqs, relay.req)
+					deadline := time.Now().Add(eventWait)
+					for len(r.d.inputs) == 0 {
+						if time.Now().After(deadline) {
+							stuck(t, "the request never reached the loop's queue")
+						}
+						time.Sleep(time.Millisecond)
+					}
+					open()
+				}
+				select {
+				case <-closed:
+				case <-time.After(eventWait):
+					stuck(t, "Close never returned")
+				}
+				if line := got(t, relay); line != "" {
+					t.Fatalf("the sudo got %q", line)
+				}
+				// An orphaned sudo is the test binary's (testenv's subreaper),
+				// which never reaps it: a zombie is gone too.
+				for deadline := time.Now().Add(eventWait); !gone(sudoPid, 0) && !zombie(sudoPid); {
+					if time.Now().After(deadline) {
+						t.Fatal("the sudo is still there")
+					}
+					time.Sleep(2 * time.Millisecond)
+				}
+				noFaillockRow(t, dir)
+				if s := sudoLog(t, dir); s != "" {
+					t.Fatalf("sudo log %q: the sudo authenticated or relayed", s)
+				}
+				if rep := r.reports.text(); rep != "" {
+					t.Fatalf("reports: %s", rep)
+				}
+			})
+		}
 	}
 }

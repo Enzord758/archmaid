@@ -25,11 +25,13 @@
 //
 // # Closing
 //
-// Close stops the run (the Session's Abort, once E5 has it), stops every
+// Close stops the run (the Session's Abort, once E5 has it), ends the
+// askpass requests still queued for the loop (a sudo of the step killed,
+// never hung up on), stops every
 // child (SIGINT, SIGKILL after the grace; with its process group under
 // Deps.Detach) and waits for it to be reaped,
 // cancels every in-process step, discovery and prefetch and waits for
-// them, hangs up open askpass requests, stops the ticker, the keep-alive
+// them, ends open askpass requests (as above), stops the ticker, the keep-alive
 // and the publisher, and then closes Events. Nothing the Driver started
 // outlives Close. A Session that panics (until E5 some calls do) closes the
 // Driver the same way, from the loop: the panic is reported to
@@ -192,6 +194,18 @@ type Driver struct {
 	out    *outbox
 	inputs chan msg // from workers, pumps, the ticker, the askpass reader
 
+	// postMu and ended: once teardown has drained inputs (ended, set
+	// under postMu), post never sends to it again but ends what it
+	// carries (end). endKid is the child an askpass request is then
+	// verified against (d.lastChild's when teardown began), set before
+	// stop is closed and never changed.
+	postMu sync.RWMutex
+	ended  bool
+	endKid *proc.Child
+	// beforeStop, for tests, runs in teardown after the run is aborted and
+	// before stop is closed.
+	beforeStop func()
+
 	mu       sync.Mutex
 	cmds     []engine.Command
 	closed   bool
@@ -259,10 +273,22 @@ type msg struct {
 	drop uint64
 }
 
-// hangUp ends what m carries unanswered, for a Driver that has stopped.
-func (m msg) hangUp() {
+// end ends what m carries unanswered, for a Driver that is tearing down,
+// on any goroutine (teardown's drain, or a post that came after it). An
+// askpass request is verified against endKid, whose tree is still there
+// (teardown drains before it stops the children; a late post comes while
+// it waits for them), and ended as a stopped step's is (stopSudo: a sudo
+// verified as the step's is killed, never hung up on: a hang-up costs a
+// faillock row, #362). One that fails the check, and polkit's agent, are
+// hung up on.
+func (d *Driver) end(m msg) {
 	if m.ask != nil {
-		m.ask.Cancel()
+		if c := d.endKid; c != nil {
+			// A failed check leaves the request as it was: unverified
+			// (stopSudo hangs up), or verified by the loop before.
+			_, _ = m.ask.Verify(c.Pid, c.Start)
+		}
+		d.stopSudo(m.ask)
 	}
 	if m.agent != nil {
 		m.agent.Cancel()
@@ -427,13 +453,20 @@ func (d *Driver) goRun(f func()) {
 	}()
 }
 
-// post hands m to the loop; once the Driver stops it is dropped (and an
-// askpass request in it hung up).
+// post hands m to the loop; once the Driver stops it is dropped, and an
+// askpass request in it ended (end). Never into inputs after teardown's
+// drain (ended): a select with both cases ready picks either.
 func (d *Driver) post(m msg) {
+	d.postMu.RLock()
+	defer d.postMu.RUnlock()
+	if d.ended {
+		d.end(m)
+		return
+	}
 	select {
 	case d.inputs <- m:
 	case <-d.stop:
-		m.hangUp()
+		d.end(m)
 	}
 }
 
@@ -760,8 +793,27 @@ func (d *Driver) teardown(asked bool) {
 		}
 	}
 	close(d.aborted) // the abort's last-run record is written
+	if d.beforeStop != nil {
+		d.beforeStop()
+	}
+	d.endKid = d.children[d.lastChild]
 	close(d.stop)
 	d.cancel()
+	// What posters queued and the loop never took is dropped, and an
+	// askpass request among it ended (end) while its step's child is
+	// still there: before the children are stopped, as a Stop ends its
+	// step's requests first. From here on post ends a request itself.
+	d.postMu.Lock()
+	d.ended = true
+	d.postMu.Unlock()
+	for drained := false; !drained; {
+		select {
+		case m := <-d.inputs:
+			d.end(m)
+		default:
+			drained = true
+		}
+	}
 	for seq, c := range d.children {
 		d.stopChild(c) // its pump runs on to the done: the child is reaped
 		delete(d.children, seq)
@@ -789,17 +841,6 @@ func (d *Driver) teardown(asked bool) {
 	d.detachedMu.Unlock()
 	for _, c := range timedOut {
 		<-c.GroupStopped()
-	}
-	// Every poster has returned; what they queued and the loop never took
-	// is dropped, and an askpass request among it hung up on.
-	for {
-		select {
-		case m := <-d.inputs:
-			m.hangUp()
-			continue
-		default:
-		}
-		break
 	}
 	<-d.pubDone
 	close(d.events)

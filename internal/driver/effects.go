@@ -136,10 +136,18 @@ func (d *Driver) stopAsk(id uint64) {
 		}
 		return
 	}
-	switch err := s.r.StopSudo(); {
+	d.stopSudo(s.r)
+}
+
+// stopSudo ends r, a request of a step being stopped (stopAsk) or one
+// that reached the Driver as it tore down (end): StopSudo kills a verified
+// request's sudo, then hangs up; an answer going out is left alone; an
+// unverified request is hung up on. Safe on any goroutine.
+func (d *Driver) stopSudo(r *privilege.Request) {
+	switch err := r.StopSudo(); {
 	case err == nil, errors.Is(err, privilege.ErrAnswered):
 	case errors.Is(err, privilege.ErrUnverified):
-		s.r.Cancel()
+		r.Cancel()
 	default:
 		d.report(fmt.Errorf("driver: a stopped step's sudo was waiting for its password: %w", err))
 	}

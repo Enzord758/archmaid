@@ -21,7 +21,7 @@ import (
 // polkit's dialog is not left waiting for a Driver that has stopped.
 func TestHangUpCancelsAnAgentPrompt(t *testing.T) {
 	p := newFakePrompt("org.archmaid.helper.full-cleanup", "good")
-	msg{agent: p}.hangUp()
+	(&Driver{}).end(msg{agent: p})
 	select {
 	case <-p.cancelled:
 	default:
