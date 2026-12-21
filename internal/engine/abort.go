@@ -1,6 +1,10 @@
 package engine
 
-import "github.com/Enzord758/archmaid/internal/steps"
+import (
+	"strings"
+
+	"github.com/Enzord758/archmaid/internal/steps"
+)
 
 // abort ends the action in progress at once, as the TUI's abortRunning
 // does, from wherever it stands:
@@ -14,7 +18,9 @@ import "github.com/Enzord758/archmaid/internal/steps"
 //     context.Canceled, which the downloads delete logs as its own ABORT),
 //     its askpass request hung up on (the Driver has already killed a sudo
 //     still at its prompt on the Stop: see Stop), its polkit wait resolved, and it ends
-//     with Aborted. The engine writes no log entry for it, as the TUI.
+//     with Aborted. A child step gets an ABORT entry, "Run aborted", in its
+//     category's log with the output so far (logAborted); an in-process
+//     step writes its own (the downloads delete).
 //
 // Steps still pending get no event: Finished counts them in NotRun. The
 // action is OutcomeAborted once any step started, else OutcomeCancelled;
@@ -43,6 +49,7 @@ func (s *Session) abort(o *Output) {
 			s.resolvePolkit(o, AuthResolved{})
 		}
 		st.status = steps.Aborted
+		s.logAborted(o, st.step)
 		o.event(Aborted{ID: st.step.ID, Index: r.cur, Elapsed: s.now().Sub(r.stepAt)})
 	} else if r.comb != nil && r.comb.running && r.stepSeq != 0 {
 		// A combined call between two parts: stop it all the same (once
@@ -69,4 +76,26 @@ func (r *run) anyStarted() bool {
 		}
 	}
 	return false
+}
+
+// logAborted writes the ABORT entry of the step the user stopped, so its
+// category log exists after a stop (the run folder held only audit.log
+// before) and says "Run aborted" with whatever the step had printed. An
+// in-process step is left out: its Run writes its own record of what it
+// did (the downloads delete's ABORT).
+func (s *Session) logAborted(o *Output, st steps.Step) {
+	r := s.run
+	if st.Run != nil {
+		return
+	}
+	body := strings.Join(r.out, "\n")
+	if len(r.out) > 0 {
+		body += "\n"
+	}
+	r.out, r.childRun = nil, 0
+	what := strings.TrimSuffix(strings.TrimSuffix(st.Title, "…"), "...")
+	if what == "" {
+		what = st.LogLabel
+	}
+	s.log(o, st.LogCategory(), "ABORT", "Run aborted: "+what, body)
 }

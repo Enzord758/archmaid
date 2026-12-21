@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,8 +69,10 @@ func TestSessionAbortRunningStep(t *testing.T) {
 	if rec.Outcome != logstore.OutcomeAborted || rec.StepsSkipped != 3 || rec.StepsFailed != 0 || rec.StepsRefused != 0 {
 		t.Errorf("record = %+v", rec)
 	}
-	if n := len(all[WriteLog](o.Effects)); n != 0 {
-		t.Errorf("an abort wrote %d log entries; the TUI writes none", n)
+	// #361: a stopped step leaves its category log with "Run aborted".
+	if logs := all[WriteLog](o.Effects); len(logs) != 1 || logs[0].Kind != "ABORT" ||
+		!strings.Contains(logs[0].Label, "Run aborted") || logs[0].Category != (steps.Step{ID: "p"}).LogCategory() {
+		t.Errorf("an abort wrote %+v, want one ABORT entry saying Run aborted in the step's category", logs)
 	}
 	noOutput(t, "the stopped step's late output", h.s.Handle(StepOutput{Seq: seq, Lines: []string{"x"}}))
 	noOutput(t, "the stopped step's late exit", h.s.Handle(StepExited{Seq: seq}))

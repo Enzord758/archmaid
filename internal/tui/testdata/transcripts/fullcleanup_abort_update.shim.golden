@@ -21,4 +21,5 @@ log   audit OK: AUR audit
 step  2 running
 exec  yay -Syu --noconfirm --cleanmenu=false --diffmenu=false --editmenu=false --sudo /run/user/test/archmaid-askpass/bin/sudo --sudoflags -A --pacman /usr/bin/pacman --config /etc/pacman.conf --makepkg /usr/bin/makepkg --git /usr/bin/git --gpg /usr/bin/gpg --color always
 abort 2 "Updating system…"
+log   update ABORT: Run aborted: Updating system
 end   outcome=aborted errs=0 skipped=0
