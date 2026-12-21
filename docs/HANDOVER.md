@@ -2061,9 +2061,12 @@ gone with topgrade, #324).
   one row; needs a VM look at real yay's SIGINT handling.
 - **GUI stop leaves pacman's download helper (#358, #360, #362).** It runs
   as `alpm` and can't be signalled by archmaid; per the source it ends
-  after its first in-flight file and starts no new one (VM check with an
-  unthrottled mirror pending), leaving a `download-*` folder with partial
-  files. Accepted for 1.4.0; later: Full Cleanup tidies stop leftovers
+  after its first in-flight file and starts no new one, leaving a
+  `download-*` folder with partial files. **VM-confirmed (#365):** after an
+  unthrottle it died of SIGPIPE 6.5–7.6 s later, right after its first file
+  (blender, 214 MB) completed; that file stays a full-size `.part` (killed
+  before the rename), no new `.part` appeared, no lock was left, and
+  `pacman -Sy` worked. Accepted for 1.4.0; later: Full Cleanup tidies stop leftovers
   (option (e) in #362's study).
 
 - **Does a pkexec killed while its dialog is up cost a faillock row?** The
