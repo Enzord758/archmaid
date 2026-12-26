@@ -35,6 +35,12 @@ If you have an old number, this is its new name:
 | 0.8.0-beta | 2.7.1 |
 | 0.8.1-beta | 2.8.0 |
 
+## [Unreleased]
+
+### Added
+
+- **`packaging/arch/build.sh` builds the packages without changing the checkout** (425456f). makepkg writes `pkgver()`'s result back into the PKGBUILD it builds from (`pkgver=r0.0000000` became `r969.6ab11c4`), so after every build in `packaging/arch` the tracked `PKGBUILD` showed up as changed. `build.sh [makepkg options]` copies `PKGBUILD` and `archmaid.install` into a new temporary folder and runs makepkg there with your options and environment; it prints the folder the packages are in. Install or update with `~/archmaid/packaging/arch/build.sh -si`. A plain `makepkg` in `packaging/arch` still works and still changes `PKGBUILD` (`git checkout packaging/arch/PKGBUILD` undoes it).
+
 ## [1.4.0] - 2026-12-21
 
 **archmaid works from the command line: every menu action has its own flag and runs line by line in the terminal, with no TUI.**
@@ -795,7 +801,11 @@ The refactor/p0 work, merged into `main` (fast-forward, `main` = `refactor/p0` =
 - The GUI's speed budgets are measured by hand (`ARCHMAID_GUI_PERF=1`, `docs/TESTING.md`); CI checks correctness only. The perf-guard baselines were taken before E7b changed the benchmarks' shape and want re-measuring (`make perf`, `make bench`).
 - The merge itself is recorded in `docs/merge-to-main.md`.
 
-[Unreleased]: https://github.com/Enzord758/archmaid/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/Enzord758/archmaid/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/Enzord758/archmaid/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/Enzord758/archmaid/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/Enzord758/archmaid/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/Enzord758/archmaid/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/Enzord758/archmaid/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/Enzord758/archmaid/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/Enzord758/archmaid/compare/v1.0.0...v1.0.1
