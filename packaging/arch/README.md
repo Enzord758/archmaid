@@ -95,9 +95,15 @@ description is in the project README, "Updaters".
 
 ## Build locally (no install)
 
-Only committed state is built, so commit first. Build in a scratch copy, so
-`pkg/` and `src/` stay out of the tree. Copy `archmaid.install` along with
-`PKGBUILD` (`install=` names it, and makepkg refuses to build without it).
+Only committed state is built, so commit first. Build in a scratch copy:
+makepkg writes `pkgver()`'s result back into the PKGBUILD it builds from
+(`pkgver=r0.0000000` becomes `r969.6ab11c4`), so a build in this directory
+leaves the tracked `PKGBUILD` changed. `./build.sh [makepkg options]` does
+the copy: it puts `PKGBUILD` and `archmaid.install` into a new `mktemp -d`
+folder, runs makepkg there with your options and environment, and prints
+the folder (`ARCHMAID_PKGBUILD_DIR` names one instead). By hand, copy
+`archmaid.install` along with `PKGBUILD` (`install=` names it, and makepkg
+refuses to build without it).
 
 Set `W` to the checkout whose commit you want to build, and check that it is
 the branch you mean. It must contain `packaging/arch/`; an old checkout on
@@ -123,8 +129,9 @@ the commit.
 default the PKGBUILD clones the upstream GitHub repo at `branch=main`. For a
 release, pin `_fragment` to `tag=vX.Y.Z` or `commit=<sha>`.
 
-If you build in this directory instead, `pkg/`, `src/` and `*.pkg.tar.*` are
-gitignored here.
+If you build in this directory instead, `pkg/`, `src/`, `*.pkg.tar.*` and
+makepkg's `archmaid/` clone are gitignored here, but `PKGBUILD` comes out
+with makepkg's `pkgver`: `git checkout packaging/arch/PKGBUILD` undoes it.
 
 ## Install
 
@@ -135,7 +142,8 @@ sudo pacman -U "$P"/archmaid-git-r*.pkg.tar.zst       # the TUI, the helper and 
 sudo pacman -U "$P"/archmaid-gui-git-r*.pkg.tar.zst   # the GUI; install both together, from the same build
 ```
 
-(`makepkg -si` with the same environment builds and installs both at once.)
+(`makepkg -si` with the same environment, or `./build.sh -si`, builds and
+installs both at once.)
 
 ## What it installs
 

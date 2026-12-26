@@ -29,13 +29,14 @@ It comes in three parts that share one engine:
 ## Install
 
 Build both packages from the PKGBUILD and install them in one transaction.
-`archmaid-gui-git` requires the exact `archmaid-git` of the same build. You
-run the last step yourself, because it needs root:
+`archmaid-gui-git` requires the exact `archmaid-git` of the same build.
+`build.sh` runs makepkg in a scratch folder, so the checkout's PKGBUILD stays
+as committed; `-si` installs both packages at the end (makepkg asks for your
+sudo password):
 
 ```sh
 git clone https://github.com/Enzord758/archmaid.git ~/archmaid   # or: git -C ~/archmaid pull --ff-only
-P=$(mktemp -d) && cp ~/archmaid/packaging/arch/PKGBUILD ~/archmaid/packaging/arch/archmaid.install "$P"/ && cd "$P" && makepkg -s
-sudo pacman -U "$P"/archmaid-git-r*.pkg.tar.zst "$P"/archmaid-gui-git-r*.pkg.tar.zst
+~/archmaid/packaging/arch/build.sh -si
 ```
 
 `makepkg` clones `main` from GitHub. A cold build of the GUI takes several

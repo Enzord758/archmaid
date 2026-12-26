@@ -81,8 +81,7 @@ checkouts and scratch builds are in `packaging/arch/README.md`):
 
 ```sh
 git -C ~/archmaid pull --ff-only
-P=$(mktemp -d) && cp ~/archmaid/packaging/arch/PKGBUILD ~/archmaid/packaging/arch/archmaid.install "$P"/ && cd "$P" && makepkg -s
-sudo pacman -U "$P"/archmaid-git-r*.pkg.tar.zst "$P"/archmaid-gui-git-r*.pkg.tar.zst
+~/archmaid/packaging/arch/build.sh -si
 ```
 
 Check an install:

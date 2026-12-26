@@ -14,10 +14,12 @@
 # The helper is installed 0755 root:root at the fixed path its polkit policy
 # names. It is NEVER setuid: privilege comes only from pkexec.
 #
-# Local build of a checkout (only COMMITTED state is cloned):
-#   cd packaging/arch
+# Build with packaging/arch/build.sh [makepkg options], not makepkg here:
+# makepkg writes pkgver() back into the PKGBUILD it builds from, and
+# build.sh runs it on a copy. Local build of a checkout (only COMMITTED
+# state is cloned):
 #   ARCHMAID_REPO="file://$(git rev-parse --show-toplevel)" \
-#   ARCHMAID_FRAGMENT="commit=$(git rev-parse HEAD)" makepkg -f
+#   ARCHMAID_FRAGMENT="commit=$(git rev-parse HEAD)" packaging/arch/build.sh -f
 # See packaging/arch/README.md.
 #
 # TODO before publishing:
